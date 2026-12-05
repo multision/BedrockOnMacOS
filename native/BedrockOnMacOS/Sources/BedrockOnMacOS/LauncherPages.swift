@@ -382,8 +382,11 @@ struct ExperimentalSettingsView: View {
                 isOn: Binding(get: { model.uwpExperimental }, set: model.setUWPExperimental))
                 .disabled(!model.canOperate || !model.uwpAvailable)
             LauncherDivider()
-            IOSEditionToggle(ios: model.ios)
-            LauncherDivider()
+            // Minecraft for iOS is arm64: Blockintosh Intel can't run it.
+            if !model.intelBuild {
+                IOSEditionToggle(ios: model.ios)
+                LauncherDivider()
+            }
             LauncherToggle(title: "Xbox achievements",
                            detail: "Sends the game's own Xbox Live events for the profile's Xbox account, as Minecraft for Windows does, so Xbox can grant achievements. Blockintosh never creates or changes events. Third-party clients are a gray area under Xbox's terms; off by default.",
                            isOn: Binding(get: { model.xboxAchievements }, set: model.setXboxAchievements))
