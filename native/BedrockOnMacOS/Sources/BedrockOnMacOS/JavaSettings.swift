@@ -107,7 +107,7 @@ struct JavaSettingsPanels: View {
             }
             LauncherDivider()
             ForEach(javaMajors, id: \.major) { entry in javaRow(entry.major, for: entry.minecraft) }
-            LauncherNote("Each Minecraft version plays with the Java it asks for. Blockintosh downloads Azul Zulu when it’s needed; choose another Java (a java program or a JDK’s folder) to use yours instead.")
+            LauncherNote("Each Minecraft version plays with the Java it asks for. Blockintosh downloads Azul Zulu when it’s needed; select your own (a java program or a JDK’s folder) to use it instead.")
             problem("memory")
         }
     }
@@ -129,7 +129,11 @@ struct JavaSettingsPanels: View {
                 Button("Use Blockintosh’s") { save("memory", ["java": [major: ""]]) }
                     .buttonStyle(.plain).font(.system(size: 10, weight: .semibold)).foregroundStyle(LauncherTheme.muted)
             }
-            Button("Choose…") { choose(major) }.font(.system(size: 10, weight: .semibold))
+            // Select picks your own Java; Selected shows one is in use (and picks another)
+            Button(chosen == nil ? "Select" : "Selected") { choose(major) }
+                .font(.system(size: 10, weight: .semibold))
+                .help(chosen == nil ? "Select your own Java " + major : "Select another Java " + major)
+                .accessibilityLabel((chosen == nil ? "Select Java " : "Selected Java ") + major)
         }.accessibilityElement(children: .contain)
     }
 
@@ -277,8 +281,9 @@ struct JavaSettingsPanels: View {
 
     private func choose(_ major: String) {
         let panel = NSOpenPanel()
-        panel.title = "Choose Java " + major
-        panel.message = "Choose a java program, or a JDK’s or JRE’s folder, for Java " + major + "."
+        panel.title = "Select Java " + major
+        panel.message = "Select a java program, or a JDK’s or JRE’s folder, for Java " + major + "."
+        panel.prompt = "Select"
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.treatsFilePackagesAsDirectories = true

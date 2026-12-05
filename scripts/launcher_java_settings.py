@@ -17,6 +17,7 @@ DATA/java/settings.json holds:
 import json
 from pathlib import Path
 import re
+import shlex
 
 from launcher_profiles import atomic_json
 import launcher_java_meta as meta
@@ -119,6 +120,10 @@ def checked(values, probe=None):
     result['fullscreen'] = bool(values.get('fullscreen'))
     result['preLaunch'] = _command(values.get('preLaunch'), 'pre-launch')
     result['wrapper'] = _command(values.get('wrapper'), 'wrapper')
+    try:
+        shlex.split(result['wrapper'])
+    except ValueError:
+        raise RuntimeError('The wrapper command could not be read: check its quotes.') from None
     result['postExit'] = _command(values.get('postExit'), 'post-exit')
     return result
 

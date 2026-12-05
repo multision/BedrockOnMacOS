@@ -46,7 +46,7 @@ class SettingsTests(unittest.TestCase):
                         {'environment': {'DYLD_INSERT_LIBRARIES': '/x'}}, {'environment': {'JAVA_HOME': '/x'}},
                         {'environment': {'1BAD': 'x'}}, {'width': 1280}, {'width': 100, 'height': 100},
                         {'java': {'17': 'relative/java'}}, {'java': {'11': '/usr/bin/java'}}, {'surprise': True},
-                        {'preLaunch': 'x' * 5000}):
+                        {'preLaunch': 'x' * 5000}, {'wrapper': '"unclosed'}):
             with self.subTest(changes=changes), self.assertRaises(RuntimeError):
                 settings.write(changes)
         self.assertFalse(settings.PATH.exists())
