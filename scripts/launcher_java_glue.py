@@ -73,7 +73,13 @@ def stage(info):
     source = bundled()
     built = record()
     real = _real_library(info, module)
-    stamp = {'commit': built['commit'], 'sha256': built['sha256'], 'real': hashlib.sha256(real).hexdigest()}
+    # the bundled files as they are now: a release signs them after the build recorded its checksums, and the app's
+    # signature already guards them, so the staged copies are checked against these
+    names = ('libwinemetalgl.dylib', 'libwmglhost.dylib', module + '/' + glue_name)
+    bundled_sha256 = {name: hashlib.sha256((source / name).read_bytes()).hexdigest() for name in names}
+    if not PACKAGED and any(bundled_sha256[name] != built['sha256'].get(name) for name in names):
+        raise RuntimeError('Blockintosh\'s WineMetalGL files are damaged. Rebuild them with build-winemetalgl-java.py.')
+    stamp = {'commit': built['commit'], 'sha256': bundled_sha256, 'real': hashlib.sha256(real).hexdigest()}
     folder = STAGED / (module + '-' + meta.checked_version_id(version))
     marker = folder / 'staged.json'
     if marker.is_file():
@@ -90,9 +96,9 @@ def stage(info):
         shutil.copy2(source / name, temporary / name)
     shutil.copy2(source / module / glue_name, temporary / glue_name)
     (temporary / real_name).write_bytes(real)
-    for name in ('libwinemetalgl.dylib', 'libwmglhost.dylib', module + '/' + glue_name):
+    for name in names:
         copied = temporary / Path(name).name
-        if hashlib.sha256(copied.read_bytes()).hexdigest() != built['sha256'].get(name):
+        if hashlib.sha256(copied.read_bytes()).hexdigest() != bundled_sha256[name]:
             raise RuntimeError('Blockintosh\'s WineMetalGL files are damaged. Reinstall Blockintosh.')
     marker_value = json.dumps(stamp, indent=2) + '\n'
     (temporary / 'staged.json').write_text(marker_value)

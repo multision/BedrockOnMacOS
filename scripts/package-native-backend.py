@@ -278,6 +278,10 @@ def package(destination, runtime_source, python_source, intel=False):
         shutil.copytree(ROOT / 'artifacts/uwp-build', destination / 'artifacts/uwp-build')
         (destination / 'assets/uwp').mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / 'assets/uwp/microsoft-root-2011.pem', destination / 'assets/uwp/microsoft-root-2011.pem')
+    # Java Edition's WineMetalGL glue (scripts/build-winemetalgl-java.py); without it Java Edition uses Apple's OpenGL
+    glue = ROOT / 'artifacts/winemetalgl-java'
+    if not intel and (glue / 'winemetalgl-java.json').is_file():
+        shutil.copytree(glue, destination / 'java/winemetalgl', symlinks=True)
     for project in ('xodus', 'WineGDK'):
         for name in ('LICENSE', 'COPYING.LIB', 'COPYING'):
             source = ROOT / 'upstream' / project / name
