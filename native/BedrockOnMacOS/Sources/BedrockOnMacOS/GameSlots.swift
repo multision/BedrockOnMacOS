@@ -413,6 +413,9 @@ struct GameSlotPage: View {
                             Text("STOP").frame(width: 236, height: 52)
                         }.buttonStyle(PlayButtonStyle(stop: true))
                             .help("Stop " + game.accessibilityName + " now (Cmd+Opt+Q)")
+                    } else if model.canCancelLaunch(game.rawValue) || model.cancellingLaunch(game.rawValue) {
+                        LaunchCancelButton(cancelling: model.cancellingLaunch(game.rawValue), status: model.status, large: true,
+                                           action: model.cancelLaunch)
                     } else {
                         Button { model.playDungeons(game) } label: {
                             HStack(spacing: 10) {
@@ -582,6 +585,8 @@ struct ClassicGamePage: View {
                     }.padding(.vertical, 3)
                 }.buttonStyle(MintButtonStyle(stop: true))
                     .help("Stop " + game.accessibilityName + " now (Cmd+Opt+Q)")
+            } else if model.canCancelLaunch(game.rawValue) || model.cancellingLaunch(game.rawValue) {
+                LaunchCancelButton(cancelling: model.cancellingLaunch(game.rawValue), status: model.status, action: model.cancelLaunch)
             } else {
                 Button { model.playDungeons(game) } label: {
                     HStack(spacing: 10) {

@@ -243,7 +243,16 @@ struct ClassicJavaPage: View {
                     Text(progress.progressTitle).font(.system(size: 10, weight: .heavy))
                     Text(progress.progressDetail).font(.system(size: 9)).foregroundStyle(LauncherTheme.muted).monospacedDigit()
                 }
-            }.accessibilityElement(children: .combine)
+                // a launch's downloads: a red Cancel beside them
+                if java.canCancelLaunch || java.cancellingLaunch {
+                    LaunchCancelButton(cancelling: java.cancellingLaunch, status: progress.progressTitle, compact: true,
+                                       action: java.cancelLaunch)
+                }
+            }.accessibilityElement(children: .contain)
+        } else if java.canCancelLaunch || java.cancellingLaunch {
+            // waiting on the launch: Play becomes a red Cancel
+            LaunchCancelButton(cancelling: java.cancellingLaunch, status: (java.operation ?? "Starting") + "…",
+                               action: java.cancelLaunch)
         } else if java.running {
             // The game is open: Play becomes Stop, in red
             Button { java.stop() } label: {

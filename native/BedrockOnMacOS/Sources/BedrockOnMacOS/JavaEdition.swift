@@ -135,6 +135,8 @@ final class JavaEditionModel: ObservableObject {
     /// What the running java-* operation is doing ("Installing", "Starting"); nil when none runs
     @Published var operation: String?
     @Published var progress: JavaEvent?
+    /// A Cancel was pressed while the game was starting: the launch is being interrupted
+    @Published private(set) var cancellingLaunch = false
     @Published var signInCode: String?
     @Published var signInURL: String?
     @Published var signInExpires: Date?
@@ -161,6 +163,8 @@ final class JavaEditionModel: ObservableObject {
     }
     var running: Bool { status?.running != nil }
     var busy: Bool { operation != nil }
+    /// Play's red Cancel: while Java, the game's files or a pre-launch command are being got ready
+    var canCancelLaunch: Bool { operation == "Starting" && !running && !cancellingLaunch }
 
     // MARK: backend
 
@@ -198,6 +202,8 @@ final class JavaEditionModel: ObservableObject {
             task.standardError = errors
             try task.run()
             if arguments.first == "java-sign-in" { signInProcess = task } else { process = task }
+            // a Cancel pressed before the launch process had started
+            if arguments.first == "java-play" && cancellingLaunch { task.interrupt() }
             let failure = await Task.detached { () -> String in
                 var buffer = Data()
                 func deliver(_ line: Data) async {
@@ -434,16 +440,31 @@ final class JavaEditionModel: ObservableObject {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(2))
                     await refresh()
-                    if running { operation = "Playing"; progress = nil }
+                    if running && !cancellingLaunch { operation = "Playing"; progress = nil }
                 }
             }
             _ = await stream(["java-play", "--instance", instance.id] + (server.map { ["--server", $0] } ?? [])) {
                 self.receiveProgress($0)
             }
             poll.cancel()
+            if cancellingLaunch {
+                // a game started in the moment before the interrupt reached the launch goes too
+                _ = try? await data(["java-stop"])
+                cancellingLaunch = false
+                launcher?.appendLog("Launch cancelled.\n")
+            }
             operation = nil; progress = nil
             await refresh()
         }
+    }
+
+    /// Play's red Cancel: interrupt the launch (the downloads and checks before the game starts, a pre-launch command)
+    func cancelLaunch() {
+        guard canCancelLaunch else { return }
+        cancellingLaunch = true
+        operation = "Cancelling"
+        launcher?.appendLog("Cancelling the launch…\n")
+        process?.interrupt()
     }
 
     func stop() {
@@ -668,12 +689,23 @@ struct JavaPlayPage: View {
 
     @ViewBuilder private var playButton: some View {
         if let progress = java.progress, progress.type == "download-progress" {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(progress.progressTitle).font(.system(size: 12, weight: .heavy))
-                ProgressView(value: progress.fraction).progressViewStyle(.linear).tint(LauncherTheme.mint)
-                Text(progress.progressDetail).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).monospacedDigit()
-            }.padding(.horizontal, 14).frame(width: 236, height: 52)
-                .background(LauncherTheme.header, in: RoundedRectangle(cornerRadius: 3))
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(progress.progressTitle).font(.system(size: 12, weight: .heavy))
+                    ProgressView(value: progress.fraction).progressViewStyle(.linear).tint(LauncherTheme.mint)
+                    Text(progress.progressDetail).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).monospacedDigit()
+                }.padding(.horizontal, 14).frame(width: 236, height: 52)
+                    .background(LauncherTheme.header, in: RoundedRectangle(cornerRadius: 3))
+                // a launch's downloads: a red Cancel beside them
+                if java.canCancelLaunch || java.cancellingLaunch {
+                    LaunchCancelButton(cancelling: java.cancellingLaunch, status: progress.progressTitle, large: true, compact: true,
+                                       action: java.cancelLaunch)
+                }
+            }
+        } else if java.canCancelLaunch || java.cancellingLaunch {
+            // waiting on the launch: Play becomes a red Cancel
+            LaunchCancelButton(cancelling: java.cancellingLaunch, status: (java.operation ?? "Starting") + "…", large: true,
+                               action: java.cancelLaunch)
         } else if java.running {
             // The game is open: Play becomes Stop, red whatever the theme, as the other games' are
             Button { java.stop() } label: {
