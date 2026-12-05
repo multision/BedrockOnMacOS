@@ -116,9 +116,9 @@ included. See [docs/unified-auth.md](docs/unified-auth.md).
 Download the latest release from the
 [website](https://blockintosh.multision.dev) or the
 [releases page](https://github.com/multision/blockintosh-releases/releases).
-Unzip it, move `Blockintosh.app` to Applications and open it. On an Intel
-Mac, download `Blockintosh-Intel-<version>.zip` and use `Blockintosh Intel.app`
-instead. The packaged app
+Open the disk image and drag `Blockintosh.app` to Applications, then open it.
+On an Intel Mac, download `Blockintosh-Intel-<version>.dmg` and use
+`Blockintosh Intel.app` instead. The packaged app
 includes its backend and runtimes, so you do not need this repository to play.
 Setup help and troubleshooting are on the
 [documentation page](https://blockintosh.multision.dev/docs.html).
