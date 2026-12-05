@@ -112,6 +112,12 @@ def assemble(base, products, archive_directory, output, icon_cache, *, productio
             shutil.copytree(uwp_build, backend / 'artifacts/uwp-build')
             (backend / 'assets/uwp').mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / 'assets/uwp/microsoft-root-2011.pem', backend / 'assets/uwp/microsoft-root-2011.pem')
+        # Java Edition's WineMetalGL glue (scripts/build-winemetalgl-java.py); without it Java Edition uses Apple's OpenGL
+        glue = ROOT / 'artifacts/winemetalgl-java'
+        if (glue / 'winemetalgl-java.json').is_file():
+            if (backend / 'java/winemetalgl').exists():
+                shutil.rmtree(backend / 'java/winemetalgl')
+            shutil.copytree(glue, backend / 'java/winemetalgl', symlinks=True)
         (backend / 'artifacts/dll-injector').mkdir(exist_ok=True)
         injector = products / 'blockintosh-injector.exe' if production else ROOT / 'artifacts/dll-injector/blockintosh-injector.exe'
         shutil.copy2(injector, backend / 'artifacts/dll-injector/blockintosh-injector.exe')
