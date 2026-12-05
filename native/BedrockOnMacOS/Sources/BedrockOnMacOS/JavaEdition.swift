@@ -141,6 +141,9 @@ final class JavaEditionModel: ObservableObject {
     @Published var signInMessage = ""
     @Published var signingIn = false
     @Published var error: String?
+    /// Java settings (Settings, with Java Edition selected) and the Java versions Blockintosh has downloaded
+    @Published var settings: JavaSettings?
+    @Published var runtimes: [String: JavaRuntime] = [:]
     @Published var selectedInstanceID: String? = UserDefaults.standard.string(forKey: "javaInstance") {
         didSet { UserDefaults.standard.set(selectedInstanceID, forKey: "javaInstance") }
     }
@@ -235,12 +238,32 @@ final class JavaEditionModel: ObservableObject {
     func refresh() async {
         do {
             let value = try await request(["java-status"], as: JavaStatus.self)
+            let wasRunning = running
             status = value
+            JavaLauncherBehavior.gameChanged(from: wasRunning, to: running)
             if selectedInstanceID == nil || !value.instances.contains(where: { $0.id == selectedInstanceID }) {
                 selectedInstanceID = value.instances.first?.id
             }
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+
+    func loadSettings() async {
+        guard let value = try? await request(["java-settings"], as: JavaSettingsState.self) else { return }
+        settings = value.settings; runtimes = value.runtimes
+    }
+
+    /// Change some Java settings; nil when saved, else why not.
+    func saveSettings(_ changes: [String: Any]) async -> String? {
+        guard let encoded = try? JSONSerialization.data(withJSONObject: changes) else { return "The settings could not be saved." }
+        do {
+            let value = try await request(["java-settings-set", "--json", String(decoding: encoded, as: UTF8.self)],
+                                          as: JavaSettingsState.self)
+            settings = value.settings; runtimes = value.runtimes
+            return nil
+        } catch {
+            return error.localizedDescription
         }
     }
 
@@ -296,10 +319,12 @@ final class JavaEditionModel: ObservableObject {
     }
 
     func save(_ instance: JavaInstance, name: String, game: String, loader: String, loaderVersion: String?, addons: [String],
-              addonVersions: [String: String] = [:], memory: Int, renderer: String, width: Int?, height: Int?, jvmArguments: [String], account: String?) async -> Bool {
+              addonVersions: [String: String] = [:], memory: Int?, renderer: String, width: Int?, height: Int?, jvmArguments: [String], account: String?) async -> Bool {
         var arguments = ["java-instance-edit", "--instance", instance.id, "--name", name, "--game", game, "--loader", loader,
                          "--addons", addons.joined(separator: ","), "--addon-versions", encodedPins(addonVersions),
-                         "--memory", String(memory), "--renderer", renderer, "--account", account ?? ""]
+                         "--renderer", renderer, "--account", account ?? ""]
+        // none: the memory in Settings (Java settings)
+        if let memory { arguments += ["--memory", String(memory)] } else { arguments.append("--default-memory") }
         if let loaderVersion, loader != "vanilla" { arguments += ["--loader-version", loaderVersion] }
         if let width, let height { arguments += ["--width", String(width), "--height", String(height)] }
         else { arguments.append("--default-size") }
@@ -392,7 +417,8 @@ final class JavaEditionModel: ObservableObject {
         }
     }
 
-    func play(_ instance: JavaInstance) {
+    /// Start the instance; with server (host or host:port), Minecraft joins it once it starts.
+    func play(_ instance: JavaInstance, server: String? = nil) {
         guard !busy, !running else { return }
         guard !accounts.accounts.isEmpty || LauncherModel.javaOfflineDevelopment else {
             error = "Sign in to Minecraft: Java Edition in Accounts first."
@@ -400,7 +426,8 @@ final class JavaEditionModel: ObservableObject {
         }
         operation = "Starting"
         error = nil
-        launcher?.appendLog("\n› Playing " + instance.name + " (Minecraft " + instance.game + ")\n")
+        launcher?.appendLog("\n› Playing " + instance.name + " (Minecraft " + instance.game + ")"
+                            + (server.map { ", joining " + $0 } ?? "") + "\n")
         Task {
             // the status poll below shows the game running once Java has started it
             let poll = Task { @MainActor in
@@ -410,7 +437,9 @@ final class JavaEditionModel: ObservableObject {
                     if running { operation = "Playing"; progress = nil }
                 }
             }
-            _ = await stream(["java-play", "--instance", instance.id]) { self.receiveProgress($0) }
+            _ = await stream(["java-play", "--instance", instance.id] + (server.map { ["--server", $0] } ?? [])) {
+                self.receiveProgress($0)
+            }
             poll.cancel()
             operation = nil; progress = nil
             await refresh()
@@ -490,12 +519,71 @@ extension LauncherModel {
     }
 }
 
-/// A Java player's portrait: their initial on the launcher's tile (Java skins aren't fetched yet).
+/// A Java player's portrait: the face of their skin (with its hat layer), or their initial until it loads or when it
+/// can't be fetched.
 struct JavaPortrait: View {
     let name: String
+    var uuid: String? = nil
     var size: CGFloat = 34
+    @State private var face: NSImage?
+
     var body: some View {
-        PlayerPortrait(name: name, size: size)
+        Group {
+            if let face = face ?? JavaSkinFace.cached(uuid) {
+                // the same ring PlayerPortrait draws, with the face's pixels kept sharp
+                Image(nsImage: face).resizable().interpolation(.none)
+                    .frame(width: size * 0.77, height: size * 0.77)
+                    .clipShape(RoundedRectangle(cornerRadius: size * 0.1, style: .continuous))
+                    .padding(size * 0.115)
+                    .background(LauncherTheme.frame, in: RoundedRectangle(cornerRadius: size * 0.2, style: .continuous))
+            } else {
+                PlayerPortrait(name: name, size: size)
+            }
+        }
+        .accessibilityLabel(name)
+        .task(id: uuid) { face = await JavaSkinFace.load(uuid) }
+    }
+}
+
+/// Java skins' faces from mc-heads.net (Crafatar when it doesn't answer), by the account's profile UUID: the face and
+/// its hat layer, scaled without smoothing. Kept for the session; URLSession's cache keeps them across launches.
+@MainActor
+enum JavaSkinFace {
+    private static var faces: [String: NSImage] = [:]
+    private static var loading: [String: Task<NSImage?, Never>] = [:]
+
+    /// the profile UUID as 32 hex digits, or nil for anything else
+    static func key(_ uuid: String?) -> String? {
+        guard let uuid else { return nil }
+        let hex = uuid.replacingOccurrences(of: "-", with: "").lowercased()
+        return hex.count == 32 && hex.allSatisfy(\.isHexDigit) ? hex : nil
+    }
+
+    static func cached(_ uuid: String?) -> NSImage? { key(uuid).flatMap { faces[$0] } }
+
+    static func load(_ uuid: String?) async -> NSImage? {
+        guard let key = key(uuid) else { return nil }
+        if let face = faces[key] { return face }
+        let task = loading[key] ?? Task { await fetch(key) }
+        loading[key] = task
+        let face = await task.value
+        loading[key] = nil
+        if let face { faces[key] = face }
+        return face
+    }
+
+    private static func fetch(_ key: String) async -> NSImage? {
+        for address in ["https://mc-heads.net/avatar/" + key + "/128", "https://crafatar.com/avatars/" + key + "?size=128&overlay"] {
+            guard let url = URL(string: address) else { continue }
+            var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 10)
+            request.setValue("Blockintosh", forHTTPHeaderField: "User-Agent")
+            guard let (data, response) = try? await URLSession.shared.data(for: request),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  (response.mimeType ?? "").hasPrefix("image/"),
+                  let image = NSImage(data: data), image.isValid else { continue }
+            return image
+        }
+        return nil
     }
 }
 
@@ -581,15 +669,16 @@ struct JavaPlayPage: View {
     @ViewBuilder private var playButton: some View {
         if let progress = java.progress, progress.type == "download-progress" {
             VStack(alignment: .leading, spacing: 6) {
-                Text(progressTitle(progress)).font(.system(size: 12, weight: .heavy))
-                ProgressView(value: fraction(progress)).progressViewStyle(.linear).tint(LauncherTheme.mint)
-                Text(progressDetail(progress)).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).monospacedDigit()
+                Text(progress.progressTitle).font(.system(size: 12, weight: .heavy))
+                ProgressView(value: progress.fraction).progressViewStyle(.linear).tint(LauncherTheme.mint)
+                Text(progress.progressDetail).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).monospacedDigit()
             }.padding(.horizontal, 14).frame(width: 236, height: 52)
                 .background(LauncherTheme.header, in: RoundedRectangle(cornerRadius: 3))
         } else if java.running {
+            // The game is open: Play becomes Stop, red whatever the theme, as the other games' are
             Button { java.stop() } label: {
-                HStack(spacing: 10) { Image(systemName: "stop.fill"); Text("STOP") }.frame(width: 236, height: 52)
-            }.buttonStyle(PlayButtonStyle()).help("Quit Minecraft (it saves first)")
+                Text("STOP").frame(width: 236, height: 52)
+            }.buttonStyle(PlayButtonStyle(stop: true)).help("Quit Minecraft (it saves first)")
         } else if java.instances.isEmpty {
             Button { navigate(.builds) } label: { Text("NEW INSTALLATION").frame(width: 236, height: 52) }
                 .buttonStyle(PlayButtonStyle())
@@ -623,34 +712,37 @@ struct JavaPlayPage: View {
                     Text(account.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                     Text("Java Edition").font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).lineLimit(1)
                 }
-                JavaPortrait(name: account.name)
+                JavaPortrait(name: account.name, uuid: account.uuid)
             }.accessibilityElement(children: .combine)
         } else {
             Button("Sign in to Java Edition") { navigate(.accounts) }
                 .buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).foregroundStyle(LauncherTheme.mint)
         }
     }
+}
 
-    private func fraction(_ event: JavaEvent) -> Double {
-        guard let total = event.totalBytes, total > 0, let done = event.completedBytes else { return event.phase == "complete" ? 1 : 0 }
+/// A java-* download's progress, as both looks' Play pages show it.
+extension JavaEvent {
+    var fraction: Double {
+        guard let total = totalBytes, total > 0, let done = completedBytes else { return phase == "complete" ? 1 : 0 }
         return min(1, Double(done) / Double(total))
     }
 
-    private func progressTitle(_ event: JavaEvent) -> String {
-        switch event.phase {
-        case "downloading": "DOWNLOADING \(Int(fraction(event) * 100))%"
-        case "java": "DOWNLOADING JAVA \(Int(fraction(event) * 100))%"
+    var progressTitle: String {
+        switch phase {
+        case "downloading": "DOWNLOADING \(Int(fraction * 100))%"
+        case "java": "DOWNLOADING JAVA \(Int(fraction * 100))%"
         case "natives": "PREPARING LIBRARIES"
         case "complete": "INSTALLED"
         default: "PREPARING"
         }
     }
 
-    private func progressDetail(_ event: JavaEvent) -> String {
-        guard let total = event.totalBytes, total > 0 else { return "Reading Minecraft’s version files…" }
+    var progressDetail: String {
+        guard let total = totalBytes, total > 0 else { return "Reading Minecraft’s version files…" }
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
-        return formatter.string(fromByteCount: Int64(clamping: event.completedBytes ?? 0)) + " of " +
+        return formatter.string(fromByteCount: Int64(clamping: completedBytes ?? 0)) + " of " +
             formatter.string(fromByteCount: Int64(clamping: total))
     }
 }
@@ -747,6 +839,8 @@ struct JavaInstanceSheet: View {
     @State private var snapshots = false
     @State private var old = false
     @State private var memory = 4096.0
+    /// the memory in Settings, as the other launchers' "use the default" (CurseForge's system memory settings)
+    @State private var defaultMemory = true
     @State private var renderer = "winemetalgl"
     @State private var customSize = false
     @State private var width = "1280"
@@ -823,13 +917,18 @@ struct JavaInstanceSheet: View {
                     if let version = selectedVersion, !version.winemetalgl {
                         LauncherNote("Minecraft " + version.id + " uses LWJGL 2, so it plays with Apple’s OpenGL.")
                     }
-                    LabeledContent("Memory") {
-                        HStack {
-                            Slider(value: $memory, in: 1024...memoryLimit, step: 512)
-                            Text(String(format: "%.1f GB", memory / 1024)).monospacedDigit().frame(width: 56, alignment: .trailing)
+                    Toggle("Memory from Settings (" + String(format: "%.1f GB", Double(java.settings?.memory ?? 4096) / 1024) + ")",
+                           isOn: $defaultMemory)
+                    if !defaultMemory {
+                        LabeledContent("Memory") {
+                            HStack {
+                                Slider(value: $memory, in: 1024...memoryLimit, step: 512)
+                                Text(String(format: "%.1f GB", memory / 1024)).monospacedDigit().frame(width: 56, alignment: .trailing)
+                            }
                         }
                     }
                     Toggle("Custom window size", isOn: $customSize)
+                        .help("Off: the window size or full screen in Settings")
                     if customSize {
                         HStack {
                             TextField("Width", text: $width).frame(width: 80)
@@ -865,11 +964,14 @@ struct JavaInstanceSheet: View {
                 sodium = (instance.addons ?? []).contains("sodium"); iris = (instance.addons ?? []).contains("iris")
                 pins = instance.addonVersions ?? [:]
                 loaderVersion = instance.loaderVersion
-                memory = Double(instance.memory ?? 4096); renderer = instance.renderer ?? "winemetalgl"
+                defaultMemory = instance.memory == nil
+                memory = Double(instance.memory ?? java.settings?.memory ?? 4096); renderer = instance.renderer ?? "winemetalgl"
                 if let w = instance.width, let h = instance.height { customSize = true; width = String(w); height = String(h) }
                 jvmArguments = (instance.jvmArguments ?? []).joined(separator: " ")
                 account = instance.account
             }
+            await java.loadSettings()
+            if instance?.memory == nil { memory = Double(java.settings?.memory ?? 4096) }
             await java.loadVersions(snapshots: snapshots, old: old)
             if game.isEmpty { game = java.latestRelease ?? java.versions.first?.id ?? "" }
             if name.isEmpty { name = "Minecraft " + game }
@@ -955,7 +1057,7 @@ struct JavaInstanceSheet: View {
             if customSize && (size.0 == nil || size.1 == nil) { message = "Enter the window size in pixels."; return }
             let arguments = jvmArguments.split(separator: " ").map(String.init)
             if await java.save(instance, name: trimmed, game: game, loader: loader, loaderVersion: loaderVersion,
-                               addons: addons, addonVersions: chosenPins, memory: Int(memory), renderer: renderer, width: size.0, height: size.1,
+                               addons: addons, addonVersions: chosenPins, memory: defaultMemory ? nil : Int(memory), renderer: renderer, width: size.0, height: size.1,
                                jvmArguments: arguments, account: account) {
                 dismiss()
             } else { message = java.error }

@@ -115,7 +115,7 @@ struct AccountsPage: View {
         let selected = account.id == java.accounts.selected
         return LauncherTile(selected: selected) {
             HStack {
-                JavaPortrait(name: account.name, size: 54)
+                JavaPortrait(name: account.name, uuid: account.uuid, size: 54)
                 Spacer()
                 Menu {
                     Button("Sign in again") { java.signIn() }.disabled(java.signingIn)

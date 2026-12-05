@@ -497,12 +497,12 @@ struct GameStats: Decodable {
     var source: String? = nil
 }
 
+
 /// The classic look's Play page for Dungeons, Dungeons II and Legends, laid out as the classic dashboard: the game's
 /// hero (name, Play, uninstall and details), then Xbox friends, achievements and playtime, and the installation's
 /// folder at the bottom. The window's background is the game's key art unless the desktop wallpaper is shown.
 struct ClassicGamePage: View {
     @EnvironmentObject private var model: LauncherModel
-    @Environment(\.colorScheme) private var colorScheme
     let game: LauncherGame
     let navigate: (LauncherPage) -> Void
     @State private var stats: GameStats?
@@ -533,13 +533,6 @@ struct ClassicGamePage: View {
                 .padding(.horizontal, 40).padding(.bottom, 24)
                 .frame(minHeight: geometry.size.height, alignment: .top)
             }.scrollIndicators(.hidden)
-        }
-        // a soft band across the top, so the hero reads over any key art (Dungeons II carries its logo up there)
-        .background {
-            let wash = colorScheme == .dark ? Color.black : Color.white
-            LinearGradient(stops: [.init(color: wash.opacity(0.72), location: 0), .init(color: wash.opacity(0.55), location: 0.3),
-                                   .init(color: .clear, location: 0.55)], startPoint: .top, endPoint: .bottom)
-                .allowsHitTesting(false).accessibilityHidden(true)
         }
         .task { await model.refreshDungeons() }
         .task(id: game.rawValue + ":" + (model.effectiveAccountID ?? "offline") + ":" + (install?.path ?? "")) {

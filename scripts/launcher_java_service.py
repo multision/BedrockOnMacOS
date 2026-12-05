@@ -12,6 +12,7 @@ import os
 import sys
 
 from launcher_paths import INTEL, PACKAGED
+import launcher_java_activity as activity
 import launcher_java_addons as addons
 import launcher_java_auth as auth
 import launcher_java_content as content
@@ -21,6 +22,7 @@ import launcher_java_instances as instances
 import launcher_java_launch as launch
 import launcher_java_meta as meta
 import launcher_java_runtime as runtime
+import launcher_java_settings as settings
 
 LOCK = meta.JAVA / 'operation.lock'
 
@@ -81,6 +83,9 @@ def parser():
     result = argparse.ArgumentParser(prog='launcher_service.py java-*')
     commands = result.add_subparsers(dest='command', required=True)
     commands.add_parser('java-status')
+    commands.add_parser('java-dashboard')
+    commands.add_parser('java-settings')
+    commands.add_parser('java-settings-set').add_argument('--json', required=True, help='a JSON object of settings to change')
     listed = commands.add_parser('java-versions')
     listed.add_argument('--include', action='append', default=[], choices=('snapshot', 'old_beta', 'old_alpha'))
     loaders = commands.add_parser('java-loader-versions')
@@ -135,6 +140,7 @@ def parser():
     edit.add_argument('--width', type=int)
     edit.add_argument('--height', type=int)
     edit.add_argument('--default-size', action='store_true', help='forget the window size')
+    edit.add_argument('--default-memory', action='store_true', help='use the memory in Java settings')
     edit.add_argument('--account')
     commands.add_parser('java-instance-link').add_argument('--path', required=True)
     duplicate = commands.add_parser('java-instance-duplicate')
@@ -143,6 +149,7 @@ def parser():
     play = commands.add_parser('java-play')
     play.add_argument('--instance', required=True)
     play.add_argument('--account')
+    play.add_argument('--server', help='host or host:port to join once the game starts')
     commands.add_parser('java-stop')
     commands.add_parser('java-sign-in')
     commands.add_parser('java-offline').add_argument('--enabled', required=True, choices=('on', 'off'))
@@ -181,6 +188,21 @@ def main(argv):
     # read-only
     if command == 'java-status':
         return output(status())
+    if command == 'java-settings':
+        # Java settings, and the Java versions Blockintosh has downloaded
+        return output({'settings': settings.read(), 'runtimes': runtime.installed()})
+    if command == 'java-settings-set':
+        try:
+            changes = json.loads(args.json)
+        except ValueError:
+            raise RuntimeError('The Java settings could not be read.') from None
+        return output({'settings': settings.write(changes, probe=runtime.probe), 'runtimes': runtime.installed()})
+    if command == 'java-dashboard':
+        # the classic Play page: playtime by day and the servers joined most recently
+        listing = instances.listing()
+        return output({'activity': activity.week(listing), 'servers': activity.recent_servers(listing),
+                       'allServers': activity.all_servers(listing),
+                       'defaultIcon': activity.default_server_icon(meta.VERSIONS.glob('*/*.jar'))})
     if command == 'java-versions':
         return output(versions(args.include))
     if command == 'java-loader-versions':
@@ -222,10 +244,12 @@ def main(argv):
             if args.account is not None:
                 changes['account'] = auth.find(args.account)['id'] if args.account else None
             record = instances.edit(args.instance, **changes)
-            if args.default_size or args.account == '':
+            if args.default_size or args.default_memory or args.account == '':
                 current = instances.read(args.instance)
                 if args.default_size:
                     current.update(width=None, height=None)
+                if args.default_memory:
+                    current['memory'] = None
                 if args.account == '':
                     current['account'] = None
                 record = instances.summary(instances.write(current))
@@ -250,7 +274,9 @@ def main(argv):
         if command == 'java-play':
             record = instances.read(args.instance)
             emit({'type': 'progress', 'message': 'Signing in to Minecraft: Java Edition…'})
-            code = launch.play(record['id'], credentials(record, args.account), emit=emit)
+            if args.server:
+                emit({'type': 'progress', 'message': 'Minecraft joins ' + launch.server_address(args.server) + ' once it starts.'})
+            code = launch.play(record['id'], credentials(record, args.account), emit=emit, server=args.server)
             if code not in (0, 130, 143, -2, -15):
                 raise SystemExit(1)
             return None
