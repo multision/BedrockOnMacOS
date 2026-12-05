@@ -320,6 +320,8 @@ struct GameSlotPage: View {
                         LauncherTheme.header
                     }
                 }
+                // scaledToFill art reaches past its clipped frame for clicks, over the header's tabs: it is decorative
+                .allowsHitTesting(false)
                 LinearGradient(colors: [.clear, .clear, .black.opacity(0.45)], startPoint: .top, endPoint: .bottom)
             }
             .accessibilityElement(children: .ignore)

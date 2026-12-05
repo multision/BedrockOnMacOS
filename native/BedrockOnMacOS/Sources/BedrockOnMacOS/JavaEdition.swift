@@ -518,6 +518,8 @@ struct JavaPlayPage: View {
                         LauncherTheme.header
                     }
                 }
+                // scaledToFill art reaches past its clipped frame for clicks, over the header's tabs: it is decorative
+                .allowsHitTesting(false)
                 LinearGradient(colors: [.clear, .clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
                 Text(heroNote).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.9))
                     .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
