@@ -128,6 +128,8 @@ def assemble(base, products, archive_directory, output, icon_cache, *, productio
         shutil.copy2(injector.parent / 'gptk_dlss_quality.dll', backend / 'artifacts/dll-injector/gptk_dlss_quality.dll')
         shutil.copy2(injector.parent / 'dungeons_version.dll', backend / 'artifacts/dll-injector/dungeons_version.dll')
         shutil.copy2(injector.parent / 'legends_d3d12.dll', backend / 'artifacts/dll-injector/legends_d3d12.dll')
+        shutil.copy2(injector.parent / 'directx11_d3d12.dll', backend / 'artifacts/dll-injector/directx11_d3d12.dll')
+        shutil.copy2(injector.parent / 'd3d11on12.dll', backend / 'artifacts/dll-injector/d3d11on12.dll')
         for file in (ROOT / 'scripts').glob('*.py'):
             # ios_native_poc.py is new in 0.7.1, so no base app has it, and launcher_ios imports it at startup
             if file.name.startswith('launcher_') or (backend / 'scripts' / file.name).exists() or file.name in ('install-metalsharp.py', 'build_runtime.py', 'dungeons-handoff.py', 'ios_native_poc.py'):

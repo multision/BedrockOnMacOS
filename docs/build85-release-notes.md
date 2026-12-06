@@ -26,6 +26,8 @@
 
 - Dungeons II mods made for an earlier version of the game no longer crash it. Game version 1.2.2 removed functions that mods built for 1.2.1 still call, and the game closed at its main menu with them installed (Item Stats and Dungeon Metrics, made with NeoRune, did this on Windows too). Blockintosh now checks each mod against your installation before you play, leaves out any that would crash it and marks them NEEDS UPDATE on the Installed tab, with the reason. They load again once their authors update them.
 
+- Client DLLs such as Vesper work with DLL injection (#37). They hung Minecraft on a black window, or on its loading screen, as they started: a client makes a hidden window to find the game's renderer and closes it, and Blockintosh Wine closed it while the game was drawing in a way that left both waiting on each other. That's fixed in Blockintosh Wine. On GPTK a client's menu now also draws on DirectX 12, with shader packs on: clients draw with DirectX 11 through D3D11On12, which GPTK doesn't have, so Blockintosh supplies it while DLLs load. DLL injection also has a new DirectX 11 setting for a client that still doesn't show: it starts Minecraft with DirectX 11 while DLLs load, and DLSS, MetalFX, ray tracing and shader packs stay off while it's on.
+
 ## smaller updates
 
 - Nintendo Switch controllers (Pro Controller, Joy-Con, Switch Online controllers) now work as an Xbox pad by button position, so the bottom face button is A, as the games' prompts show it. Before, each face button did the job of the one beside it. See docs/controllers.md to keep the printed letters instead.

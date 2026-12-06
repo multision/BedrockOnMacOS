@@ -256,9 +256,10 @@ elif args.test_base_app:
     # Minecraft for iOS's PearRuntime, built for this candidate (scripts/package-native-backend.py does the same)
     subprocess.run([sys.executable, str(ROOT / 'scripts/ios_native_poc.py'), 'build', '--output',
                     str(backend / 'runtime/pearruntime')], env=env, check=True)
-    # the Dungeons and Legends compatibility DLLs (launcher_dungeons.py)
+    # the Dungeons and Legends compatibility DLLs (launcher_dungeons.py), and a DirectX 11 launch's d3d12.dll
+    # (launcher_graphics.directx11)
     (backend / 'artifacts/dll-injector').mkdir(parents=True, exist_ok=True)
-    for name in ('dungeons_version.dll', 'legends_d3d12.dll'):
+    for name in ('dungeons_version.dll', 'legends_d3d12.dll', 'directx11_d3d12.dll', 'd3d11on12.dll'):
         shutil.copy2(ROOT / 'artifacts/dll-injector' / name, backend / 'artifacts/dll-injector' / name)
     for name in ('sources.lock.json', 'levilamina-index.json', 'release.json', 'THIRD_PARTY_NOTICES.md', 'LICENSE'):
         shutil.copy2(ROOT / name, backend / name)

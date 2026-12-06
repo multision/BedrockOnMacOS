@@ -121,6 +121,24 @@ class GraphicsTests(unittest.TestCase):
             self.assertEqual(Path(env['WINE_GPTK_LIBD3DSHARED_PATH']).parent.parent, pair)
             self.assertEqual(pair, gptk3.installed_root() if backend.endswith('gptk3') else self.data / 'downloads/gptk-4.0-3')
 
+    def test_directx11_launch_loads_a_d3d12_that_makes_no_device(self):
+        # Minecraft falls back to DirectX 11 when D3D12CreateDevice fails; a client DLL linking to d3d12.dll still loads
+        stub = self.data / 'directx11_d3d12.dll'
+        stub.write_bytes(b'MZ stub')
+        with patch.object(graphics, 'DIRECTX11_D3D12', stub):
+            plan = graphics.runtime_plan('d3dmetal', self.data, d3d11_only=True)
+            self.assertEqual(plan['overrides'], ['d3d11,dxgi=b', 'd3d12=n', 'd3d12core=d'])
+            self.assertEqual(plan['native'], {'d3d12.dll': str(stub)})
+            self.assertIn('DirectX 11', plan['description'])
+            self.assertNotIn(str(stub), plan['missing'])
+            self.assertEqual(graphics.runtime_plan('d3dmetal', self.data)['native'], {})
+            stage = self.data / 'stage'
+            stage.mkdir()
+            graphics.stage_native(plan, stage)
+            self.assertEqual((stage / 'd3d12.dll').resolve(), stub.resolve())
+            stub.unlink()
+            self.assertIn(str(stub), graphics.runtime_plan('d3dmetal', self.data, d3d11_only=True)['missing'])
+
     def test_missing_components_fail_before_changing_environment(self):
         env = {'KEEP': 'yes'}
         with self.assertRaisesRegex(RuntimeError, 'Missing D3DMETAL'):

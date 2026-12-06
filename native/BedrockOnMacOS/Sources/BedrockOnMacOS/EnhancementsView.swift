@@ -74,6 +74,8 @@ struct EnhancementSnapshot: Decodable {
         }
         let enabled: Bool
         let delaySeconds: Int
+        /// Minecraft starts with DirectX 11 while DLLs load (for a client DLL that doesn't show on DirectX 12)
+        var directx11: Bool? = nil
         let dlls: [DLL]
         let helperAvailable: Bool
         var folder: String? = nil
@@ -667,6 +669,11 @@ struct EnhancementsView: View {
                 }
             }.fixedSize().frame(width: 150, alignment: .trailing).accessibilityLabel("Load after start")
         }.disabled(!canChange)
+        LauncherToggle(title: "DirectX 11",
+                       detail: "Starts Minecraft with DirectX 11 while DLLs load, for a client DLL that doesn’t show on DirectX 12. DLSS, MetalFX, ray tracing and shader packs stay off. On GPTK.",
+                       isOn: Binding(get: { injection.directx11 ?? false }, set: { on in
+                           dllOperation(["enhancement-dll-setting", "--directx11", on ? "on" : "off"], title: "Saving")
+                       })).disabled(!canChange)
         if injection.dlls.isEmpty {
             LauncherNote("No DLLs yet. Add a 64-bit (x64) .dll; it loads into Minecraft the next time you play.")
         } else {

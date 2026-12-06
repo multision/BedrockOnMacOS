@@ -172,7 +172,9 @@ with native_file_picker(env) as picker_env:
     # player-chosen DLLs (Add-ons → Enhancements → DLL injection), loaded once the game is running
     import launcher_dll_injection
     injector = launcher_dll_injection.start(Path(os.environ['WINEPREFIX']), game, wine, wine_env,
-                                            emit=lambda message: print(message, flush=True))
+                                            emit=lambda message: print(message, flush=True),
+                                            d3d11on12=(backend in launcher_dll_injection.DIRECTX11_BACKENDS and
+                                                       os.environ.get('BOM_GRAPHICS_DISABLE_D3D12') != '1'))
     # the profile's DLSS mode for GPTK's DLSS bridge, loaded as soon as the game starts
     import launcher_gptk_dlss
     gptk_dlss = launcher_gptk_dlss.start(wine, wine_env, emit=lambda message: print(message, flush=True))

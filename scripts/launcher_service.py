@@ -446,6 +446,8 @@ def main():
             enhancement.add_argument('--enabled', choices=('on', 'off'))
             enhancement.add_argument('--delay', type=int, choices=dll_injection.DELAYS)
             enhancement.add_argument('--dll-enabled', choices=('on', 'off'))
+            enhancement.add_argument('--directx11', choices=('on', 'off'),
+                                     help='Start Minecraft with DirectX 11 while DLLs load (client DLLs such as Vesper)')
         if name == 'enhancement-tune':
             enhancement.add_argument('--pack', required=True)
             for option in ('fog', 'emissivity', 'roughness'):
@@ -1121,14 +1123,15 @@ def main():
             elif args.command == 'enhancement-dll-remove':
                 dll_injection.remove(prefix, game, args.dll)
             elif args.command == 'enhancement-dll-setting':
-                if args.enabled is None and args.delay is None and args.dll_enabled is None:
+                if args.enabled is None and args.delay is None and args.dll_enabled is None and args.directx11 is None:
                     raise ValueError('Choose a DLL injection setting.')
                 if args.dll_enabled is not None and args.dll is None:
                     raise ValueError('Name the DLL to enable or disable.')
                 dll_injection.configure(prefix, game,
                                         enabled=None if args.enabled is None else args.enabled == 'on',
                                         delay=args.delay, dll=args.dll,
-                                        dll_enabled=None if args.dll_enabled is None else args.dll_enabled == 'on')
+                                        dll_enabled=None if args.dll_enabled is None else args.dll_enabled == 'on',
+                                        directx11=None if args.directx11 is None else args.directx11 == 'on')
                 print('DLL injection settings saved. Apply on the next launch.', flush=True)
             elif args.command == 'enhancement-enable':
                 enhancements.set_enabled(prefix, game, args.id, args.enabled == 'on')
@@ -1233,17 +1236,28 @@ def main():
                         arke = arke_settings.prepare(args.profile, prefix, args.game_dir, selected_backend)
                     command = game_command(args.game_dir, prefix, engine, selected_backend,
                                            getattr(args, 'debug_channels', diagnostics.DEFAULT_DEBUG_CHANNELS))
+                    # DLL injection's DirectX 11 setting: client DLLs hook DirectX 11 where DirectX 12 stalls them
+                    directx11 = (args.command == 'play' and not getattr(args, 'metalfx', False) and
+                                 dll_injection.directx11(prefix, args.game_dir.resolve()))
+                    if directx11 and selected_backend not in dll_injection.DIRECTX11_BACKENDS:
+                        print('DLL injection: this renderer has no DirectX 11 mode, so Minecraft starts with DirectX 12. '
+                              'Choose GPTK in Settings → Graphics for DirectX 11.', flush=True)
+                        directx11 = False
+                    if directx11:
+                        command.append('--disable-d3d12')
+                        print('DLL injection: Minecraft starts with DirectX 11 for its client DLLs '
+                              '(DLSS, MetalFX, ray tracing and shader packs are DirectX 12\'s and stay off).', flush=True)
                     if getattr(args, 'advanced_freeze_diagnostics', False):
                         command.append('--advanced-freeze-diagnostics')
                     if getattr(args, 'metalfx', False):
                         command.append('--metalfx')
                     if getattr(args, 'metalfx_nvidia', False):
                         command.append('--metalfx-nvidia')
-                    elif (args.command == 'play' and not getattr(args, 'metalfx', False) and
+                    elif (args.command == 'play' and not getattr(args, 'metalfx', False) and not directx11 and
                           selected_backend in gptk_metalfx.BACKENDS and gptk_metalfx.enabled(args.profile)):
                         # The profile's DLSS via MetalFX for GPTK: Apple's bridge with an NVIDIA identity
                         command.append('--gptk-dlss')
-                    if args.command == 'play' and selected_backend in gptk_metalfx.RAY_TRACING:
+                    if args.command == 'play' and selected_backend in gptk_metalfx.RAY_TRACING and not directx11:
                         command += ['--gptk-dxr', 'on' if gptk_metalfx.ray_tracing(args.profile, selected_backend) else 'off']
                     if args.command == 'repair':
                         print('Minecraft data backup:', lifecycle.repair_backup(args.profile, prefix_override=args.prefix, engine=engine), flush=True)
@@ -1269,7 +1283,7 @@ def main():
                             fex_metalfx.configure_launch(args.profile, env, selected_backend)
                         gptk_metalfx.configure_launch(args.profile, env, selected_backend)
                         gptk_dlss.configure_launch(args.profile, env, not getattr(args, 'metalfx', False) and
-                                                   selected_backend in gptk_metalfx.BACKENDS and
+                                                   not directx11 and selected_backend in gptk_metalfx.BACKENDS and
                                                    gptk_metalfx.enabled(args.profile))
                         treatment_cache.configure_launch(args.profile, env)
                         if not (prefix / 'system.reg').is_file():

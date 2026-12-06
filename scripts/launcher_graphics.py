@@ -6,7 +6,7 @@ import subprocess
 
 import launcher_profiles as profiles
 import launcher_gptk as gptk3
-from launcher_paths import INTEL, RUNTIME_ROOT, PACKAGED, ENGINE_VERSION
+from launcher_paths import INTEL, ROOT, RUNTIME_ROOT, PACKAGED, ENGINE_VERSION
 
 # Retired IDs are accepted only when reading preferences/old shortcuts.
 RETIRED_BACKENDS = ('dxvk', 'd3dmetal-gptk4b3')
@@ -33,6 +33,10 @@ VKD3D_RENDERER_ENVIRONMENT = {'METALSHARP_METAL_VERSION': '3'}
 SELECTABLE_BACKENDS = INTEL_BACKENDS if INTEL else APPLE_SILICON_BACKENDS
 DEFAULT = 'intel-dxvk' if INTEL else 'd3dmetal'
 INTEL_VKD3D_DLLS = ('d3d12.dll', 'd3d12core.dll', 'dxgi.dll', 'd3d11.dll', 'd3d10core.dll')
+# A DirectX 11 launch (d3d11_only) on Rosetta's GPTK: in place of Direct3D 12, a d3d12.dll that loads but
+# makes no device (native/directx11_compat), beside the game. Minecraft then draws with Direct3D 11, and a client DLL
+# that links to d3d12.dll (DLL injection's Vesper, Latite) still loads, as it would not with d3d12.dll disabled.
+DIRECTX11_D3D12 = ROOT / 'artifacts/dll-injector/directx11_d3d12.dll'
 # PCI vendor IDs of the Mac's GPUs
 AMD_VENDOR, INTEL_VENDOR = 0x1002, 0x8086
 
@@ -273,12 +277,22 @@ def runtime_plan_apple_silicon(backend, root=None, *, d3d11_only=False, metal4=F
         environment['D3DM_MTL4'] = '0'
     elif metal4 or (not stable and metal3_fallback is False and default_metal3_fallback()):
         environment['D3DM_MTL4'] = '1'
-    return {'id': backend, 'available': not missing,
-            'experimental': False, 'description': 'D3DMetal · GPTK ' + ('3.0 stable' if stable else '4 beta 3') + ' · D3D11/12' + (' · Metal 3 compatibility' if metal3_compatibility else ''),
+    plan = {'id': backend, 'available': not missing,
+            'experimental': False, 'description': 'D3DMetal · GPTK ' + ('3.0 stable' if stable else '4 beta 3') + ' · ' + ('DirectX 11' if d3d11_only else 'D3D11/12') + (' · Metal 3 compatibility' if metal3_compatibility else ''),
             'components': [str(gptk / 'wine')],
             'environment': environment,
             'overrides': overrides, 'native': {},
             'missing': missing}
+    return directx11(plan) if d3d11_only else plan
+
+
+def directx11(plan):
+    """A DirectX 11 launch's plan: the d3d12.dll that makes no device (DIRECTX11_D3D12) staged beside the game and loaded
+    in place of the renderer's, which stays off with its core."""
+    missing = plan['missing'] + ([] if DIRECTX11_D3D12.is_file() else [str(DIRECTX11_D3D12)])
+    overrides = [rule for rule in plan['overrides'] if rule != 'd3d12,d3d12core=d'] + ['d3d12=n', 'd3d12core=d']
+    return {**plan, 'available': not missing, 'missing': missing, 'overrides': overrides,
+            'native': {**plan['native'], 'd3d12.dll': str(DIRECTX11_D3D12)}}
 
 
 def stage_native(plan, directory):

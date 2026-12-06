@@ -294,7 +294,8 @@ def main(launch_context):
         print('MetalFX test backend: Metal ' + ('4 diagnostic' if args.gptk4_metal4 else '3 compatibility (per-launch override)'), flush=True)
         print(('DLSS via MetalFX enabled for GPTK; select DLSS in the game.' if args.gptk_dlss else
                'Experimental MetalFX bridge enabled; select upscaling in the game. Gameplay is unverified.'), flush=True)
-    if args.disable_d3d12:
+    if args.disable_d3d12 and graphics == 'builtin':
+        # a renderer's plan has its own DirectX 11 rules (launcher_graphics.directx11): its d3d12.dll stays loadable
         env['WINEDLLOVERRIDES'] += ';d3d12,d3d12core=d'
     if args.require_d3d12:
         env['WINEDLLOVERRIDES'] += ';d3d11,d3d10core=d'

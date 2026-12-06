@@ -67,6 +67,19 @@ class DLLInjectionTests(unittest.TestCase):
         injection.configure(self.prefix, self.game, enabled=False)
         self.assertIsNone(injection.plan(self.prefix, self.game))
 
+    def test_directx11_applies_only_while_dlls_load(self):
+        self.assertFalse(injection.status(self.prefix, self.game)['directx11'])
+        injection.configure(self.prefix, self.game, directx11=True)
+        # nothing loads yet: the launch keeps its renderer
+        self.assertTrue(injection.status(self.prefix, self.game)['directx11'])
+        self.assertFalse(injection.directx11(self.prefix, self.game))
+        injection.add(self.prefix, self.game, self.dll('client.dll'))
+        self.assertTrue(injection.directx11(self.prefix, self.game))
+        injection.configure(self.prefix, self.game, enabled=False)
+        self.assertFalse(injection.directx11(self.prefix, self.game))
+        injection.configure(self.prefix, self.game, enabled=True, directx11=False)
+        self.assertFalse(injection.directx11(self.prefix, self.game))
+
     def test_builds_are_separate(self):
         other = self.game.parent / 'other'
         other.mkdir()
@@ -97,6 +110,29 @@ class DLLInjectionTests(unittest.TestCase):
         self.assertTrue(command[5].startswith('Z:\\') and command[5].endswith('\\a.dll'))
         self.assertNotIn('BOM_GAME_HOST_EXEC', kwargs['env'])
         self.assertNotIn('DYLD_INSERT_LIBRARIES', kwargs['env'])
+
+    def test_gptk_directx12_launch_loads_d3d11on12_first(self):
+        injection.add(self.prefix, self.game, self.dll('client.dll'))
+        compat = self.downloads / 'd3d11on12.dll'
+        compat.write_bytes(b'MZ')
+        lines = []
+        with patch.object(injection, 'HELPER', self.downloads / 'client.dll'), patch.object(injection, 'D3D11ON12', compat), \
+                patch.object(injection.subprocess, 'Popen') as popen, \
+                patch.object(injection.threading, 'Thread') as thread:
+            popen.return_value.stdout = ['ok ' + injection.windows_path(compat), 'ok Z:\\x\\client.dll']
+            injection.start(self.prefix, self.game, Path('/wine'), {}, emit=lines.append, d3d11on12=True)
+            thread.call_args.kwargs['target']()
+            command = popen.call_args.args[0]
+            self.assertEqual(command[5], injection.windows_path(compat))
+            self.assertTrue(command[6].endswith('\\client.dll'))
+            self.assertIn('loading 1 DLL', lines[0])
+            self.assertIn('DirectX 11 drawing on DirectX 12 is ready', lines[1])
+            # not on a DirectX 11 launch or another renderer, and not when this build lacks it
+            injection.start(self.prefix, self.game, Path('/wine'), {}, emit=lines.append)
+            self.assertEqual(len(popen.call_args.args[0]), 6)
+            compat.unlink()
+            injection.start(self.prefix, self.game, Path('/wine'), {}, emit=lines.append, d3d11on12=True)
+            self.assertEqual(len(popen.call_args.args[0]), 6)
 
     def test_nothing_starts_when_off(self):
         with patch.object(injection.subprocess, 'Popen') as popen:

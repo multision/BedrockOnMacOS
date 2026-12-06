@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build the x86-64 helper that loads DLLs into Minecraft (Add-ons → Enhancements → DLL injection), and beside it
 the GPTK DLSS quality DLL it loads for GPTK's DLSS (native/gptk_dlss_quality, launcher_gptk_dlss.py), and Minecraft
-Dungeons' compatibility DLL (native/dungeons_compat, launcher_dungeons.py) and Minecraft Legends' d3d12.dll for GPTK
-(native/legends_compat)."""
+Dungeons' compatibility DLL (native/dungeons_compat, launcher_dungeons.py), Minecraft Legends' d3d12.dll for GPTK
+(native/legends_compat), the d3d12.dll of a DirectX 11 launch (native/directx11_compat, launcher_graphics.py) and
+D3D11On12 for GPTK (native/d3d11on12_compat, launcher_dll_injection.py)."""
 import argparse
 from pathlib import Path
 import shutil
@@ -18,6 +19,12 @@ DUNGEONS_NAME = 'dungeons_version.dll'
 # Minecraft Legends' d3d12.dll stand-in on GPTK (native/legends_compat, launcher_dungeons.py)
 LEGENDS_SOURCE = ROOT / 'native/legends_compat/legends_d3d12.c'
 LEGENDS_NAME = 'legends_d3d12.dll'
+# the d3d12.dll that makes no DirectX 12 device, for a DirectX 11 launch (native/directx11_compat, launcher_graphics.py)
+DIRECTX11_SOURCE = ROOT / 'native/directx11_compat/directx11_d3d12.c'
+DIRECTX11_NAME = 'directx11_d3d12.dll'
+# D3D11On12 on D3DMetal, loaded ahead of a player's client DLLs (native/d3d11on12_compat, launcher_dll_injection.py)
+D3D11ON12_SOURCE = ROOT / 'native/d3d11on12_compat/d3d11on12.c'
+D3D11ON12_NAME = 'd3d11on12.dll'
 OUTPUT = ROOT / 'artifacts/dll-injector/blockintosh-injector.exe'
 
 
@@ -44,6 +51,14 @@ def main():
     subprocess.run([args.compiler, '-O2', '-Wall', '-Wextra', '-Werror', '-Wno-unused-parameter', '-shared', '-static',
                     str(LEGENDS_SOURCE), str(LEGENDS_SOURCE.with_suffix('.def')), '-o', str(legends), '-s'], check=True)
     print('Built Minecraft Legends compatibility DLL:', legends)
+    directx11 = args.output.parent / DIRECTX11_NAME
+    subprocess.run([args.compiler, '-O2', '-Wall', '-Wextra', '-Werror', '-Wno-unused-parameter', '-shared', '-static',
+                    str(DIRECTX11_SOURCE), str(DIRECTX11_SOURCE.with_suffix('.def')), '-o', str(directx11), '-s'], check=True)
+    print('Built the d3d12.dll of a DirectX 11 launch:', directx11)
+    d3d11on12 = args.output.parent / D3D11ON12_NAME
+    subprocess.run([args.compiler, '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-static',
+                    str(D3D11ON12_SOURCE), '-o', str(d3d11on12), '-s'], check=True)
+    print('Built D3D11On12 for GPTK:', d3d11on12)
 
 
 if __name__ == '__main__':

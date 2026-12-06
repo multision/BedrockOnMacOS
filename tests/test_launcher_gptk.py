@@ -210,7 +210,7 @@ class StableGPTKTests(unittest.TestCase):
         core.write_bytes(b'paired core fixture')
         self.assertEqual(graphics.runtime_plan('d3dmetal-gptk3')['overrides'], ['d3d11,d3d12,d3d12core,dxgi=b'])
         self.assertEqual(graphics.runtime_plan('d3dmetal-gptk3', d3d11_only=True)['overrides'],
-                         ['d3d11,dxgi=b', 'd3d12,d3d12core=d'])
+                         ['d3d11,dxgi=b', 'd3d12=n', 'd3d12core=d'])
 
     def test_dmg_detaches_even_when_payload_is_invalid(self):
         image = self.root / 'evaluation.dmg'; image.touch()

@@ -215,6 +215,57 @@ the game-host routing variables. It waits up to 240 seconds for
 on a remote thread. Activity shows one line per DLL (loaded, or why not); the
 helper is stopped when the game exits. A failed injection never stops the game.
 
+### Client DLLs and DirectX 11
+
+Client DLLs (Vesper, Latite and the like) draw their menus by hooking the
+game's renderer. They link to both `d3d11.dll` and `d3d12.dll`, and to find the
+swap chain's Present they make a swap chain on a hidden window of their own and
+destroy it. The DirectX 11 setting starts Minecraft with DirectX 11 while DLLs
+load (`launch-experiment.py --disable-d3d12`; DLSS, MetalFX and ray tracing,
+DirectX 12's, stay off for that launch). Disabling `d3d12.dll` would also do
+that, but a client DLL that links to it would then fail to load at all. In its
+place the launch stages `artifacts/dll-injector/directx11_d3d12.dll`
+(`native/directx11_compat`) beside the game as `d3d12.dll` (`d3d12=n`): it loads,
+has every export, and fails `D3D12CreateDevice` as Windows does on a GPU without
+DirectX 12, so Minecraft draws with DirectX 11. Rosetta's GPTK 4 and GPTK 3
+have it (`launcher_graphics.directx11`). Mullion's Wine loads Mullion's own
+`d3d12.dll` whatever the overrides say, and FEX's renderers have no DirectX 11
+lane, so a launch on those keeps DirectX 12 and says so in Activity.
+
+Under either renderer the client's hidden window used to hang the game (#37):
+Blockintosh Wine 7.0's `macdrv_DestroyWindow` releases the window's D3DMetal
+client surfaces while it holds the driver's window-data lock, and releasing a
+surface takes win32u's surfaces lock, which the game's main thread holds while
+it presents and waits for the window-data lock. The client's thread and the
+game's then wait on each other: a black window under DirectX 12, a loading
+screen that never moves under DirectX 11. The fix releases them after the lock
+(`patches/blockintosh-wine/0001-winemac-release-d3dmetal-surfaces-unlocked.patch`,
+for blockintosh-wine's `wine-x86_64.patch`); the arm64 (FEX) Wine has no such
+code.
+
+A client draws with DirectX 11, and on a DirectX 12 game it asks
+`D3D11On12CreateDevice` for a DirectX 11 device that draws into the game's back
+buffers. D3DMetal's `d3d11.dll` has that export but it only returns
+`DXGI_ERROR_UNSUPPORTED`: the game runs, the client's hooks go in, and nothing
+of the client is drawn. On a GPTK DirectX 12 launch the injector therefore
+loads `artifacts/dll-injector/d3d11on12.dll` (`native/d3d11on12_compat`) ahead
+of the player's DLLs. It points the loaded export at its own function, which
+hands back D3DMetal's DirectX 11 device and, for each wrapped back buffer, a
+DirectX 11 texture of the same size. What the client drew is read back each
+frame, uploaded to a DirectX 12 texture and drawn over the real back buffer
+with the game's command queue. With LeviLamina in the game that draw waits for
+the last Present hook LeviLamina calls, because a mod can write the frame's
+final picture at Present (arke's shader packs do) and would cover it. A client
+can't read the game's picture from the wrapped buffer, so a blur of the world
+behind a menu sees transparent black. The DirectX 11 setting stays for a
+client that doesn't show this way.
+
+Measured with Vesper 1.26.6x on Minecraft 1.26.6005 on GPTK 4 with the Wine
+fix: under DirectX 12 its menu and HUD draw with arke's BSL shader pack on,
+and under DirectX 11 it reaches the menu, draws its own, and loads a world.
+Latite 2.9.1 is made for Minecraft 1.26.4x: on 1.26.60 it says
+so and then crashes the game in its own startup thread, whatever the renderer.
+
 The approach follows Injectosh (https://github.com/NaySurGithub/Injectosh), a
 standalone injector app for Blockintosh. The helper here is a separate
 implementation of the same standard technique; no Injectosh code is bundled.

@@ -266,6 +266,8 @@ def package(destination, runtime_source, python_source, intel=False):
             (ROOT / 'artifacts/dll-injector/gptk_dlss_quality.dll', 'artifacts/dll-injector/gptk_dlss_quality.dll'),
             (ROOT / 'artifacts/dll-injector/dungeons_version.dll', 'artifacts/dll-injector/dungeons_version.dll'),
             (ROOT / 'artifacts/dll-injector/legends_d3d12.dll', 'artifacts/dll-injector/legends_d3d12.dll'),
+            (ROOT / 'artifacts/dll-injector/directx11_d3d12.dll', 'artifacts/dll-injector/directx11_d3d12.dll'),
+            (ROOT / 'artifacts/dll-injector/d3d11on12.dll', 'artifacts/dll-injector/d3d11on12.dll'),
             *((ROOT / 'artifacts/winrt-build' / (name + '.dll'), 'artifacts/winrt-build/' + name + '.dll')
               for name in ('twinapi.appcore', 'wintypes', 'windows.ui.core.textinput', 'windows.web', 'blockintosh.pickers'))):
         target = destination / relative
