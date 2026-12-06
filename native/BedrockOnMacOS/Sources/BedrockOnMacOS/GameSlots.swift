@@ -5,8 +5,9 @@ import SwiftUI
  * which run from the player's own installation once it is located or downloaded (scripts/launcher_dungeons.py). */
 
 enum LauncherGame: String, CaseIterable, Identifiable {
-    // the sidebar's order, Java Edition first as in the Minecraft Launcher
-    case java, bedrock, dungeons, dungeons2, legends
+    // the sidebar's order (and the classic look's rail): Java Edition first as in the Minecraft Launcher, the newer
+    // Dungeons game above the first
+    case java, bedrock, dungeons2, dungeons, legends
     var id: String { rawValue }
     /// The sidebar's two lines, as the Minecraft Launcher names its games.
     var overline: String { self == .bedrock || self == .java ? "MINECRAFT:" : "MINECRAFT" }
