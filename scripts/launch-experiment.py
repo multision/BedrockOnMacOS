@@ -361,8 +361,12 @@ def main(launch_context):
         if not redist.is_file():
             raise SystemExit("Install the game's bundled Installers/GameInputRedist.msi in this experimental prefix first.")
         # The stock engine's GameInputCreate is a stub. Use the bundled Microsoft
-        # implementation under its import name, only in this disposable prefix.
-        install_component(redist, "GameInput.dll")
+        # implementation, only in this disposable prefix. GameInput.dll forwards
+        # to GameInputRedist.dll (native/gameinput_forward): as a second copy of
+        # it, a client DLL that loads GameInput.dll by name (Latite's SDL) started
+        # a second GameInput beside the game's, which crashed Minecraft.
+        forward = ROOT / "artifacts/dll-injector/gameinput_forward.dll"
+        install_component(forward if forward.is_file() else redist, "GameInput.dll")
         install_component(redist, "GameInputRedist.dll")
         ensure_gameinput_registration(wine, env["WINEPREFIX"], env)
         env["WINEDLLOVERRIDES"] += ";gameinput,gameinputredist=n,b"

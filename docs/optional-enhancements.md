@@ -260,11 +260,49 @@ can't read the game's picture from the wrapped buffer, so a blur of the world
 behind a menu sees transparent black. The DirectX 11 setting stays for a
 client that doesn't show this way.
 
+A client that draws with Direct2D (Latite) reaches Wine's `d2d1`, which needs
+two more things of that DirectX 11 device, and the same DLL supplies them.
+Direct2D keeps its pipeline state in a device context state and swaps it in
+around every draw; D3DMetal has neither `CreateDeviceContextState` nor
+`SwapDeviceContextState`. Each Direct2D draw sets everything it uses, so the
+states here hold nothing and a swap changes nothing on the context. Direct2D
+also takes its target as an `IDXGISurface`, which D3DMetal's textures don't
+answer for; a wrapped back buffer does. On a DirectX 11 launch there is no
+such DLL in the game, so a Direct2D client needs DirectX 12: leave the
+DirectX 11 setting off for it.
+
+Two things outside the renderer also stopped Latite, and both are fixed for
+any client:
+
+- **GameInput.** Latite carries SDL, whose joystick driver loads
+  `GameInput.dll` by name. Blockintosh installed the licensed
+  `GameInputRedist.dll` in System32 under both names, as two files, so that
+  was a second GameInput in the process beside the game's, and it crashed
+  Minecraft at startup (an access violation in the second copy, then its
+  fail-fast). System32's `GameInput.dll` is now
+  `artifacts/dll-injector/gameinput_forward.dll` (`native/gameinput_forward`):
+  every export forwards to `GameInputRedist.dll`, one module under two names,
+  as on Windows.
+- **Windows.Web.Http.** Latite fetches its plugin list and its script engine
+  with WinRT's `HttpClient`. It catches a request that fails, but it makes the
+  client, the request and the method outside its `try`, and Blockintosh Wine
+  has no `Windows.Web.Http`: the constructor threw on the render thread on the
+  first frame Latite drew. The injector now loads
+  `artifacts/dll-injector/Windows.Web.Http.dll` (`native/winrt_http_compat`)
+  ahead of the player's DLLs on every launch. It is those three classes with
+  nothing behind them: they can be made and every request answers
+  `E_NOTIMPL`. Nothing is sent, so Latite's plugin market is empty and its
+  scripting stays off (it would download ChakraCore). It needs no
+  registration: C++/WinRT, when a class isn't registered, loads
+  `Windows.Web.Http.dll` by name, and the name resolves to the loaded file.
+
 Measured with Vesper 1.26.6x on Minecraft 1.26.6005 on GPTK 4 with the Wine
 fix: under DirectX 12 its menu and HUD draw with arke's BSL shader pack on,
 and under DirectX 11 it reaches the menu, draws its own, and loads a world.
 Latite 2.9.1 is made for Minecraft 1.26.4x: on 1.26.60 it says
 so and then crashes the game in its own startup thread, whatever the renderer.
+On Minecraft 1.26.45 on GPTK 4 under DirectX 12 it starts, its menu opens in a
+world and its HUD modules (FPS, CPS, Keystrokes) draw.
 
 The approach follows Injectosh (https://github.com/NaySurGithub/Injectosh), a
 standalone injector app for Blockintosh. The helper here is a separate

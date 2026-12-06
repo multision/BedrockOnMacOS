@@ -24,6 +24,12 @@
  * The device answers QueryInterface for ID3D11On12Device because it carries a copy of its vtable with QueryInterface
  * and Release replaced; D3DMetal's own vtable is left as it is.
  *
+ * A client that draws with Direct2D (Latite) reaches Wine's d2d1, which keeps its pipeline state in a device context
+ * state and swaps it in around every draw. D3DMetal has neither CreateDeviceContextState nor SwapDeviceContextState,
+ * so the device and its context get them here (see "device context states" below). Direct2D also takes its target
+ * as an IDXGISurface, which D3DMetal's textures don't answer for; a wrapped texture does (see "the wrapped texture
+ * as a DXGI surface").
+ *
  * BOM_D3D11ON12_LOG: optional file to append what it did to, and how much of a few frames the client covered.
  *
  * Copyright 2026 Blockintosh contributors. AGPL-3.0-only, as the rest of Blockintosh's own code.
@@ -35,7 +41,9 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <stddef.h>
 #include <d3d11.h>
+#include <d3d11_1.h>
 #include <d3d12.h>
 #include <d3d11on12.h>
 #include <dxgi1_4.h>
@@ -45,6 +53,9 @@
 #define MAX_WRAPPED 8      /* a swap chain's back buffers */
 #define MAX_PIPELINES 4    /* one per back buffer format */
 #define VTABLE_SLOTS 80    /* ID3D11Device5 has 69 */
+#define CONTEXT_SLOTS 160  /* ID3D11DeviceContext4 has 149 */
+#define TEXTURE_SLOTS 24   /* ID3D11Texture2D1 has 12 */
+#define SLOT(type, method) (offsetof(type, method) / sizeof(void *))
 
 struct wrapped {
     ID3D11Texture2D *texture;          /* what the client draws to; one reference is ours */
@@ -58,12 +69,14 @@ struct wrapped {
     D3D12_RESOURCE_STATES in_state, out_state;
     DXGI_FORMAT format;
     UINT width, height;
+    IDXGISurface surface;              /* what the texture answers a query for IDXGISurface with: Direct2D's target */
     BOOL acquired, pending;            /* pending: read back, to draw at Present */
 };
 
 struct device {
     ID3D11On12Device on12;
     ID3D11Device *device11;            /* not referenced: this state lives as long as the device does */
+    ID3D11DeviceContext *context11;    /* its immediate context; not referenced */
     void **vtable, **original;
     ID3D12Device *device12;
     ID3D12CommandQueue *queue;
@@ -106,6 +119,11 @@ static PresentFn real_present;     /* set once this DLL's Present hooks are in: 
 static Present1Fn real_present1;
 static BOOL present_tried;
 static const ID3D11On12DeviceVtbl on12_vtable;
+static void **context_original;    /* D3DMetal's vtable for its Direct3D 11 context, and the copy every context gets */
+static void *context_vtable[CONTEXT_SLOTS];
+static BOOL states_reported;
+static void **texture_original;    /* the same for its 2D textures: the copy is what a wrapped texture gets */
+static void *texture_vtable[TEXTURE_SLOTS];
 
 static const char VERTEX_SHADER[] =
     "float4 main(uint id : SV_VertexID) : SV_Position {\n"
@@ -238,6 +256,254 @@ static ULONG STDMETHODCALLTYPE device_release(ID3D11Device *device11)
     return 0;
 }
 
+/* --- device context states ---
+ * Wine's Direct2D makes one state for itself and, for each draw, swaps it in, sets everything the draw uses (input
+ * layout, buffers, shaders, viewport, scissor, rasterizer, target, blend) and swaps the earlier state back. D3DMetal
+ * answers "unsupported" to both calls and leaves the earlier state's pointer unset, which Direct2D then releases.
+ * A state here holds nothing and swapping changes nothing on the context: Direct2D's settings and the client's own
+ * Direct3D 11 settings share the one context, and each sets what it draws with. */
+
+struct state {
+    ID3DDeviceContextState state;
+    LONG references;
+    ID3D11Device *device11;            /* not referenced */
+};
+
+static HRESULT STDMETHODCALLTYPE state_query_interface(ID3DDeviceContextState *state, REFIID iid, void **out)
+{
+    if (!out) return E_POINTER;
+    *out = NULL;
+    if (!IsEqualGUID(iid, &IID_IUnknown) && !IsEqualGUID(iid, &IID_ID3D11DeviceChild) &&
+        !IsEqualGUID(iid, &IID_ID3DDeviceContextState))
+        return E_NOINTERFACE;
+    InterlockedIncrement(&((struct state *)state)->references);
+    *out = state;
+    return S_OK;
+}
+
+static ULONG STDMETHODCALLTYPE state_add_ref(ID3DDeviceContextState *state)
+{
+    return InterlockedIncrement(&((struct state *)state)->references);
+}
+
+static ULONG STDMETHODCALLTYPE state_release(ID3DDeviceContextState *state)
+{
+    ULONG left = InterlockedDecrement(&((struct state *)state)->references);
+    if (!left) HeapFree(GetProcessHeap(), 0, state);
+    return left;
+}
+
+static void STDMETHODCALLTYPE state_get_device(ID3DDeviceContextState *state, ID3D11Device **device11)
+{
+    *device11 = ((struct state *)state)->device11;
+    if (*device11) ID3D11Device_AddRef(*device11);
+}
+
+static HRESULT STDMETHODCALLTYPE state_get_private_data(ID3DDeviceContextState *state, REFGUID guid, UINT *size,
+        void *data)
+{
+    (void)state; (void)guid; (void)data;
+    if (size) *size = 0;
+    return DXGI_ERROR_NOT_FOUND;
+}
+
+static HRESULT STDMETHODCALLTYPE state_set_private_data(ID3DDeviceContextState *state, REFGUID guid, UINT size,
+        const void *data)
+{
+    (void)state; (void)guid; (void)size; (void)data;
+    return E_NOTIMPL;
+}
+
+static HRESULT STDMETHODCALLTYPE state_set_private_data_interface(ID3DDeviceContextState *state, REFGUID guid,
+        const IUnknown *data)
+{
+    (void)state; (void)guid; (void)data;
+    return E_NOTIMPL;
+}
+
+static const ID3DDeviceContextStateVtbl state_vtable = {
+    state_query_interface, state_add_ref, state_release, state_get_device, state_get_private_data,
+    state_set_private_data, state_set_private_data_interface,
+};
+
+static ID3DDeviceContextState *new_state(ID3D11Device *device11)
+{
+    struct state *s = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*s));
+    if (!s) return NULL;
+    s->state.lpVtbl = (ID3DDeviceContextStateVtbl *)&state_vtable;
+    s->references = 1;
+    s->device11 = device11;
+    return &s->state;
+}
+
+static HRESULT STDMETHODCALLTYPE device_create_context_state(ID3D11Device1 *device1, UINT flags,
+        const D3D_FEATURE_LEVEL *levels, UINT level_count, UINT sdk, REFIID emulated, D3D_FEATURE_LEVEL *chosen,
+        ID3DDeviceContextState **state)
+{
+    (void)flags; (void)sdk; (void)emulated;
+    if (chosen) *chosen = levels && level_count ? levels[0] : ID3D11Device1_GetFeatureLevel(device1);
+    if (!state) return S_FALSE;
+    if (!states_reported) {
+        states_reported = TRUE;
+        log_line("d3d11on12: device context states for Direct2D");
+    }
+    return (*state = new_state((ID3D11Device *)device1)) ? S_OK : E_OUTOFMEMORY;
+}
+
+static void STDMETHODCALLTYPE context_swap_state(ID3D11DeviceContext1 *context1, ID3DDeviceContextState *state,
+        ID3DDeviceContextState **previous)
+{
+    ID3D11Device *device11 = NULL;
+    (void)state;
+    if (!previous) return;
+    /* the state the context had: also one that holds nothing. This runs twice a Direct2D draw, so the device is
+     * looked up here and not asked of the context, whose answer would go through the device's Release. */
+    EnterCriticalSection(&lock);
+    for (int i = 0; i < MAX_DEVICES; i++)
+        if (devices[i] && devices[i]->context11 == (ID3D11DeviceContext *)context1) device11 = devices[i]->device11;
+    LeaveCriticalSection(&lock);
+    *previous = new_state(device11);
+}
+
+/* Every D3DMetal context has the one vtable, so every context gets the one copy of it, which is never freed: a
+ * context can outlive what its device kept here. */
+static void hook_context(ID3D11DeviceContext *context)
+{
+    void ***object = (void ***)context;
+    EnterCriticalSection(&lock);
+    if (!context_original) {
+        context_original = *object;
+        for (int i = 0; i < CONTEXT_SLOTS && !IsBadReadPtr(&context_original[i], sizeof(void *)); i++)
+            context_vtable[i] = context_original[i];
+        context_vtable[SLOT(ID3D11DeviceContext1Vtbl, SwapDeviceContextState)] = context_swap_state;
+    }
+    if (*object == context_original) *object = context_vtable;
+    LeaveCriticalSection(&lock);
+}
+
+/* --- the wrapped texture as a DXGI surface ---
+ * Direct2D draws to an IDXGISurface (ID2D1DeviceContext::CreateBitmapFromDxgiSurface), and asks the surface for its
+ * texture and its size. D3DMetal's Direct3D 11 textures have no IDXGISurface. A wrapped texture gets a copy of its
+ * vtable with QueryInterface replaced, and answers with a surface that is one object with the texture: the same
+ * reference count, and every other query goes back to the texture. */
+
+typedef HRESULT (STDMETHODCALLTYPE *TextureQueryFn)(ID3D11Texture2D *, REFIID, void **);
+
+static struct wrapped *from_surface(IDXGISurface *surface)
+{
+    return (struct wrapped *)((char *)surface - offsetof(struct wrapped, surface));
+}
+
+static HRESULT STDMETHODCALLTYPE surface_query_interface(IDXGISurface *surface, REFIID iid, void **out)
+{
+    return ID3D11Texture2D_QueryInterface(from_surface(surface)->texture, iid, out);
+}
+
+static ULONG STDMETHODCALLTYPE surface_add_ref(IDXGISurface *surface)
+{
+    return ID3D11Texture2D_AddRef(from_surface(surface)->texture);
+}
+
+static ULONG STDMETHODCALLTYPE surface_release(IDXGISurface *surface)
+{
+    return ID3D11Texture2D_Release(from_surface(surface)->texture);
+}
+
+static HRESULT STDMETHODCALLTYPE surface_set_private_data(IDXGISurface *surface, REFGUID guid, UINT size,
+        const void *data)
+{
+    return ID3D11Texture2D_SetPrivateData(from_surface(surface)->texture, guid, size, data);
+}
+
+static HRESULT STDMETHODCALLTYPE surface_set_private_data_interface(IDXGISurface *surface, REFGUID guid,
+        const IUnknown *data)
+{
+    return ID3D11Texture2D_SetPrivateDataInterface(from_surface(surface)->texture, guid, data);
+}
+
+static HRESULT STDMETHODCALLTYPE surface_get_private_data(IDXGISurface *surface, REFGUID guid, UINT *size, void *data)
+{
+    return ID3D11Texture2D_GetPrivateData(from_surface(surface)->texture, guid, size, data);
+}
+
+static HRESULT STDMETHODCALLTYPE surface_get_device(IDXGISurface *surface, REFIID iid, void **out)
+{
+    ID3D11Device *device11 = NULL;
+    HRESULT hr;
+    if (!out) return E_POINTER;
+    *out = NULL;
+    ID3D11Texture2D_GetDevice(from_surface(surface)->texture, &device11);
+    if (!device11) return E_FAIL;
+    hr = ID3D11Device_QueryInterface(device11, iid, out);
+    ID3D11Device_Release(device11);
+    return hr;
+}
+
+static HRESULT STDMETHODCALLTYPE surface_get_desc(IDXGISurface *surface, DXGI_SURFACE_DESC *desc)
+{
+    struct wrapped *w = from_surface(surface);
+    if (!desc) return E_INVALIDARG;
+    desc->Width = w->width;
+    desc->Height = w->height;
+    desc->Format = w->format;
+    desc->SampleDesc.Count = 1;
+    desc->SampleDesc.Quality = 0;
+    return S_OK;
+}
+
+/* the picture is read through Direct3D 11, as ReleaseWrappedResources does */
+static HRESULT STDMETHODCALLTYPE surface_map(IDXGISurface *surface, DXGI_MAPPED_RECT *rect, UINT flags)
+{
+    (void)surface; (void)rect; (void)flags;
+    return DXGI_ERROR_INVALID_CALL;
+}
+
+static HRESULT STDMETHODCALLTYPE surface_unmap(IDXGISurface *surface)
+{
+    (void)surface;
+    return DXGI_ERROR_INVALID_CALL;
+}
+
+static const IDXGISurfaceVtbl surface_vtable = {
+    surface_query_interface, surface_add_ref, surface_release, surface_set_private_data,
+    surface_set_private_data_interface, surface_get_private_data, surface_get_device /* GetParent */,
+    surface_get_device, surface_get_desc, surface_map, surface_unmap,
+};
+
+static HRESULT STDMETHODCALLTYPE texture_query_interface(ID3D11Texture2D *texture, REFIID iid, void **out)
+{
+    struct wrapped *found = NULL;
+    if (out && (IsEqualGUID(iid, &IID_IDXGISurface) || IsEqualGUID(iid, &IID_IDXGIDeviceSubObject) ||
+                IsEqualGUID(iid, &IID_IDXGIObject))) {
+        EnterCriticalSection(&lock);
+        for (int i = 0; i < MAX_DEVICES; i++)
+            for (int j = 0; devices[i] && j < MAX_WRAPPED; j++)
+                if (devices[i]->wrapped[j].texture == texture) found = &devices[i]->wrapped[j];
+        LeaveCriticalSection(&lock);
+        if (found) {
+            ID3D11Texture2D_AddRef(texture);
+            *out = &found->surface;
+            return S_OK;
+        }
+    }
+    return ((TextureQueryFn)texture_original[0])(texture, iid, out);
+}
+
+/* As hook_context: D3DMetal's 2D textures have the one vtable, and the one copy of it is never freed. */
+static void hook_texture(ID3D11Texture2D *texture)
+{
+    void ***object = (void ***)texture;
+    EnterCriticalSection(&lock);
+    if (!texture_original) {
+        texture_original = *object;
+        for (int i = 0; i < TEXTURE_SLOTS && !IsBadReadPtr(&texture_original[i], sizeof(void *)); i++)
+            texture_vtable[i] = texture_original[i];
+        texture_vtable[0] = texture_query_interface;
+    }
+    if (*object == texture_original) *object = texture_vtable;
+    LeaveCriticalSection(&lock);
+}
+
 /* --- ID3D11On12Device --- */
 
 static struct device *from_on12(ID3D11On12Device *on12)
@@ -314,7 +580,11 @@ static HRESULT STDMETHODCALLTYPE on12_create_wrapped_resource(ID3D11On12Device *
     desc11.BindFlags = desc11.MiscFlags = 0;
     desc11.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
     if (SUCCEEDED(hr)) hr = ID3D11Device_CreateTexture2D(d->device11, &desc11, NULL, &w->staging);
-    if (SUCCEEDED(hr)) w->held = references(w->texture);
+    if (SUCCEEDED(hr)) {
+        w->held = references(w->texture);
+        w->surface.lpVtbl = (IDXGISurfaceVtbl *)&surface_vtable;
+        hook_texture(w->texture);
+    }
 
     /* the Direct3D 12 side: an upload buffer the picture is copied into, and the texture drawn from */
     desc.Flags = D3D12_RESOURCE_FLAG_NONE;
@@ -753,16 +1023,19 @@ static HRESULT WINAPI create_device(IUnknown *device, UINT flags, const D3D_FEAT
         if (d) destroy(d, TRUE);
         return hr;
     }
-    /* the device answers for ID3D11On12Device from here on: its own vtable, with two methods of ours */
+    /* the device answers for ID3D11On12Device from here on: its own vtable, with three methods of ours */
     object = (void ***)device11;
     d->original = *object;
     for (int i = 0; i < VTABLE_SLOTS && !IsBadReadPtr(&d->original[i], sizeof(void *)); i++)
         d->vtable[i] = d->original[i];
     d->vtable[0] = device_query_interface;
     d->vtable[2] = device_release;
+    d->vtable[SLOT(ID3D11Device1Vtbl, CreateDeviceContextState)] = device_create_context_state;
     d->on12.lpVtbl = (ID3D11On12DeviceVtbl *)&on12_vtable;
     d->device11 = device11;
+    d->context11 = context;
     *object = d->vtable;
+    hook_context(context);
     log_line("d3d11on12: a Direct3D 11 device for the game's Direct3D 12 device %p", (void *)d->device12);
     hook_present();
     if (context_out) *context_out = context;

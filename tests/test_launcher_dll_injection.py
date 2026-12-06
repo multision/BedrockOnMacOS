@@ -27,8 +27,12 @@ class DLLInjectionTests(unittest.TestCase):
         self.prefix, self.game, self.downloads = root / 'prefix', root / 'game', root / 'downloads'
         for folder in (self.prefix, self.game, self.downloads):
             folder.mkdir()
+        # whatever this checkout has built is not part of these tests
+        self.web_http = patch.object(injection, 'WEB_HTTP', self.downloads / 'missing' / 'Windows.Web.Http.dll')
+        self.web_http.start()
 
     def tearDown(self):
+        self.web_http.stop()
         self.temporary.cleanup()
 
     def dll(self, name, data=None):
@@ -133,6 +137,36 @@ class DLLInjectionTests(unittest.TestCase):
             compat.unlink()
             injection.start(self.prefix, self.game, Path('/wine'), {}, emit=lines.append, d3d11on12=True)
             self.assertEqual(len(popen.call_args.args[0]), 6)
+
+    def test_web_http_loads_ahead_of_the_players_dlls_on_every_launch(self):
+        injection.add(self.prefix, self.game, self.dll('client.dll'))
+        compat, web = self.downloads / 'd3d11on12.dll', self.downloads / 'Windows.Web.Http.dll'
+        compat.write_bytes(b'MZ')
+        web.write_bytes(b'MZ')
+        lines = []
+        with patch.object(injection, 'HELPER', self.downloads / 'client.dll'), patch.object(injection, 'D3D11ON12', compat), \
+                patch.object(injection, 'WEB_HTTP', web), patch.object(injection.subprocess, 'Popen') as popen, \
+                patch.object(injection.threading, 'Thread') as thread:
+            popen.return_value.stdout = ['ok ' + injection.windows_path(web), 'ok Z:\\x\\client.dll']
+            injection.start(self.prefix, self.game, Path('/wine'), {}, emit=lines.append)
+            thread.call_args.kwargs['target']()
+            command = popen.call_args.args[0]
+            self.assertEqual(command[5], injection.windows_path(web))
+            self.assertTrue(command[5].endswith('\\Windows.Web.Http.dll'))
+            self.assertTrue(command[6].endswith('\\client.dll'))
+            # it loads without a line of its own; only the player's DLL is reported
+            self.assertEqual(len(lines), 2)
+            self.assertIn('loaded ', lines[1])
+            self.assertIn('client.dll', lines[1])
+            # after D3D11On12 on a GPTK DirectX 12 launch
+            injection.start(self.prefix, self.game, Path('/wine'), {}, emit=lines.append, d3d11on12=True)
+            self.assertEqual(popen.call_args.args[0][5:7], [injection.windows_path(compat), injection.windows_path(web)])
+            # and a failure to load it is said
+            del lines[:]
+            popen.return_value.stdout = ['fail ' + injection.windows_path(web) + ': error 126']
+            injection.start(self.prefix, self.game, Path('/wine'), {}, emit=lines.append)
+            thread.call_args.kwargs['target']()
+            self.assertIn('web requests for client DLLs are unavailable (error 126)', lines[1])
 
     def test_nothing_starts_when_off(self):
         with patch.object(injection.subprocess, 'Popen') as popen:
