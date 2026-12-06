@@ -24,6 +24,8 @@
 
 - Uninstall Dungeons and Dungeons II mods from their page. An installed file's "Installed" label is now a red Uninstall button. It asks first, and the mod's files are kept in Blockintosh's removed-mods folder in case you want them back; your game folder isn't touched. Mods in the game folder's own ~mods are still removed there, in Finder.
 
+- Dungeons II mods made for an earlier version of the game no longer crash it. Game version 1.2.2 removed functions that mods built for 1.2.1 still call, and the game closed at its main menu with them installed (Item Stats and Dungeon Metrics, made with NeoRune, did this on Windows too). Blockintosh now checks each mod against your installation before you play, leaves out any that would crash it and marks them NEEDS UPDATE on the Installed tab, with the reason. They load again once their authors update them.
+
 ## smaller updates
 
 - Nintendo Switch controllers (Pro Controller, Joy-Con, Switch Online controllers) now work as an Xbox pad by button position, so the bottom face button is A, as the games' prompts show it. Before, each face button did the job of the one beside it. See docs/controllers.md to keep the printed letters instead.

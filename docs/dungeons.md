@@ -128,6 +128,25 @@ Each game's page has a **Mods** tab beside Play, laid out like Bedrock's Add-ons
   their SHA-1/MD5 and length. Images load only from `forgecdn.net` and `staticdelivery.nexusmods.com`, and project
   links open only CurseForge or Nexus Mods.
 
+**Mods made for an earlier version of Dungeons II.** A Blueprint mod calls the game's functions through script imports,
+hashes of paths such as `/Script/InventorySystem.InventoryHelperLibrary:GetTotalEffectValue`. When an update removes
+one, a mod built before it still imports it, the import resolves to nothing, and Unreal's Blueprint VM calls a null
+function (`EX_CallMath`): the game crashes. Game version 1.2.2 removed `MinimapHelpersLibrary` (with `GetDefaultFont`),
+`InventoryHelperLibrary`'s `GetTotalEffectValue` and `GetTotalEffectDescription` (now `GetAllTotalEffectsEntries`) and
+`SWWorldActor.GetReplicatedSoulStormData`. NeoRune mods built for 1.2.1 call them:
+- Item Stats 1.5 and Dungeon Metrics 1.4.1 crashed at the main menu, through NeoRune's shared "mods loaded" mark
+  (`GetDefaultFont`), the same way on Windows;
+- their tooltips call `GetTotalEffectValue`.
+
+Blueprint Loader 2.8, WASD Controls and the other Blueprint mods import nothing missing. Without mods, and with
+Blueprint Loader alone, the game reaches its menu (Rosetta, GPTK 4, December 2026).
+
+`scripts/launcher_iostore.py` reads the game's script objects (`Paks/global.utoc`) and each mod's imports (its
+`.utoc`/`.ucas`), read only. Before each launch, `link_into_mirror` leaves out a mod that imports something the game
+lacks, from the library or from the game folder's own `~mods` (taken out of the mirror only), and says why. The Installed
+list marks it **NEEDS UPDATE** (`problem` in `dungeons-mods-installed`). A container it can't read (compressed, another
+layout) counts as fine. Its author has to rebuild it for the current game; NeoRune regenerates its API from the game.
+
 **Install and remove:**
 - Both hold the launcher's operation lock and need the game closed. The Dungeons process is found by its mirror path.
 - Removing moves the mod to `dungeons/mods/.removed/<uuid>`, with a `removal.json`, for recovery.

@@ -877,8 +877,9 @@ def main():
     elif args.command == 'dungeons-mods-files':
         print(json.dumps(dungeon_mods.files(args.game, args.project, args.page)))
     elif args.command == 'dungeons-mods-installed':
-        print(json.dumps({'mods': dungeon_mods.installed(args.game), 'gameFolder': dungeon_mods.game_folder_mods(args.game),
-                          'running': dungeon_mods.game_running(args.game)}))
+        mods, game_folder = dungeon_mods.installed(args.game), dungeon_mods.game_folder_mods(args.game)
+        dungeon_mods.check(args.game, mods, game_folder)   # problem: made for an earlier version of the game
+        print(json.dumps({'mods': mods, 'gameFolder': game_folder, 'running': dungeon_mods.game_running(args.game)}))
     elif args.command == 'nexus-account':
         print(json.dumps(nexus.status()))
     elif args.command == 'nexus-validate':
