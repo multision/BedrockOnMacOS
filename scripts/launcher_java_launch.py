@@ -227,7 +227,7 @@ def command(record, info, java, credentials, renderer, server=None, options=None
         config = meta.LOG_CONFIGS / meta.checked_version_id(logging['file']['id'])
         if config.is_file():
             extra.append(logging['argument'].replace('${path}', str(config)))
-    extra += glue.jvm_arguments(info, renderer)
+    extra += glue.jvm_arguments(info, renderer, java)
     # every installation's Java arguments, then this one's (a later argument wins)
     extra += list(options.get('jvmArguments') or []) + list(record.get('jvmArguments') or [])
     # the launcher's own JVM arguments before the classpath and main class that end Mojang's list

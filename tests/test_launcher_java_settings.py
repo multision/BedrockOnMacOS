@@ -94,7 +94,7 @@ class LaunchTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
         for target, name, value in ((meta, 'resolve_libraries', lambda info: ([], None)),
                                     (instances, 'game_directory', lambda identifier: root / 'game'),
-                                    (glue, 'jvm_arguments', lambda info, renderer: [])):
+                                    (glue, 'jvm_arguments', lambda info, renderer, java=None: [])):
             patcher = patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)

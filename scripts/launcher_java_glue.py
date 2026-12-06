@@ -5,6 +5,10 @@ LWJGL version: meta/winemetalgl/<glfw|sdl>-<version>/ holds the glue, the GL stu
 from the app, and libglfw-real.dylib or libSDL3-real.dylib taken unchanged from that version's natives jar. The
 launch then points LWJGL at them (jvm_arguments). LWJGL 2 versions (1.12.2 and older) have no glue: they use
 Apple's OpenGL.
+
+Iris tells shader packs the system, and they take macOS to mean Apple's OpenGL 4.1 (Complementary's colored lighting
+stops with "not supported on Apple devices"). With WineMetalGL the launch also loads a Java agent
+(native/java_shader_os, shader_os_agent) that has Iris tell them Windows. Nothing else about the system changes.
 """
 import hashlib
 import json
@@ -20,6 +24,7 @@ DEFAULT = 'winemetalgl'
 STAGED = meta.META / 'winemetalgl'
 MODULES = {'glfw': ('lwjgl-glfw', 'libglfw.dylib', 'libglfw-real.dylib', 'org/lwjgl/glfw/libglfw.dylib'),
            'sdl': ('lwjgl-sdl', 'libSDL3.dylib', 'libSDL3-real.dylib', 'org/lwjgl/sdl/libSDL3.dylib')}
+AGENT = 'wmgl-shader-os.jar'
 
 
 def bundled():
@@ -108,13 +113,38 @@ def stage(info):
     return module, folder
 
 
-def jvm_arguments(info, renderer):
+def _loads_agents(java):
+    """Whether this Java can load an agent: all but a runtime made without the java.instrument module."""
+    home = Path(java).resolve().parents[1]
+    if not (home / 'release').is_file():
+        return True  # not a Java home this can read (a wrapper script, say): Java itself decides
+    return any((home / folder / 'libinstrument.dylib').is_file() for folder in ('lib', 'jre/lib'))
+
+
+def shader_os_agent(java=None):
+    """The agent that has Iris tell shader packs Windows, not macOS, or None when this build or this Java has none."""
+    expected = (record() or {}).get('sha256', {}).get(AGENT)
+    if expected is None or (java is not None and not _loads_agents(java)):
+        return None
+    path = bundled() / AGENT
+    # nothing signs a jar after the build recorded it, so a packaged app's is checked too
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        raise RuntimeError('Blockintosh\'s WineMetalGL files are damaged. ' +
+                           ('Reinstall Blockintosh.' if PACKAGED else 'Rebuild them with build-winemetalgl-java.py.'))
+    return path
+
+
+def jvm_arguments(info, renderer, java=None):
     """The JVM arguments that select the renderer; [] for Apple's OpenGL."""
     if renderer != 'winemetalgl':
         return []
     module, folder = stage(info)
-    return ['-Dorg.lwjgl.' + module + '.libname=' + str(folder / MODULES[module][1]),
-            '-Dorg.lwjgl.opengl.libname=' + str(folder / 'libwmglhost.dylib')]
+    arguments = ['-Dorg.lwjgl.' + module + '.libname=' + str(folder / MODULES[module][1]),
+                 '-Dorg.lwjgl.opengl.libname=' + str(folder / 'libwmglhost.dylib')]
+    agent = shader_os_agent(java)
+    if agent:
+        arguments.append('-javaagent:' + str(agent))
+    return arguments
 
 
 def effective(info, renderer):

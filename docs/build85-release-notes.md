@@ -34,6 +34,8 @@
 
 - Nintendo Switch controllers (Pro Controller, Joy-Con, Switch Online controllers) now work as an Xbox pad by button position, so the bottom face button is A, as the games' prompts show it. Before, each face button did the job of the one beside it. See docs/controllers.md to keep the printed letters instead.
 
+- Shader packs on Java Edition get their full features with WineMetalGL. Iris told every pack it was on a Mac, and packs take that to mean Apple's OpenGL 4.1 and turn features off: Complementary's colored lighting stopped with "Colored Lighting is not supported on Apple devices". While WineMetalGL renders, packs are now told Windows. Nothing else about the game changes, and with Apple's OpenGL packs are still told macOS.
+
 - The new look: the pointing-hand cursor over buttons and tabs, an underline that slides to the tab you pick, tabs that stay clickable above the hero, and tab names that no longer wrap in a narrow window.
 
 - The notifications button is a bell (a pixel bell in the new look, a system one in the classic look) instead of your Xbox picture.

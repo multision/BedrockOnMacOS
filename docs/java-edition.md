@@ -65,6 +65,14 @@ context on WineMetalGL's core. The game's own LWJGL library is used unchanged
 beside it, and is not shipped with Blockintosh. Versions on LWJGL 2 (1.12.2
 and older) have no glue and use Apple's OpenGL.
 
+Iris tells every shader pack the system it runs on, and packs take macOS to
+mean Apple's OpenGL 4.1: Complementary's colored lighting, for one, stops with
+"not supported on Apple devices". While WineMetalGL renders, a small Java
+agent (`native/java_shader_os`, built with the glue) has Iris tell packs
+`MC_OS_WINDOWS` instead of `MC_OS_MAC`. It changes that one constant as
+Iris's class loads; Java, Minecraft and its mods still see macOS. With Apple's
+OpenGL the agent isn't loaded. Building it needs a JDK.
+
 WineMetalGL's commit and the GLFW, SDL3 and LWJGL versions the glue is built
 against are pinned in `sources.lock.json` (`winemetalgl_java`).
 

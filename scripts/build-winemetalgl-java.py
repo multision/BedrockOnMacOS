@@ -13,14 +13,21 @@ Everything is pinned in sources.lock.json (`winemetalgl_java`): WineMetalGL's co
 whose headers the glue is compiled against (the versions LWJGL ships), and LWJGL's natives the glue links against.
 The real libraries are not shipped: at launch the glue sits beside the game's own LWJGL library.
 
+Shader packs are told the system by Iris, and take macOS to mean Apple's OpenGL 4.1. A small Java agent
+(native/java_shader_os) has Iris tell them Windows while WineMetalGL renders. It is the file proposed to WineMetalGL
+for its Minecraft glue, kept here until the pinned commit has it. Building it needs a JDK 9 or later (JAVA_HOME, or
+the one /usr/libexec/java_home finds); the agent itself runs on Java 8 and later.
+
 Output (ad-hoc signed; release packaging signs them with the Developer ID):
   libwinemetalgl.dylib  WineMetalGL's core          libwmglhost.dylib  the GL stubs
   glfw/libglfw.dylib    the GLFW glue               sdl/libSDL3.dylib  the SDL3 glue
-  LICENSE               WineMetalGL's LGPL-3.0      winemetalgl-java.json  what was built, with SHA-256s
+  wmgl-shader-os.jar    the shader agent            LICENSE            WineMetalGL's LGPL-3.0
+  winemetalgl-java.json  what was built, with SHA-256s
 """
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tarfile
@@ -34,6 +41,9 @@ LOCK = json.loads((ROOT / 'sources.lock.json').read_text())['winemetalgl_java']
 GLUE = 'Game Specific Patched Files/Minecraft (Java Edition)'
 STUBS = 'Game Specific Patched Files/The Elder Scrolls III Morrowind (OpenMW)/gen_stubs.py'
 MINIMUM = '15.0'
+AGENT_SOURCE = ROOT / 'native/java_shader_os/ShaderOsAgent.java'
+AGENT_CLASS = 'winemetalgl.minecraft.ShaderOsAgent'
+AGENT_JAR = 'wmgl-shader-os.jar'
 
 
 def run(command, **options):
@@ -104,6 +114,31 @@ def real_library(work, key, member, name):
     return folder / name
 
 
+def javac():
+    home = os.environ.get('JAVA_HOME') or subprocess.run(['/usr/libexec/java_home'], capture_output=True,
+                                                         text=True).stdout.strip()
+    compiler = Path(home) / 'bin/javac' if home else None
+    if compiler is None or not compiler.is_file():
+        raise SystemExit('The shader agent needs a JDK to build: install one, or set JAVA_HOME to it.')
+    return compiler
+
+
+def agent(work, destination):
+    """The shader agent's jar: Java 8 classes and a manifest naming them, the same bytes from the same source."""
+    classes = work / 'agent-classes'
+    run([javac(), '--release', '8', '-Xlint:-options', '-d', classes, AGENT_SOURCE])
+    manifest = 'Manifest-Version: 1.0\nPremain-Class: ' + AGENT_CLASS + '\n\n'
+    members = [('META-INF/MANIFEST.MF', manifest.encode())]
+    members += [(path.relative_to(classes).as_posix(), path.read_bytes()) for path in sorted(classes.rglob('*.class'))]
+    with zipfile.ZipFile(destination, 'w', zipfile.ZIP_DEFLATED) as jar:
+        for name, data in members:
+            entry = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            entry.external_attr = 0o644 << 16
+            jar.writestr(entry, data)
+    return destination
+
+
 def build(source, output):
     with tempfile.TemporaryDirectory(prefix='winemetalgl-java-') as temporary:
         work = Path(temporary)
@@ -135,6 +170,7 @@ def build(source, output):
                              '-Wl,-reexport_library,' + str(sdl_real), '-install_name', '@loader_path/libSDL3.dylib'])
         shutil.copy2(core, staged / 'libwinemetalgl.dylib')
         shutil.copy2(tree / 'LICENSE', staged / 'LICENSE')
+        agent(work, staged / AGENT_JAR)
         libraries = sorted(path for path in staged.rglob('*.dylib'))
         for path in libraries:
             run(['codesign', '--force', '--sign', '-', path])
@@ -146,7 +182,7 @@ def build(source, output):
             'winemetalgl': LOCK['version'], 'commit': LOCK['commit'], 'minimumMacOS': MINIMUM,
             'glfw': LOCK['glfw']['version'], 'sdl': LOCK['sdl']['version'],
             'sha256': {path.relative_to(staged).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-                       for path in libraries},
+                       for path in libraries + [staged / AGENT_JAR]},
         }
         (staged / 'winemetalgl-java.json').write_text(json.dumps(record, indent=2) + '\n')
         output.parent.mkdir(parents=True, exist_ok=True)

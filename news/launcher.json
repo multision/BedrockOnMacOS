@@ -60,6 +60,10 @@
     },
     {
       "kind": "bullet",
+      "text": "Shader packs on Java Edition get their full features with WineMetalGL. Iris told every pack it was on a Mac, and packs take that to mean Apple's OpenGL 4.1 and turn features off: Complementary's colored lighting stopped with \"Colored Lighting is not supported on Apple devices\". While WineMetalGL renders, packs are now told Windows. Nothing else about the game changes, and with Apple's OpenGL packs are still told macOS."
+    },
+    {
+      "kind": "bullet",
       "text": "The new look: the pointing-hand cursor over buttons and tabs, an underline that slides to the tab you pick, tabs that stay clickable above the hero, and tab names that no longer wrap in a narrow window."
     },
     {
