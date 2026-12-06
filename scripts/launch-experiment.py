@@ -14,7 +14,7 @@ import launcher_graphics
 import launcher_display
 import launcher_controllers
 import launcher_user_paths
-from launcher_wine_paths import wine_prefix
+from launcher_wine_paths import profile_prefix, wine_prefix
 import launcher_engine
 import launcher_metalsharp as metalsharp
 import launcher_content_migration
@@ -172,6 +172,10 @@ def main(launch_context):
         env['BOM_GAME_HOST_EXEC'] = str(launcher_game_host.executable(wine, game=game))
 
     env["WINEPREFIX"] = str(wine_prefix(args.prefix or default_prefix(args.engine)))
+    # Wine gets the path above, which is an alias in /private/tmp when the real one has a folder name Wine cannot
+    # use. The profile's library, data recovery and backups compare paths with the profile's own folder, so they get
+    # that folder; WINEPREFIX itself is left as Wine needs it.
+    profile = profile_prefix(env["WINEPREFIX"])
     env["WINEDEBUG"] = args.debug_channels
     env['BOM_GRAPHICS_BACKEND'] = graphics
     env.pop('BOM_EXPERIMENTAL_VKD3D_RUNTIME', None)
@@ -324,8 +328,8 @@ def main(launch_context):
             entries[r"Software\Microsoft\WindowsRuntime\ActivatableClassId" + "\\" + name] = {
                 "DllPath": "C:\\windows\\system32\\" + module + ".dll", "ThreadingModel": "Both"}
     require_loadable_runtime(wine, env)
-    launcher_shared_content.prepare(env["WINEPREFIX"])
-    retained_user = launcher_user_paths.user_directory(env["WINEPREFIX"])
+    launcher_shared_content.prepare(profile)
+    retained_user = launcher_user_paths.user_directory(profile)
     launcher_engine.prepare(wine, env["WINEPREFIX"], env)
     launcher_controllers.apply(wine, env["WINEPREFIX"], env)
     if graphics != "builtin":
@@ -333,8 +337,8 @@ def main(launch_context):
     roaming = launcher_user_paths.apply(wine, env["WINEPREFIX"], env, user=retained_user)
     configure_registry(wine, env["WINEPREFIX"], env, entries)
     launcher_display.apply(wine, env["WINEPREFIX"], env, args.hidpi == "on")
-    launcher_shared_content.prepare(env["WINEPREFIX"])
-    launcher_content_migration.prepare(wine, env["WINEPREFIX"], env, roaming=roaming)
+    launcher_shared_content.prepare(profile)
+    launcher_content_migration.prepare(wine, profile, env, roaming=roaming)
     # GDK initialization searches the system runtime location, not the game directory.
     system = Path(env["WINEPREFIX"]) / "drive_c/windows/system32"
     if not system.is_dir():
