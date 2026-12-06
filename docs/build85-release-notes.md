@@ -30,6 +30,8 @@
 
 ## smaller updates
 
+- Minecraft starts again on a Mac whose home folder name ends in a period or a space. Those launches stopped at "Minecraft data recovery must stay inside the selected profile." The same profiles now also share worlds and add-ons between FEX and Rosetta, as every other profile does; the first launch combines them and keeps the originals in the profile's content-backups folder.
+
 - Nintendo Switch controllers (Pro Controller, Joy-Con, Switch Online controllers) now work as an Xbox pad by button position, so the bottom face button is A, as the games' prompts show it. Before, each face button did the job of the one beside it. See docs/controllers.md to keep the printed letters instead.
 
 - The new look: the pointing-hand cursor over buttons and tabs, an underline that slides to the tab you pick, tabs that stay clickable above the hero, and tab names that no longer wrap in a narrow window.

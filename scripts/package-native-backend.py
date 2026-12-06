@@ -236,7 +236,7 @@ def package(destination, runtime_source, python_source, intel=False):
     (destination / 'docs').mkdir()
     shutil.copy2(ROOT / 'docs/optional-enhancements.md', destination / 'docs/optional-enhancements.md')
     shutil.copy2(ROOT / 'docs/beta-release.md', destination / 'docs/beta-release.md')
-    for name in ('build72-release-notes.md', 'runtime-selection.md', 'vkd3d-raytracing.md', 'vkd3d-world-loading.md', 'release-0.6.6-readiness.md'):
+    for name in ('build72-release-notes.md', 'runtime-selection.md'):
         shutil.copy2(ROOT / 'docs' / name, destination / 'docs' / name)
     shutil.copy2(ROOT / 'docs/gptk3-fallback.md', destination / 'docs/gptk3-fallback.md')
     shutil.copy2(ROOT / 'docs/gptk4-macos27-ui.md', destination / 'docs/gptk4-macos27-ui.md')

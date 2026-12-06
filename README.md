@@ -59,7 +59,8 @@ Known limits:
   restored, recovered and repaired.
 - **Worlds and add-ons.** Backups, `.mcworld` export, and import of worlds,
   packs, add-ons, templates and skin packs, including through Finder's Open
-  With. FEX and Rosetta share worlds and add-ons within a profile.
+  With. FEX and Rosetta share worlds and add-ons within a profile. See
+  [docs/shared-minecraft-content.md](docs/shared-minecraft-content.md).
 - **Runtimes.** Blockintosh Wine 7.0 for both FEX and Rosetta. Rosetta offers
   Apple's GPTK 4 and GPTK 3 (D3DMetal) and experimental Mullion. FEX uses
   VKD3D-Proton by default, with Mullion as an alternative. Experimental RTX
@@ -72,6 +73,9 @@ Known limits:
 - **Enhancements.** Opt-in LeviLamina client mod loader (choose, upgrade or
   downgrade its version, with a LeviMC mod library), BetterRTX presets, a
   native Vanilla RTX tuner and DLL injection, all in Add-ons → Enhancements.
+  From 0.7.1, client DLLs such as Vesper and Latite work with DLL injection,
+  on GPTK too. See
+  [docs/optional-enhancements.md](docs/optional-enhancements.md).
 - **Minecraft: Java Edition** (0.7.1). Runs natively on Java (Azul Zulu,
   downloaded for you) without Wine, with OpenGL 4.6 on Metal through
   WineMetalGL. Installations of any release, snapshot or old version, vanilla,
@@ -81,7 +85,8 @@ Known limits:
   Recent servers can be joined from the Play page in one click, and Settings
   has the Java settings other Java launchers have: memory, your own Java per
   version, Java arguments and environment variables, the game window, and
-  pre-launch, wrapper and post-exit commands.
+  pre-launch, wrapper and post-exit commands. See
+  [docs/java-edition.md](docs/java-edition.md).
 - **More Minecraft games** (0.7.0). Minecraft Dungeons, Dungeons II and
   Legends, downloaded from the Microsoft Store or Xbox Game Pass with your own
   account, or located, Steam copies included (they run with your own Steam
@@ -136,6 +141,31 @@ On an Intel Mac, download `Blockintosh-Intel-<version>.dmg` and use
 includes its backend and runtimes, so you do not need this repository to play.
 Setup help and troubleshooting are on the
 [documentation page](https://blockintosh.multision.dev/docs.html).
+
+## AI disclosure
+
+AI is used in this project. Blockintosh is AI-assisted engineering, not vibe
+coding: it is built by developers who already know how to code, and every
+decision and code change is reviewed, tested and confirmed by them before it
+ships. That is one reason releases come slowly and the project is still a
+beta.
+
+- **Which AI.** Mainly Codex Astra and Claude Fable.
+- **Review.** Every commit is audited before it is merged, contributors'
+  commits included.
+- **Your Microsoft account.** Blockintosh has no sign-in of its own. You sign
+  in on Microsoft's own page, and the app keeps the token it gets back
+  privately, in your Keychain. It is never shared.
+- **Your data.** Blockintosh collects nothing: no analytics and no tracking.
+- **Microsoft's protections.** Blockintosh uses a modified
+  [Xodus](https://github.com/xodus-gaming/xodus), which supports more than
+  Xodus does on its own, and adds Windows 10 Edition (UWP) support for things
+  such as Xbox achievements. It doesn't tamper with your account or get
+  around Microsoft's handling of it.
+
+This is the maintainers' answer to
+[issue #27](https://github.com/multision/BedrockOnMacOS/issues/27#issuecomment-7427522074),
+where the full statement is.
 
 ## Building from source
 
@@ -286,13 +316,10 @@ artifacts/launcher-python/bin/python3 -B scripts/check-profile-lifecycle.py
 | `scripts/` | Python backend, build, packaging and diagnostic scripts |
 | `patches/` | Changes to Xodus, WineGDK, Wine runtimes, Mullion and VKD3D-Proton |
 | `tests/` | Python regression tests and native probes |
-| `docs/` | Design notes, investigations, release notes and validation records |
+| `docs/` | Design notes, the release process and release notes ([index](docs/README.md)) |
 | `licenses/` | Third-party license texts bundled with the app |
 | `news/` | Launcher news feed |
 | `sites/blockintosh` | Project website |
-
-The project's earlier README, with the original investigation notes, is kept
-as [docs/development-history.md](docs/development-history.md).
 
 ## Contributing
 

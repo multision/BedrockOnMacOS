@@ -152,7 +152,6 @@ lanes retain their matching signed Release/Preview game hosts. Production
 packaging also builds and includes the native DLL-injection helper.
 
 Owner-style notes: `docs/build82-release-notes.md` and `news/launcher.json`.
-Validation and remaining gameplay coverage: `docs/build82-validation.md`.
 Public release: https://github.com/multision/blockintosh-releases/releases/tag/v0.6.8-beta.82
 
 Direct signed deltas cover the published 81, 80, 79.5, 73 and 72 apps. The full
@@ -277,8 +276,7 @@ on both FEX renderers, Mac editing shortcuts, profile deletion/archive recovery,
 concurrent downloads, Store product choices and actual desktop-wallpaper snapshots.
 The wallpaper background captures only the desktop-background window, supports
 third-party renderers, and offers a plain background without Screen Recording
-permission. See [build 72 release notes](build72-release-notes.md) and
-[the readiness record](release-0.6.6-readiness.md) for verification and limits.
+permission. See [build 72 release notes](build72-release-notes.md) for verification and limits.
 The normal app identity, production Sparkle feed and existing update key are
 retained. The ZIP contains `Blockintosh.app`; publication is separate.
 Previous-version evidence below is historical.
@@ -850,7 +848,7 @@ relaunch testing remain pending.
 
 Only the Mac driver is rebuilt; the upstream McSoda core is preserved. The
 local patch and input hashes are pinned in `sources.lock.json`. Exact prepared
-source accompanies the source archive. See [current runtime notes](gamehub-wine.md).
+source accompanies the source archive.
 
 ## Build 23: D3DMetal window resizing
 
@@ -969,7 +967,6 @@ profiles retain crossover, older steamuser-only profiles retain steamuser, and
 fresh profiles use crossover. Windows may still report steamuser as its login
 name; both the APPDATA environment and Windows known-folder API use the retained
 Minecraft data location. Legacy data recovery remains non-destructive.
-See [GameHub compatibility](gamehub-wine.md).
 
 ## 0.6.4 settings and card refresh
 

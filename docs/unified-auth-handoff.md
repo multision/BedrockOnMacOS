@@ -11,8 +11,6 @@ repeat across updates.
 
 ## Background
 
-- `docs/microsoft-single-sign-in-review.md`: the review of the earlier
-  single sign-in prototype and the defects it reproduced.
 
 ## Implementation direction
 

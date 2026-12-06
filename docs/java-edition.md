@@ -1,0 +1,124 @@
+# Minecraft: Java Edition
+
+Java Edition runs natively on the Mac: on Java, without Wine, a Wine prefix or
+a Bedrock profile. Its commands are the `java-*` commands of
+`scripts/launcher_service.py`, handled by `scripts/launcher_java_service.py`.
+They keep their own operation lock (`java/operation.lock` in the data
+folder), so a Bedrock operation and a Java one can run side by side.
+
+Everything below lives under `java/` in Blockintosh's data folder
+(`~/Library/Application Support/BedrockOnMacOS`), except the Java runtimes,
+which are in `runtimes/java-<major>`.
+
+## Sign-in
+
+Mojang's services accept tokens only from launchers Mojang registered. They
+refuse the Minecraft for Windows and Android clients that Bedrock signs in
+with, so the Bedrock sign-in cannot be reused. Java sign-in uses the official
+Minecraft Launcher's Microsoft client, as the Modrinth App and other launchers
+do, through Microsoft's device code: the player enters a code at
+microsoft.com/link, as for Xbox sign-in
+(`scripts/launcher_java_auth.py`).
+
+| Step | Service |
+|---|---|
+| Microsoft refresh and access tokens | `login.live.com` device code |
+| Xbox user token | `user.auth.xboxlive.com` |
+| XSTS token for Minecraft services (and for the XUID) | `xsts.auth.xboxlive.com` |
+| Minecraft token, ownership and profile | `api.minecraftservices.com` |
+
+Only the Microsoft refresh token is kept, in the Keychain (service
+"Blockintosh Java Edition"). Each launch makes the Minecraft token again, in
+memory, and it is never written to a log. `java/accounts.json` holds only what
+the launcher shows: the Java profile's name and UUID, the gamertag and XUID,
+and the Bedrock account with the same XUID, if there is one.
+
+## Versions, libraries and Java
+
+- **Versions and mod loaders** come from Modrinth's launcher metadata
+  (`launcher-meta.modrinth.com`). It is Mojang's metadata, mirrored with
+  Prism Launcher's library patches applied, so versions before 1.19 get an
+  arm64 LWJGL on Apple silicon. The library and argument rules follow the
+  Modrinth App's (`scripts/launcher_java_meta.py`). Vanilla, Fabric and Quilt
+  are offered; Forge and NeoForge are not supported yet.
+- **Game files** are shared between installations (`java/meta/libraries`,
+  `assets`, `versions`). Each file is checked against the SHA-1 in Mojang's
+  metadata before it is used, and a repair downloads anything missing or
+  changed again (`scripts/launcher_java_install.py`).
+- **Java** is Azul Zulu, one JRE for each major version a game needs, found
+  through Azul's metadata, checked against Azul's SHA-256 and size, and
+  unpacked into `runtimes/java-<major>`
+  (`scripts/launcher_java_runtime.py`). A player can choose their own Java
+  for a major version in Settings.
+- **Downloads** come from known hosts only. Each names its size or digest
+  from metadata, is written beside its destination and is moved into place
+  only once it matches (`scripts/launcher_java_http.py`).
+
+## Rendering
+
+Apple's OpenGL stops at 4.1. Java Edition draws with OpenGL 4.6 on Metal
+through WineMetalGL (`scripts/launcher_java_glue.py`,
+`scripts/build-winemetalgl-java.py`). Minecraft makes its window and OpenGL
+context through LWJGL: GLFW up to 26.2, SDL3 from 26.3. WineMetalGL's glue
+stands in for that library, gives each window a Metal layer and makes the
+context on WineMetalGL's core. The game's own LWJGL library is used unchanged
+beside it, and is not shipped with Blockintosh. Versions on LWJGL 2 (1.12.2
+and older) have no glue and use Apple's OpenGL.
+
+WineMetalGL's commit and the GLFW, SDL3 and LWJGL versions the glue is built
+against are pinned in `sources.lock.json` (`winemetalgl_java`).
+
+## Installations
+
+An installation is a game version, a mod loader, its own Java settings and
+its own game folder: `java/instances/<id>/instance.json` and
+`java/instances/<id>/minecraft` (saves, mods, resource packs, shader packs,
+config, logs, screenshots). Installations are apart from Bedrock profiles and
+share the launcher's accounts (`scripts/launcher_java_instances.py`).
+
+**Linked installations.** Blockintosh finds the instances of Prism Launcher
+(and Freesm Launcher, PolyMC and MultiMC, which share its format), the
+Modrinth App, the CurseForge app and the Minecraft Launcher, and a folder
+chosen with Find Installation. It keeps only its own settings for each and
+plays the game in the other launcher's folder, so the worlds, mods, packs and
+options are the same ones. Removing a linked installation forgets it and never
+touches that folder (`scripts/launcher_java_linked.py`).
+
+## Mods, resource packs and shader packs
+
+- **Sodium and Iris** can be turned on for a Fabric or Quilt installation.
+  Blockintosh downloads the newest release for the game version and loader
+  from Modrinth, with the mods each requires, and records the files it put in
+  `mods/.blockintosh-addons.json`, so an update or turning one off never
+  touches a mod the player added (`scripts/launcher_java_addons.py`).
+- **Modrinth** search uses the installation's game version and, for mods, its
+  loader. Files are checked against Modrinth's SHA-512
+  (`scripts/launcher_java_content.py`).
+- **CurseForge** goes through the Blockintosh CurseForge proxy, which adds the
+  API key, so the launcher holds none. Files are checked against the SHA-1
+  CurseForge lists. Where an author has turned off downloads outside
+  CurseForge, the player is sent to the project's page instead
+  (`scripts/launcher_java_curseforge.py`).
+- Removing a file moves it to `java/removed-content`. Nothing is deleted
+  outright.
+
+## Launching
+
+The command follows Mojang's version JSON as the Modrinth App does, with the
+renderer's LWJGL properties and the installation's memory and Java arguments
+(`scripts/launcher_java_launch.py`). The game's output goes to the launcher's
+Activity and to `logs/blockintosh-launch.log` in the game folder. The running
+game is recorded in `java/running.json`, which is how Stop ends it.
+
+`java/settings.json` holds what every installation uses unless its own
+settings say otherwise (`scripts/launcher_java_settings.py`): memory, a Java
+for each major version, Java arguments, environment variables, the window's
+size or full screen, and pre-launch, wrapper and post-exit commands. The
+commands run as Prism Launcher and MultiMC run them, with `INST_ID`,
+`INST_NAME`, `INST_DIR` and `INST_MC_DIR` set.
+
+## Play page
+
+Playtime by day and recent servers are read from what Minecraft itself writes
+in the game folder (`logs/` and `servers.dat`), so they cover games played
+from another launcher too (`scripts/launcher_java_activity.py`).
