@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the UWP prototype's DLLs for Blockintosh Wine 7.0: x86_64 for Rosetta, or ARM64X for FEX (--arch arm64).
+"""Build the UWP prototype's DLLs for Blockintosh Wine 8.0: x86_64 for Rosetta, or ARM64X for FEX (--arch arm64).
 
 Inputs: Blockintosh Wine 6.0's x86_64 Wine source (its git checkout with blockintosh-wine's wine-x86_64.patch applied,
 as artifacts/bw6/src/wine-x86_64-6.0 has it), geoffwoollams/wine-uwp at the pinned commit, and patches/uwp. The
@@ -26,7 +26,7 @@ WINE_UWP = 'https://github.com/geoffwoollams/wine-uwp.git'
 WINE_UWP_COMMIT = '8ffa810850c6620085886e87bead6f1824a8ab09'  # tag 11.22-uwp6
 SOURCE_COMMIT = '9a0e1aefcca0b088a814107d0a055e380e9a65ec'  # MetalSharp Wine 10.5's x86_64 Wine (blockintosh-wine BASES.txt)
 LOCK = json.loads((ROOT / 'sources.lock.json').read_text())
-# FEX's Blockintosh Wine 7.0: the arm64 tree at the runtime's own Wine commit, built by llvm-mingw 20261020.
+# FEX's Blockintosh Wine 8.0: the arm64 tree at the runtime's own Wine commit, built by llvm-mingw 20261020.
 ARM64_SOURCE_COMMIT = LOCK['metalsharp_blockintosh']['wineCommit']
 LLVM_MINGW = Path(os.environ.get('BOM_LLVM_MINGW', '/Volumes/AverySSD/MetalSharp-Wine-Arm64-FEX/toolchain/'
                                  'llvm-mingw-20261020-ucrt-macos-universal'))

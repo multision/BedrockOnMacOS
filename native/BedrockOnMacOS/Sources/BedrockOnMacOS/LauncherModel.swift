@@ -372,7 +372,7 @@ final class LauncherModel: ObservableObject {
     /// The runtime the selected lane runs Minecraft on, as Settings and the session details show it
     var runtimeDescription: String {
         if intelBuild { return "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64" }
-        return engine == Self.fexEngineID ? "Blockintosh Wine 7.0 · Wine 11.22 · FEX" : "Blockintosh Wine 7.0 · Wine 11.22 · Rosetta"
+        return engine == Self.fexEngineID ? "Blockintosh Wine 8.0 · Wine 12.0-rc1 · FEX" : "Blockintosh Wine 8.0 · Wine 12.0-rc1 · Rosetta"
     }
     /// Located Minecraft Dungeons installations, by game ID (dungeons, dungeons2; GameSlots.swift)
     @Published var dungeonsInstalls: [String: DungeonsInstall] = [:]
@@ -1523,7 +1523,7 @@ final class LauncherModel: ObservableObject {
     }
     func installMetalSharp() {
         guard canOperate else { return }
-        run(["install-metalsharp"], label: "Installing Blockintosh Wine 7.0")
+        run(["install-metalsharp"], label: "Installing Blockintosh Wine 8.0")
     }
     func installGPTK3() {
         guard canOperate, supportedRuntime else { return }
