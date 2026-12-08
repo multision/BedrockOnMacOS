@@ -51,9 +51,23 @@ struct LauncherView: View {
     @AppStorage(LauncherLook.key) private var classic = false
     private var accent: Color { classic ? LauncherTheme.mint : LauncherAccent(rawValue: accentName)?.text ?? LauncherTheme.mint }
 
-    init(initialPage: LauncherPage = .play, initialGame: LauncherGame = .bedrock, wallpaperImage: NSImage? = nil) {
-        _page = State(initialValue: Self.developmentPage ?? initialPage)
-        _game = State(initialValue: initialGame)
+    /// Where the launcher was when it was last used: its game in the sidebar and that game's tab (or a launcher page).
+    static let lastGameKey = "lastGame", lastPageKey = "lastPage"
+    static func pages(of game: LauncherGame) -> [LauncherPage] {
+        game == .bedrock ? LauncherPage.allCases.filter { !$0.isJavaOnly } : game.tabs + LauncherPage.launcherPages
+    }
+    /// The game and page the launcher opens on: Bedrock Edition's Play the first time, though Java Edition is listed
+    /// above it, and after that wherever it was left. Activity is a launch's page, not one to come back to.
+    static func remembered(defaults: UserDefaults = .standard) -> (game: LauncherGame, page: LauncherPage) {
+        let game = defaults.string(forKey: lastGameKey).flatMap(LauncherGame.init(rawValue:)) ?? .bedrock
+        let page = defaults.string(forKey: lastPageKey).flatMap(LauncherPage.init(rawValue:)) ?? .play
+        return (game, page != .activity && pages(of: game).contains(page) ? page : .play)
+    }
+
+    init(initialPage: LauncherPage? = nil, initialGame: LauncherGame? = nil, wallpaperImage: NSImage? = nil) {
+        let remembered = Self.remembered()
+        _page = State(initialValue: Self.developmentPage ?? initialPage ?? (initialGame == nil ? remembered.page : .play))
+        _game = State(initialValue: initialGame ?? remembered.game)
         self.wallpaperImage = wallpaperImage
     }
 
@@ -73,7 +87,11 @@ struct LauncherView: View {
             if Self.developmentPage != nil, ProcessInfo.processInfo.environment["BOM_OPEN_PAGE"]?.lowercased() == "ios" { model.iosSelected = true }
             model.discordPage = page.rawValue
         }
-        .onChange(of: page) { model.discordPage = page.rawValue }
+        .onChange(of: page) {
+            model.discordPage = page.rawValue
+            UserDefaults.standard.set(page.rawValue, forKey: Self.lastPageKey)
+        }
+        .onChange(of: game) { UserDefaults.standard.set(game.rawValue, forKey: Self.lastGameKey) }
         .onAppear { LauncherControllerNavigation.shared.start() }
         // LB / RB on a controller: the previous or next page
         .onReceive(NotificationCenter.default.publisher(for: .launcherControllerPage)) { note in
@@ -187,7 +205,7 @@ struct LauncherView: View {
     /// The pages of the selected game, then the launcher's own: all of them for Bedrock, Play and Mods for a Dungeons
     /// game, Play alone for Legends. The classic look's rail shows these, and a controller's LB / RB steps through them.
     private var visiblePages: [LauncherPage] {
-        game == .bedrock ? LauncherPage.allCases.filter { !$0.isJavaOnly } : game.tabs + LauncherPage.launcherPages
+        Self.pages(of: game)
     }
 
     /// A game in the sidebar (or the classic rail): its Play tab (a game keeps the tab it was on when chosen again).
