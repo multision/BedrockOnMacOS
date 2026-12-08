@@ -17,6 +17,10 @@ import launcher_service as service
 
 
 class FEXMetalFXTests(unittest.TestCase):
+    def setUp(self):
+        # the defaults a profile always had, not this Mac's automatic ones (test_launcher_defaults has those)
+        scope = patch('launcher_defaults.automatic', return_value=False); scope.start(); self.addCleanup(scope.stop)
+
     def test_input_scale_changes_restart_only_the_selected_prefix(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(graphics.subprocess, 'run', return_value=SimpleNamespace(returncode=0)) as run:
             for value in ('off', '1.5', '1.5', '2', 'off'):

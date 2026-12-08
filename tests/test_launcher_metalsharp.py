@@ -126,6 +126,10 @@ if __name__ == '__main__':
     unittest.main()
 
 class RuntimeRendererSelectionTests(unittest.TestCase):
+    def setUp(self):
+        # the defaults a profile always had, not this Mac's automatic ones (test_launcher_defaults has those)
+        scope = patch('launcher_defaults.automatic', return_value=False); scope.start(); self.addCleanup(scope.stop)
+
     def test_legacy_shared_fex_key_cannot_override_new_selection(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(profiles, 'DATA', Path(folder)):
             identifier = profiles.create_profile('Legacy FEX')['id']
