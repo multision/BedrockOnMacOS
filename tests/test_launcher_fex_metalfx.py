@@ -185,9 +185,8 @@ class FEXMetalFXTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 features.save_quality('default', 'ultra', 'fex')
 
-    def test_fex_ray_tracing_uses_dlss_at_the_profiles_quality_and_paces_it(self):
-        for quality, vsync, max_fps in (('ultra_performance', '0', '0'), ('performance', '1', '60'),
-                                        ('balanced', None, None)):
+    def test_fex_ray_tracing_uses_dlss_at_the_profiles_quality_and_leaves_frame_pacing_to_the_profile(self):
+        for quality in ('ultra_performance', 'performance', 'balanced'):
             settings = {'fexRayTracing': True, 'fexMetalFXScale': '1.5', 'fexDLSSQuality': quality}
             with patch.object(graphics, 'read_settings', return_value=settings), \
                     patch.object(metalfx, 'fanless_macbook_air', return_value=False):
@@ -197,8 +196,9 @@ class FEXMetalFXTests(unittest.TestCase):
             self.assertEqual(env[metalfx.ENVIRONMENT], 'off')  # no second, spatial upscaler
             self.assertEqual(env[features.ENVIRONMENT['dlss']], '1')
             self.assertEqual(env[features.QUALITY_ENVIRONMENT], quality)
-            self.assertEqual(env.get('BOM_METAL_VSYNC'), vsync)
-            self.assertEqual(env.get('BOM_METAL_MAX_FPS'), max_fps)
+            # no DLSS mode sets VSync or a frame limit: Performance capped a 144 Hz display at 60 FPS
+            for name in ('BOM_METAL_VSYNC', 'BOM_METAL_MAX_FPS', 'BOM_FEX_DLSS_PERFORMANCE_TARGET'):
+                self.assertNotIn(name, env)
         with patch.object(graphics, 'save_settings') as saved:
             features.save_quality('default', 'ultra_performance', 'fex')
         saved.assert_called_once_with('default', {'fexDLSSQuality': 'ultra_performance'})

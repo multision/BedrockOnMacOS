@@ -71,16 +71,8 @@ def configure_launch(identifier, env, backend=None):
         env[features.ENVIRONMENT['dlss']] = '1'
         quality = features.quality(identifier, lane)
         env[features.QUALITY_ENVIRONMENT] = quality
-        if quality == 'performance':
-            # Performance is the 60-FPS-safe mode: 50% render scale and
-            # native presentation paced at 60, preserving the display cap.
-            env['BOM_METAL_VSYNC'] = '1'
-            env['BOM_METAL_MAX_FPS'] = '60'
-            env['BOM_FEX_DLSS_PERFORMANCE_TARGET'] = '60'
-        elif quality == 'ultra_performance':
-            # The fastest modes remove an unnecessary app-side frame limit.
-            env['BOM_METAL_VSYNC'] = '0'
-            env['BOM_METAL_MAX_FPS'] = '0'
+        # The DLSS mode sets the render scale only: VSync and the frame limit are the profile's Frame Pacing
+        # (launcher_video), as on Rosetta. Performance used to force VSync at 60 FPS here, on any display.
         device = 'Fanless MacBook Air' if fanless_macbook_air() else 'FEX Mac'
         label = quality.replace('_', ' ').title()
         print(device + ' with ray tracing: using DLSS via MetalFX at ' + label + '.',
@@ -135,12 +127,4 @@ def prepare(backend, directory, env):
         env['MULLION_CONFIG'] = graphics.with_mullion_shader_version(';'.join(
             f'd3d{api}.metalSpatialUpscale={enabled};d3d{api}.metalSpatialUpscaleFactor={factor}' for api in (11, 12)))
     features.prepare(backend, directory, folder, env)
-    if backend in features.LANES['fex']['backends'] and env.get(features.ENVIRONMENT['rtx']) == '1':
-        quality = env.get(features.QUALITY_ENVIRONMENT, features.DEFAULT_QUALITY)
-        if quality == 'performance':
-            env['BOM_METAL_VSYNC'] = '1'
-            env['BOM_METAL_MAX_FPS'] = '60'
-        elif quality == 'ultra_performance':
-            env['BOM_METAL_VSYNC'] = '0'
-            env['BOM_METAL_MAX_FPS'] = '0'
     print('MetalFX spatial upscaling: ' + ('off' if value == 'off' else value + 'x; automatic input resolution = output / ' + value) + '.', flush=True)
