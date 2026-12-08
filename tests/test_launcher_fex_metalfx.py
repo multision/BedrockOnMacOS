@@ -214,6 +214,17 @@ class FEXMetalFXTests(unittest.TestCase):
         self.assertEqual(env[features.ENVIRONMENT['dlss']], '0')
         self.assertEqual(env[features.ENVIRONMENT['rtx']], '1')
 
+    def test_rosetta_mullion_ray_tracing_keeps_the_profiles_spatial_factor(self):
+        settings = {'mullionRayTracing': True, 'mullionDLSS': False, 'mullionMetalFXScale': '1.75'}
+        with patch.object(graphics, 'read_settings', return_value=settings), \
+                patch.object(metalfx, 'fanless_macbook_air', return_value=False):
+            env = {}
+            with contextlib.redirect_stdout(io.StringIO()):
+                metalfx.configure_launch('default', env, 'dxmt')
+        self.assertEqual(env[metalfx.ENVIRONMENT], '1.75')
+        self.assertEqual(env[features.ENVIRONMENT['dlss']], '0')
+        self.assertEqual(env[features.ENVIRONMENT['rtx']], '1')
+
     def test_fanless_air_without_ray_tracing_keeps_spatial_upscaling(self):
         with patch.object(graphics, 'read_settings', return_value={'fexMetalFXScale': 'off'}), \
                 patch.object(metalfx, 'fanless_macbook_air', return_value=True):

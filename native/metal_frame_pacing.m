@@ -384,9 +384,20 @@ static void enter_fullscreen_once(NSWindow *window)
         state = 2;
         return;
     }
-    if (!window.visible || window.miniaturized ||
-        !(window.collectionBehavior & NSWindowCollectionBehaviorFullScreenPrimary))
+    if (!window.visible || window.miniaturized) return;
+    if (!(window.collectionBehavior & NSWindowCollectionBehaviorFullScreenPrimary)) {
+        /* A maximized Wine window can't go to full screen, and with MetalFX spatial upscaling the game's window
+         * fills the smaller display it is shown, so it starts maximized. Wine's zoom button restores it, as a
+         * player would click it before the green button; full screen follows on a later tick. */
+        static BOOL restored;
+        NSButton *zoom = [window standardWindowButton:NSWindowZoomButton];
+        if (!restored && zoom.enabled) {
+            restored = YES;
+            fprintf(stderr, "BOM_METAL_FULLSCREEN restoring the maximized window first\n");
+            [zoom performClick:nil];
+        }
         return;
+    }
     state = 1;
     [window toggleFullScreen:nil];
 }
