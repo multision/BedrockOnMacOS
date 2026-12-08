@@ -21,8 +21,10 @@ class DefaultsTests(unittest.TestCase):
             self.assertEqual(defaults.generation(name), expected, name)
 
     def test_every_mac_gets_the_settings_chosen_for_it(self):
+        # FEX is Mullion with ray tracing and DLSS wherever it is picked; Ultra Performance before macOS 28
         rosetta = {'engine': 'mcsoda-x64', 'metalHUD': False, 'gptk3RayTracing': True, 'gptk4RayTracing': True,
-                   'gptkDLSS': True}
+                   'gptkDLSS': True, 'fexGraphicsBackend': 'fex-mullion', 'fexRayTracing': True, 'fexDLSS': True,
+                   'fexDLSSQuality': 'ultra_performance'}
         fex = {'engine': 'metalsharp-fex', 'metalHUD': False, 'fexGraphicsBackend': 'fex-mullion',
                'fexRayTracing': True, 'fexDLSS': True, 'fexDLSSQuality': 'performance'}
         for chip in (1, 2, 3, 4, 5, 6):
@@ -54,9 +56,11 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual(gptk_dlss.quality(identifier), 'ultra_performance')
         self.assertTrue(gptk.ray_tracing(identifier, 'd3dmetal'))
         self.assertTrue(gptk.ray_tracing(identifier, 'd3dmetal-gptk3'))
-        # below macOS 28 FEX's lane keeps its own defaults
-        self.assertEqual(graphics.read_fex_backend(identifier), 'fex-vkd3d')
-        self.assertFalse(fex.enabled(identifier, 'rtx'))
+        # FEX, when the player picks it before macOS 28
+        self.assertEqual(graphics.read_fex_backend(identifier), 'fex-mullion')
+        self.assertTrue(fex.enabled(identifier, 'rtx'))
+        self.assertTrue(fex.enabled(identifier, 'dlss'))
+        self.assertEqual(fex.quality(identifier), 'ultra_performance')
         graphics.save_settings(identifier, {'highDPI': True})
         self.assertIs(graphics.read_settings(identifier)[defaults.AUTOMATIC], True)
         self.assertEqual(gptk_dlss.quality(identifier), 'ultra_performance')

@@ -4,8 +4,8 @@
     macOS 27         Rosetta, GPTK 4, ray tracing on, DLSS on
     macOS 28 and up  FEX, Mullion, ray tracing on, DLSS at Performance
 
-On Rosetta, DLSS renders at Ultra Performance on M1 to M4 and at Performance on M5 and later. The Metal performance
-HUD starts off. The app picks the runtime and the HUD (LauncherModel); everything else is a profile setting, read here.
+On Rosetta, DLSS renders at Ultra Performance on M1 to M4 and at Performance on M5 and later. A player who picks FEX
+before macOS 28 gets Mullion, ray tracing on and DLSS at Ultra Performance. The Metal performance HUD starts off. The app picks the runtime and the HUD (LauncherModel); everything else is a profile setting, read here.
 
 They are defaults only: a setting the player saved always wins. And they are for new players: a profile follows them
 while its launch settings carry AUTOMATIC, which launcher_graphics.save_settings writes into a profile's first
@@ -68,8 +68,8 @@ def recommended(chip=THIS_MAC, version=None):
     return {'engine': 'metalsharp-fex' if fex else 'mcsoda-x64', 'metalHUD': False,
             'graphicsBackend': 'd3dmetal' if version >= GPTK4_MACOS else 'd3dmetal-gptk3',
             'gptk3RayTracing': True, 'gptk4RayTracing': True, 'gptkDLSS': True, 'gptkDLSSQuality': dlss_quality(chip),
-            **({'fexGraphicsBackend': 'fex-mullion', 'fexRayTracing': True, 'fexDLSS': True,
-                'fexDLSSQuality': 'performance'} if fex else {})}
+            'fexGraphicsBackend': 'fex-mullion', 'fexRayTracing': True, 'fexDLSS': True,
+            'fexDLSSQuality': 'performance' if fex else 'ultra_performance'}
 
 
 def value(identifier, key, legacy):
