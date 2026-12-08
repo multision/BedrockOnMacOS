@@ -322,6 +322,8 @@ def main(launch_context):
         modules["Windows.Foundation.Metadata.ApiInformation"] = "wintypes"
         modules["Windows.UI.ViewManagement.Core.CoreInputView"] = "windows.ui.core.textinput"
         modules["Microsoft.Windows.Storage.Pickers.FileOpenPicker"] = "blockintosh.pickers"
+        # Structure and world exports: the Windows App SDK's picker in current builds, the UWP one in earlier ones
+        modules["Microsoft.Windows.Storage.Pickers.FileSavePicker"] = "blockintosh.pickers"
         modules["Windows.Storage.Pickers.FileSavePicker"] = "blockintosh.pickers"
         modules["Windows.Storage.StorageFile"] = "blockintosh.pickers"
         for name, module in modules.items():

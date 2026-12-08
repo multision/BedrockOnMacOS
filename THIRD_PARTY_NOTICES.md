@@ -129,6 +129,9 @@ contributors, LGPL-2.1-or-later).
   `winegdk-native5/0010` patch and keeps its LGPL-2.1-or-later notices in
   `patches/winegdk/0005-file-save-picker.patch`.
 - The selected-path save result is in `native/winrt/macos_storage_file.h`.
+- The Windows App SDK's save picker (`Microsoft.Windows.Storage.Pickers.FileSavePicker`) is
+  `patches/winegdk/0009-app-sdk-file-save-picker.patch`. Its interface is declared after Microsoft's
+  `Microsoft.Windows.Storage.Pickers.idl` (Windows App SDK 1.8, MIT License).
 - The StorageFile activation factory and caller-apartment completion in
   `patches/winegdk/0007-native-picker-completion.patch` are adapted from the
   pinned BedrockOnLinux `winegdk-native5/0002` patch and keep its

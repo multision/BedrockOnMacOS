@@ -90,6 +90,8 @@ HRESULT WINAPI DllGetActivationFactory(HSTRING name, IActivationFactory **factor
     *factory = NULL;
     if (!wcscmp(WindowsGetStringRawBuffer(name, NULL), RuntimeClass_Microsoft_Windows_Storage_Pickers_FileOpenPicker))
         return IActivationFactory_QueryInterface(file_open_picker_factory, &IID_IActivationFactory, (void **)factory);
+    if (!wcscmp(WindowsGetStringRawBuffer(name, NULL), RuntimeClass_Microsoft_Windows_Storage_Pickers_FileSavePicker))
+        return IActivationFactory_QueryInterface(app_file_save_picker_factory, &IID_IActivationFactory, (void **)factory);
     if (!wcscmp(WindowsGetStringRawBuffer(name, NULL), file_save_picker_class_name))
         return IActivationFactory_QueryInterface(file_save_picker_factory, &IID_IActivationFactory, (void **)factory);
     if (!wcscmp(WindowsGetStringRawBuffer(name, NULL), RuntimeClass_Windows_Storage_StorageFile))
@@ -115,4 +117,7 @@ run([compiler, '-municode', '-O2', '-I', generated, '-I', work / 'include', '-I'
 run([compiler, '-municode', '-O2', '-I', generated, '-I', work / 'include', '-I', headers,
      ROOT / 'tests/save_picker_probe.c', '-L', generated, '-lcombase', '-lole32', '-luuid',
      '-o', work / 'save_picker_probe.exe'])
+run([compiler, '-municode', '-O2', '-I', generated, '-I', work / 'include', '-I', headers,
+     ROOT / 'tests/app_save_picker_probe.c', '-L', generated, '-lcombase', '-lole32', '-luuid',
+     '-o', work / 'app_save_picker_probe.exe'])
 print(work / "twinapi.appcore.dll")
