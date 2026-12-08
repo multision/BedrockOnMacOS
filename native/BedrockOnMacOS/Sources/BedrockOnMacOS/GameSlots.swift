@@ -115,7 +115,12 @@ struct DungeonsAccess: Decodable {
 extension LauncherModel {
     func refreshDungeons() async {
         guard let found = try? await request(["dungeons-status"], as: [String: DungeonsInstall?].self) else { return }
-        dungeonsInstalls = found.compactMapValues { $0 }
+        let installs = found.compactMapValues { $0 }
+        // a game Blockintosh's Steam finished installing is taken up by dungeons-status: say so once
+        for (game, install) in installs where install.ownSteam == true && dungeonsLoaded && dungeonsInstalls[game]?.path != install.path {
+            log += "\nFound " + install.name + " in Blockintosh’s Steam: " + install.path + "\n"
+        }
+        dungeonsInstalls = installs
         dungeonsLoaded = true
     }
 
@@ -339,6 +344,7 @@ struct GameSlotPage: View {
             playBar
         }
         .task { await model.refreshDungeons() }
+        .task(id: game.rawValue) { await model.watchSteamGame(game) }
     }
 
     private var install: DungeonsInstall? { model.dungeonsInstalls[game.rawValue] }
@@ -538,6 +544,7 @@ struct ClassicGamePage: View {
             }.scrollIndicators(.hidden)
         }
         .task { await model.refreshDungeons() }
+        .task(id: game.rawValue) { await model.watchSteamGame(game) }
         .task(id: game.rawValue + ":" + (model.effectiveAccountID ?? "offline") + ":" + (install?.path ?? "")) {
             stats = try? await model.request(["dungeons-stats", "--game", game.rawValue], as: GameStats.self)
             statsLoaded = true

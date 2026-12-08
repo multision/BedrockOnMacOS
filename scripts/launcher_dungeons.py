@@ -297,13 +297,14 @@ def forget(game):
 
 
 def adopt_steam_games():
-    """Take up the games Blockintosh's own Steam has finished installing, for a game with no installation located.
-    Returns the games taken up."""
+    """Take up the games Blockintosh's own Steam has finished installing, for a game with no installation located
+    (or whose located folder is gone). Returns the games taken up."""
     import launcher_steam
     locations = _locations()
     taken = []
     for game, path in launcher_steam.games().items():
-        if locations.get(game) or game in _declined(locations):
+        located = locations.get(game)
+        if (located and Path(located).is_dir()) or game in _declined(locations):
             continue
         try:
             locate(game, path)

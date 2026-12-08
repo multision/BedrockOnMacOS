@@ -31,6 +31,19 @@ extension LauncherModel {
         if let found = try? await request(steamArguments("steam-status", game), as: SteamStatus.self) { steam = found }
     }
 
+    /// On a game's Play page: while Blockintosh's Steam is set up and the game isn't installed, look for Steam
+    /// finishing it, so DOWNLOAD turns into PLAY without a click. Steam only installs while it is open, so the
+    /// installations are read again only then.
+    func watchSteamGame(_ game: LauncherGame) async {
+        await refreshSteam(for: game)
+        while !Task.isCancelled, steam?.installed == true, dungeonsInstalls[game.rawValue]?.usable != true {
+            try? await Task.sleep(for: .seconds(8))
+            if Task.isCancelled || busy || steamWorking { continue }
+            await refreshSteam(for: game)
+            if steam?.running == true || steam?.games[game.rawValue] != nil { await refreshDungeons() }
+        }
+    }
+
     /// SET UP STEAM: downloads Valve's installer and installs Steam for Windows in Blockintosh, on the selected runtime.
     func setUpSteam(for game: LauncherGame) {
         guard canOperate else { return }
@@ -55,13 +68,37 @@ extension LauncherModel {
         Task {
             do {
                 steam = try await request(steamArguments("steam-open", game), as: SteamStatus.self)
-                log += "\nOpened Blockintosh’s Steam.\n"
+                log += "\nStarted Blockintosh’s Steam.\n"
+                // Wine's session takes a moment to come up: wait for it, so the button turns into Stop Steam
+                for _ in 0..<20 where steam?.running != true {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    await refreshSteam(for: game)
+                }
             } catch {
                 self.error = error.localizedDescription
             }
             status = "Ready"
             steamWorking = false
         }
+    }
+
+    /// UNINSTALL STEAM: deletes Blockintosh's Steam, its sign-in files and the games installed in it. Asks first.
+    func uninstallSteam(for game: LauncherGame) {
+        guard canOperate, !steamWorking, let steam, steam.installed else { return }
+        let names = LauncherGame.allCases.filter { steam.games[$0.rawValue]?.hasPrefix(steam.prefix + "/") == true }.map(\.accessibilityName)
+        let alert = NSAlert()
+        alert.icon = NSApp.applicationIconImage
+        alert.alertStyle = .warning
+        alert.messageText = "Uninstall Steam from Blockintosh?"
+        alert.informativeText = "This deletes Blockintosh’s Steam and everything installed in it"
+            + (names.isEmpty ? "" : ", including " + names.formatted(.list(type: .and)))
+            + ". This can’t be undone; you can set Steam up and download your games again later. "
+            + "Your Steam account and its cloud saves aren’t affected. Saves kept only on this Mac inside that Steam are deleted with it."
+        alert.addButton(withTitle: "Uninstall Steam")
+        alert.buttons.first?.hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        run(steamArguments("steam-uninstall", game), label: "Uninstalling Steam")
     }
 
     func closeSteam(for game: LauncherGame) {
@@ -106,11 +143,12 @@ struct GameInstallationPage: View {
         .task(id: game.rawValue) { await refresh() }
         // a finished operation (Set Up Steam, a download, a launch) can change both
         .onChange(of: model.busy) { if !model.busy { Task { await refresh() } } }
-        // while Steam is open, a game it finishes installing appears here without a click
-        .task(id: steam?.running == true) {
-            guard steam?.running == true else { return }
+        // while Steam is set up: Start turns into Stop when it runs (also when Play started it), and a game it
+        // finishes installing appears here without a click
+        .task(id: steam?.installed == true) {
+            guard steam?.installed == true else { return }
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(10))
+                try? await Task.sleep(for: .seconds(5))
                 if !model.busy && !model.steamWorking { await refresh() }
             }
         }
@@ -222,13 +260,15 @@ struct GameInstallationPage: View {
                          ? game.accessibilityName + " is installed in it. Play starts Steam with the game."
                          : game.accessibilityName + " is installed in it, and Blockintosh is using another folder. Choose Change folder to use Steam’s copy.")
         } else {
-            LauncherNote("Open Steam, sign in and install " + game.accessibilityName + ". It appears here when Steam has finished downloading it.")
+            LauncherNote("Start Steam, sign in and install " + game.accessibilityName + ". It appears here when Steam has finished downloading it.")
         }
         if steam.running {
-            Button { model.closeSteam(for: game) } label: { Label(model.steamWorking ? "CLOSING" : "CLOSE STEAM", systemImage: "xmark.circle.fill") }
-                .buttonStyle(MintButtonStyle(fillWidth: true)).disabled(model.steamWorking || !model.canOperate)
+            // Steam is running (started here, or by Play with the game): Start becomes Stop, in red
+            Button { model.closeSteam(for: game) } label: { Label(model.steamWorking ? "STOPPING" : "STOP STEAM", systemImage: "stop.circle.fill") }
+                .buttonStyle(MintButtonStyle(fillWidth: true, stop: true)).disabled(model.steamWorking)
+                .help("Close Steam. A game playing with it has to be closed first.")
         } else {
-            Button { model.openSteam(for: game) } label: { Label(model.steamWorking ? "OPENING" : "OPEN STEAM", systemImage: "arrow.up.forward.app.fill") }
+            Button { model.openSteam(for: game) } label: { Label(model.steamWorking ? "STARTING" : "START STEAM", systemImage: "play.circle.fill") }
                 .buttonStyle(MintButtonStyle(fillWidth: true)).disabled(model.steamWorking || !model.canOperate)
         }
         if steam.needsUpdate, !steam.running {
@@ -240,5 +280,7 @@ struct GameInstallationPage: View {
         LauncherAction(title: "Show Steam’s folder in Finder", symbol: "folder") {
             if let client = steam.client { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: client)]) }
         }
+        LauncherAction(title: "Uninstall Steam…", symbol: "trash", role: .destructive) { model.uninstallSteam(for: game) }
+            .disabled(!model.canOperate || model.steamWorking)
     }
 }

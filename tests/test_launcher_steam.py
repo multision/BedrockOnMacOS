@@ -157,6 +157,42 @@ class SteamTests(unittest.TestCase):
         self.assertEqual(dungeons.adopt_steam_games(), [])
         self.assertFalse(dungeons.status()['legends']['ownSteam'])
 
+    def test_steams_copy_replaces_a_located_folder_that_is_gone(self):
+        root = self.library_game('legends', 'MinecraftLegends')
+        from launcher_profiles import atomic_json
+        dungeons.LOCATIONS.parent.mkdir(parents=True, exist_ok=True)
+        atomic_json(dungeons.LOCATIONS, {'legends': str(self.folder / 'unplugged/MinecraftLegends')})
+        self.assertEqual(dungeons.adopt_steam_games(), ['legends'])
+        self.assertEqual(dungeons.status()['legends']['path'], str(root))
+
+    def test_uninstalling_steam_deletes_its_prefix_and_forgets_only_the_games_inside_it(self):
+        self.prepare(self.rosetta, 'rosetta')
+        self.library_game('legends', 'MinecraftLegends')
+        dungeons.adopt_steam_games()
+        outside = self.folder / 'elsewhere/Minecraft Dungeons/Dungeons/Binaries/Win64'
+        outside.mkdir(parents=True)
+        (outside / 'Dungeons-Win64-Shipping.exe').write_bytes(b'MZ')
+        dungeons.locate('dungeons', self.folder / 'elsewhere/Minecraft Dungeons')
+        with patch.object(steam, 'close_steam') as close:
+            forgotten = steam.uninstall(emit=lambda _: None)
+        close.assert_called_once()
+        self.assertEqual(forgotten, ['legends'])
+        self.assertFalse(steam.PREFIX.exists())
+        status = dungeons.status()
+        self.assertIsNone(status['legends'])
+        self.assertEqual(status['dungeons']['path'], str(self.folder / 'elsewhere/Minecraft Dungeons'))
+        self.assertTrue(outside.is_dir())
+
+    def test_uninstalling_refuses_a_folder_blockintosh_did_not_make(self):
+        real = self.folder / 'someone-elses'
+        real.mkdir()
+        (real / 'keep.txt').write_text('keep')
+        steam.STATE.mkdir(parents=True)
+        steam.PREFIX.symlink_to(real, target_is_directory=True)
+        with patch.object(steam, 'close_steam'), self.assertRaises(RuntimeError):
+            steam.uninstall(emit=lambda _: None)
+        self.assertTrue((real / 'keep.txt').is_file())
+
     def test_a_game_with_blockintoshs_steam_plays_in_that_steams_prefix(self):
         import inspect
         source = inspect.getsource(dungeons.play)

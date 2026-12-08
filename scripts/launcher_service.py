@@ -649,7 +649,8 @@ def main():
     for name, text in (('steam-status', 'Blockintosh\'s own Steam: whether it is set up, running, and its games'),
                        ('steam-setup', 'Download Valve\'s installer and install Steam for Windows'),
                        ('steam-open', 'Open Steam, to sign in and install games'),
-                       ('steam-close', 'Close Steam')):
+                       ('steam-close', 'Close Steam'),
+                       ('steam-uninstall', 'Delete Blockintosh\'s Steam, with the games installed in it')):
         steam_command = commands.add_parser(name, help=text)
         steam_command.add_argument('--game', choices=tuple(dungeons.GAMES), default='dungeons')
         steam_command.add_argument('--engine', choices=SUPPORTED_ENGINES)
@@ -947,6 +948,9 @@ def main():
                 code = dungeons.play(args.game, args.profile, engine, backend, metal_hud=args.metal_hud)
                 if code:
                     raise SystemExit(code)
+            elif args.command == 'steam-uninstall':
+                steam_guard(args.game, 'uninstalling Steam')
+                steam.uninstall()
             elif args.command in ('steam-setup', 'steam-open'):
                 backend = dungeons.resolve_backend(args.game, engine, args.graphics_backend or graphics_backend.read_backend(args.profile))
                 require_runtime(engine, backend)

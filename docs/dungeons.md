@@ -67,7 +67,7 @@ Prefixes live in `dungeons/prefixes/<lane>/<game>/<profile>`. Xbox sign-out scru
   the game, **Set Up Steam** installs one (`scripts/launcher_steam.py`):
   - It downloads Valve's `SteamSetup.exe` over HTTPS from `steamstatic.com` only, and runs it silently (`/S`) in one
     prefix, `steam/prefix` in Blockintosh's data folder.
-  - **Open Steam** shows the client. The player signs in and installs the game there; Blockintosh never handles that
+  - **Start Steam** shows the client (the button is **Stop Steam** while it runs, also when Play started it). The player signs in and installs the game there; Blockintosh never handles that
     sign-in. A game Steam has finished installing (`StateFlags` 4 in its `appmanifest`) is taken up without Locate
     (`adopt_steam_games`). One the player then removes from Blockintosh isn't taken up again until they locate it.
   - A game from that library has `ownSteam` set and **runs in Steam's prefix**, not in a prefix of its own, so the
@@ -77,9 +77,14 @@ Prefixes live in `dungeons/prefixes/<lane>/<game>/<profile>`. Xbox sign-out scru
     `userdef.reg` are copied to `.blockintosh-steam-registry/<lane>`, and the selected runtime's `wineboot -u -r`
     rewrites Wine's files (`-r` keeps Steam's Run key from starting it). Steam, its sign-in and its games are untouched.
     Stamps: `.blockintosh-steam-runtime` (the runtime's record) and `.blockintosh-steam-lane`.
-  - Backend commands: `steam-status|setup|open|close --game <game> --engine <engine>`.
+  - **Uninstall Steam** asks first, then deletes the prefix: Steam, its sign-in files and the games in its own
+    library. Blockintosh forgets those games; an installation elsewhere is kept. It refuses a prefix it didn't make.
+  - A game's Play page looks for Steam finishing its download every few seconds while Steam is set up and the game
+    isn't installed, so DOWNLOAD turns into PLAY by itself. A located folder that is gone is replaced by Steam's copy.
+  - Backend commands: `steam-status|setup|open|close|uninstall --game <game> --engine <engine>`.
   - Tested (December 2026, Blockintosh Wine 8.1): setup on Rosetta, Steam's self-update and interface on Rosetta and
-    on FEX, and the update Rosetta → FEX → Rosetta. Not tested: installing a game in it, and Play from its library.
+    on FEX, and the update Rosetta → FEX → Rosetta. Minecraft Legends installed in it, taken up as PLAY and played on Rosetta. Not tested: Play from it on FEX, Dungeons and
+    Dungeons II from it, and Uninstall Steam on a real installation (unit tests only).
 - **Dungeons 1 (Steam).** Not GDK. Its executable is protected and checks ownership through the Steam client, which
   the launch starts as above. Its Microsoft sign-in (XAL, in Unreal's CEF browser) returned to Microsoft's
   `oauth20_desktop.srf` page forever: `CredEnumerateW` adds what Wine's macOS Keychain credential listing returns to the

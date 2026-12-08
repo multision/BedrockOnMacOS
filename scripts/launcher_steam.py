@@ -233,7 +233,7 @@ def setup(wine, env, name, emit=print):
         installer.unlink(missing_ok=True)
     if client() is None:
         raise RuntimeError('Steam\'s installer didn\'t finish. Try Set Up Steam again.')
-    emit('Steam is set up. Open it, sign in and install your game; Blockintosh finds it in Steam\'s library.')
+    emit('Steam is set up. Start it, sign in and install your game; Blockintosh finds it in Steam\'s library.')
 
 
 def open_steam(wine, env, name, emit=print):
@@ -273,6 +273,37 @@ def close_steam(wait=30):
         while time.monotonic() < deadline and session_running():
             time.sleep(0.5)
     stop_sessions()
+
+
+def uninstall(emit=print):
+    """UNINSTALL STEAM: delete this Steam with its prefix, which holds its sign-in files and every game installed in
+    its own library. Blockintosh forgets the games that were in it. A library the player added on another drive stays.
+    Returns the games forgotten."""
+    import launcher_dungeons as dungeons
+    from launcher_profiles import atomic_json
+    if not PREFIX.exists():
+        return []
+    # only ever Blockintosh's own Steam prefix: a real folder in its data folder that this module prepared
+    if (PREFIX.is_symlink() or PREFIX.resolve().parent != STATE.resolve()
+            or not ((PREFIX / STAMP).is_file() or (PREFIX / 'drive_c').is_dir())):
+        raise RuntimeError('Blockintosh did not create ' + str(PREFIX) + ', so it will not delete it.')
+    emit('Stopping Steam…')
+    close_steam()
+    inside = PREFIX.resolve()
+    locations = dungeons._locations()
+    forgotten = [game for game in dungeons.GAMES
+                 if locations.get(game) and inside in Path(locations[game]).resolve().parents]
+    emit('Deleting Steam' + (' and ' + ', '.join(dungeons.GAMES[game]['name'] for game in forgotten) if forgotten else '') + '…')
+    shutil.rmtree(PREFIX)
+    (STATE / 'steam.log').unlink(missing_ok=True)
+    for game in forgotten:
+        locations.pop(game, None)
+        shutil.rmtree(dungeons.STATE / 'mirror' / game, ignore_errors=True)
+    if forgotten or locations.get(dungeons.STEAM_DECLINED):
+        locations.pop(dungeons.STEAM_DECLINED, None)
+        atomic_json(dungeons.LOCATIONS, locations)
+    emit('Steam was uninstalled from Blockintosh.')
+    return forgotten
 
 
 def games():
