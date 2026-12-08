@@ -7,7 +7,7 @@ import SwiftUI
 /// Builds without an appcast configured (SUFeedURL) keep the flow dormant
 /// instead of starting an updater Sparkle would immediately fail to use.
 @MainActor
-final class LauncherUpdater: NSObject, ObservableObject, SPUUserDriver {
+final class LauncherUpdater: NSObject, ObservableObject, SPUUserDriver, SPUUpdaterDelegate {
     enum Stage {
         case idle
         case checking(cancel: () -> Void)
@@ -23,18 +23,57 @@ final class LauncherUpdater: NSObject, ObservableObject, SPUUserDriver {
     @Published private(set) var canCheck = false
     /// Release notes in the launcher's own news shape, published beside the archive.
     @Published private(set) var notes: NewsArticle?
+    /// The newer version a silent look at the appcast found, for the notification bell. Nothing is shown or
+    /// downloaded for it: the player starts the update from the notifications panel (or Check for Updates).
+    @Published private(set) var availableVersion: String?
     private var updater: SPUUpdater?
     private var observation: AnyCancellable?
+    private var probeTimer: Timer?
+    /// How often an open launcher looks again.
+    private static let probeInterval: TimeInterval = 4 * 60 * 60
     private var afterSheetDismissal: (() -> Void)?
     private var dismissalTask: Task<Void, Never>?
 
     private override init() {
         super.init()
-        guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil else { return }
-        let updater = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: self, delegate: nil)
+        guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil else {
+            // A build without an appcast can still show the bell and the panel's row: BOM_PREVIEW_UPDATE=<version>.
+            availableVersion = ProcessInfo.processInfo.environment["BOM_PREVIEW_UPDATE"].flatMap { $0.isEmpty ? nil : $0 }
+            return
+        }
+        let updater = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: self, delegate: self)
         do { try updater.start() } catch { return }
         self.updater = updater
-        observation = updater.publisher(for: \.canCheckForUpdates).assign(to: \.canCheck, on: self)
+        observation = updater.publisher(for: \.canCheckForUpdates).sink { [weak self] canCheck in
+            guard let self else { return }
+            let first = !self.canCheck && canCheck && self.probeTimer == nil
+            self.canCheck = canCheck
+            if first { self.startProbing() }
+        }
+    }
+
+    /// Look at the appcast without any window: at launch, then every few hours while the launcher is open.
+    private func startProbing() {
+        probe()
+        probeTimer = Timer.scheduledTimer(withTimeInterval: Self.probeInterval, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.probe() }
+        }
+    }
+
+    private func probe() {
+        guard let updater, updater.canCheckForUpdates, !updater.sessionInProgress, !isPresented else { return }
+        updater.checkForUpdateInformation()
+    }
+
+    // MARK: - SPUUpdaterDelegate
+
+    nonisolated func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        let version = item.displayVersionString
+        Task { @MainActor in self.availableVersion = version }
+    }
+
+    nonisolated func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        Task { @MainActor in self.availableVersion = nil }
     }
 
     var isPresented: Bool { if case .idle = stage { false } else { true } }
