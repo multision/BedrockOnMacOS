@@ -132,7 +132,7 @@ def configure_launch(identifier, env):
 def prepare(prefix, edition, backend, env):
     # An inherited renderer cap must never override this profile, including
     # Unlimited and profiles that have never applied launcher frame pacing.
-    for name in ('D3DM_MAX_FPS', 'BOM_METAL_VSYNC', 'BOM_METAL_MAX_FPS'):
+    for name in ('D3DM_MAX_FPS', 'BOM_METAL_VSYNC', 'BOM_METAL_MAX_FPS', 'BOM_METAL_FULLSCREEN'):
         env.pop(name, None)
     env.pop(HELPER_ENVIRONMENT, None)
     clear_helper_injection(env)
@@ -146,6 +146,10 @@ def prepare(prefix, edition, backend, env):
         env[HELPER_ENVIRONMENT] = str(HELPER)
         env['BOM_METAL_OPAQUE'] = '1'
         env['BOM_METAL_SURFACE_TRACE'] = '1'
+        if backend in graphics.APPLE_SILICON_BACKENDS:
+            # The game starts in macOS's own full screen, on Rosetta and on FEX: the helper puts the game's window
+            # there once, when it first shows, and the player leaves it as with any window.
+            env['BOM_METAL_FULLSCREEN'] = '1'
         # Performance sampling is diagnostic-only. An explicit environment
         # opt-in may pass through; ordinary player launches do not enable it.
     if edition not in payload:
