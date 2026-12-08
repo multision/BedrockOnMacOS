@@ -149,7 +149,7 @@ struct ClassicJavaPage: View {
                     if let error = java.error { errorNote(error).padding(.top, 16) }
                     HStack(alignment: .top, spacing: gap) {
                         DashboardSection(title: "NEWS") {
-                            DashboardNews(open: { selectedNews = $0 }, discord: Self.discord).frame(height: 248)
+                            DashboardNews(open: { selectedNews = $0 }, discord: Self.discord, java: true).frame(height: 248)
                         }
                             .frame(width: (available - gap) * 0.62)
                         DashboardSection(title: "INSTALLATIONS") { installations.frame(height: 248) }
