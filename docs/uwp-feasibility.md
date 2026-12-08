@@ -321,6 +321,10 @@ for. Expect these limits:
   to install them; Minecraft for Windows 10 is native C++.
 - **HTTP is real** (`IXMLHTTPRequest2`, patches/uwp 0004, and `Windows.Web.Http`, wine-uwp 0130), and so are WinRT
   WebSockets (`MessageWebSocket`, patches/uwp 0008).
+- **Each lane's DLL set comes from its runtime's own Wine source.** The set replaces system DLLs (`ws2_32`,
+  `kernelbase`, `combase`), so `scripts/uwp_cache.py` refuses a set built from another Wine commit than the pinned
+  runtime's. Rosetta's set was once left on an earlier Wine: on Blockintosh Wine 8.0 its `ws2_32` failed every
+  `sendto` (WSAEFAULT), RakNet's bind test failed, and 0.14.0.1 crashed on the Play screen's first LAN ping.
 - **Rosetta with D3DMetal only.** Tested 2026-11-28 with the launcher's five graphics options (0.14.2.1 and 0.16.1.0 for
   45 s each; 1.21.51.1 in the earlier live tests):
 
