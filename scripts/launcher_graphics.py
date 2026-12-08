@@ -428,6 +428,10 @@ def require_supported(backend):
 def save_settings(identifier, changes):
     path = settings_path(identifier)
     value = read_settings(identifier)
+    import launcher_defaults
+    if not path.exists() and launcher_defaults.automatic(value, exists=False):
+        # a profile's first settings file: it goes on following this Mac's automatic defaults
+        value = {launcher_defaults.AUTOMATIC: True}
     profiles.atomic_json(path, {**value, **changes})
 
 
@@ -447,7 +451,9 @@ def save_backend(identifier, backend):
 def read_fex_backend(identifier):
     settings = read_settings(identifier)
     legacy = settings.get('graphicsBackend')
-    backend = settings.get('fexGraphicsBackend', legacy if legacy in ('fex-vkd3d', 'fex-mullion') else 'fex-vkd3d')
+    import launcher_defaults
+    backend = (legacy if 'fexGraphicsBackend' not in settings and legacy in ('fex-vkd3d', 'fex-mullion')
+               else launcher_defaults.value(identifier, 'fexGraphicsBackend', 'fex-vkd3d'))
     if backend not in ('fex-vkd3d', 'fex-mullion'):
         raise RuntimeError('Unknown FEX graphics backend.')
     return backend

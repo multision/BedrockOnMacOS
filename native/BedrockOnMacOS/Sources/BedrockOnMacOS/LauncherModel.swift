@@ -397,6 +397,10 @@ final class LauncherModel: ObservableObject {
         identifier == legacyEngineID ? engineID : identifier
     }
     static let fexEngineID = "metalsharp-fex"
+    /// The runtime a new player starts on: FEX from macOS 28, Rosetta before it (scripts/launcher_defaults.py).
+    static var defaultEngine: String {
+        !compiledForIntel && ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 28 ? fexEngineID : engineID
+    }
     var supportedRuntime: Bool { engine == Self.engineID || engine == Self.fexEngineID }
     @Published var metalHUD: Bool { didSet { if !preview { UserDefaults.standard.set(metalHUD, forKey: "metalHUD") } } }
     // Wine debug channels for the next launch. Every launch already writes a
@@ -567,13 +571,16 @@ final class LauncherModel: ObservableObject {
         directLaunch = direct != nil
         onboardingPresented = !preview && direct == nil && !UserDefaults.standard.bool(forKey: "onboardingCompleted.v1")
         selectedProfileID = direct?["profile"] as? String ?? UserDefaults.standard.string(forKey: "profile") ?? "default"
-        let requestedEngine = Self.canonicalEngine(direct?["engine"] as? String ?? UserDefaults.standard.string(forKey: "engine") ?? Self.engineID)
+        // A new player: nothing saved yet (every run saves the runtime). They start on this Mac's automatic defaults
+        // (scripts/launcher_defaults.py): the runtime for its macOS, and the Metal HUD off.
+        let newPlayer = direct == nil && UserDefaults.standard.object(forKey: "engine") == nil
+        let requestedEngine = Self.canonicalEngine(direct?["engine"] as? String ?? UserDefaults.standard.string(forKey: "engine") ?? Self.defaultEngine)
         // Retain either supported runtime while recovering stale legacy preferences. Intel Macs have no FEX:
         // Blockintosh Intel runs the x86_64 engine alone.
         engine = (direct == nil && ![Self.engineID, Self.fexEngineID].contains(requestedEngine)) ||
             (Self.compiledForIntel && requestedEngine == Self.fexEngineID) ? Self.engineID : requestedEngine
         unifiedSignInEnabled = UserDefaults.standard.object(forKey: "unifiedSignInEnabled.v1") as? Bool ?? LauncherRelease.hasUnifiedAuthEngine
-        metalHUD = direct?["metalHUD"] as? Bool ?? UserDefaults.standard.object(forKey: "metalHUD") as? Bool ?? true
+        metalHUD = direct?["metalHUD"] as? Bool ?? UserDefaults.standard.object(forKey: "metalHUD") as? Bool ?? !newPlayer
         verboseLogging = UserDefaults.standard.bool(forKey: "verboseLogging")
         latencyTrace = UserDefaults.standard.bool(forKey: "latencyTrace")
         tripleBuffering = UserDefaults.standard.bool(forKey: "tripleBuffering")
@@ -583,6 +590,7 @@ final class LauncherModel: ObservableObject {
         selectedPath = direct?["gamePath"] as? String ?? LauncherPreferences.buildPath(for: selectedProfileID, fallback: legacyBuild)
         guard !preview else { return }
         if direct == nil { LauncherPreferences.saveBuildPath(selectedPath, for: selectedProfileID) }
+        if newPlayer { UserDefaults.standard.set(false, forKey: "metalHUD") }
         if direct == nil && UserDefaults.standard.string(forKey: "engine") != engine {
             UserDefaults.standard.set(engine, forKey: "engine")
         }
@@ -1846,8 +1854,8 @@ final class LauncherModel: ObservableObject {
         }
         if !LauncherRelease.isPackaged { UserDefaults.standard.set(sourceFolder, forKey: "workspace") }
         selectedProfileID = "default"
-        engine = Self.engineID
-        metalHUD = true
+        engine = Self.defaultEngine
+        metalHUD = false
         verboseLogging = false
         latencyTrace = false
         tripleBuffering = false

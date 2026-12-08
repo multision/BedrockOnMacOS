@@ -16,7 +16,8 @@ RAY_TRACING = {'d3dmetal': ('gptk4RayTracing', False), 'd3dmetal-gptk3': ('gptk3
 def enabled(identifier):
     """Whether Play runs GPTK with Apple's DLSS-to-MetalFX bridge and an NVIDIA identity (Minecraft offers DLSS only then)."""
     import launcher_graphics as graphics
-    value = graphics.read_settings(identifier).get(SETTING, False)
+    import launcher_defaults
+    value = launcher_defaults.value(identifier, SETTING, False)
     if type(value) is not bool:
         raise ValueError('Invalid GPTK DLSS preference.')
     return value
@@ -152,7 +153,8 @@ def ray_tracing(identifier, backend):
     if backend not in RAY_TRACING:
         raise ValueError('Ray tracing preferences are per GPTK renderer.')
     name, default = RAY_TRACING[backend]
-    value = graphics.read_settings(identifier).get(name, default)
+    import launcher_defaults
+    value = launcher_defaults.value(identifier, name, default)
     if type(value) is not bool:
         raise ValueError('Invalid GPTK ray tracing preference.')
     return value
