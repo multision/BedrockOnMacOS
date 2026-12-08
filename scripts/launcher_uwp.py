@@ -700,8 +700,24 @@ def prefixes_with_engines():
     return found
 
 
+def prefix_outdated(prefix, wine):
+    """Whether Wine would update the prefix the next time it starts there, because its engine changed.
+
+    Wine records the modification time of its share/wine/wine.inf in the prefix's .update-timestamp and runs its
+    prefix update (wineboot --update) inside the first program started after the two differ. Here that first program
+    was the registry import that follows, which has a minute: on Rosetta the update takes longer, so the first launch
+    after a new Blockintosh Wine failed with "Wine registry setup timed out". A prefix that has no timestamp yet, or
+    has updates turned off, is not outdated."""
+    try:
+        recorded = (Path(prefix) / '.update-timestamp').read_text().strip()
+        current = int((Path(wine).parent.parent / 'share/wine/wine.inf').stat().st_mtime)
+    except (OSError, ValueError):
+        return False
+    return recorded != 'disable' and recorded != str(current)
+
+
 def prepare_prefix(profile, backend=None):
-    """The profile's Windows 10 Edition prefix, created or brought up to date with these UWP DLLs."""
+    """The profile's Windows 10 Edition prefix, created or brought up to date with these UWP DLLs and this Wine."""
     backend = resolve_backend(backend)
     prefix = prefix_for(profile, backend)
     prefix.parent.mkdir(parents=True, exist_ok=True)
@@ -709,8 +725,10 @@ def prepare_prefix(profile, backend=None):
     wine = wine_for(backend)
     stamp = prefix / '.blockintosh-uwp-overlay'
     overlay_id = overlay_record(backend)
-    if not stamp.is_file() or stamp.read_text() != overlay_id:
-        print('Preparing the Windows 10 Edition prefix (the first time takes a few minutes)…', flush=True)
+    current = stamp.is_file() and stamp.read_text() == overlay_id
+    if not current or prefix_outdated(prefix, wine):
+        print('Updating the Windows 10 Edition prefix for this Blockintosh Wine (this takes a few minutes)…' if current
+              else 'Preparing the Windows 10 Edition prefix (the first time takes a few minutes)…', flush=True)
         subprocess.run([str(wine), 'wineboot', '-u'], env=environment, check=True, timeout=900,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         register(wine, environment, backend)

@@ -125,6 +125,40 @@ class UWPTests(unittest.TestCase):
                 uwp.play(game, 'default', licensed=licensed)
             self.assertEqual(seen.get('BLOCKINTOSH_STORE_LICENCE'), 'verified' if licensed else None)
 
+    def test_a_prefix_from_another_wine_is_updated_before_anything_with_a_short_timeout_runs(self):
+        import os
+        engine = self.folder / 'engine'
+        (engine / 'bin').mkdir(parents=True)
+        (engine / 'share/wine').mkdir(parents=True)
+        wine, inf = engine / 'bin/wine', engine / 'share/wine/wine.inf'
+        inf.touch()
+        os.utime(inf, (1796602303, 1796602303))
+        prefix = self.folder / 'prefix'
+        prefix.mkdir()
+        self.assertFalse(uwp.prefix_outdated(prefix, wine))              # a new prefix: prepared by its stamp
+        (prefix / '.update-timestamp').write_text('1796602303\n')
+        self.assertFalse(uwp.prefix_outdated(prefix, wine))
+        (prefix / '.update-timestamp').write_text('disable\n')
+        self.assertFalse(uwp.prefix_outdated(prefix, wine))
+        (prefix / '.update-timestamp').write_text('1790000000\n')        # left by an earlier Blockintosh Wine
+        self.assertTrue(uwp.prefix_outdated(prefix, wine))
+        self.assertFalse(uwp.prefix_outdated(prefix, self.folder / 'missing/bin/wine'))
+
+        (prefix / '.blockintosh-uwp-overlay').write_text('overlay')
+        for timestamp, commands in (('1790000000', 2), ('1796602303', 0)):
+            (prefix / '.update-timestamp').write_text(timestamp + '\n')
+            with patch.object(uwp, 'prefix_for', return_value=prefix), patch.object(uwp, 'resolve_backend', return_value='d3dmetal'), \
+                    patch.object(uwp, 'launch_environment', return_value={}), patch.object(uwp, 'wine_for', return_value=wine), \
+                    patch.object(uwp, 'overlay_record', return_value='overlay'), patch.object(uwp, 'register') as register, \
+                    patch.object(uwp.subprocess, 'run') as run, patch('builtins.print') as say:
+                self.assertEqual(uwp.prepare_prefix('default', 'd3dmetal'), prefix)
+            self.assertEqual(run.call_count, commands)
+            if commands:
+                self.assertEqual(run.call_args_list[0].args[0], [str(wine), 'wineboot', '-u'])
+                self.assertEqual(run.call_args_list[0].kwargs['timeout'], 900)
+                self.assertIn('Updating', say.call_args.args[0])
+                register.assert_called_once()
+
     def test_fex_launch_runs_in_its_host_against_the_linked_runtime(self):
         import launcher_game_host, launcher_metalsharp, launcher_overlay
         wine = Path('/data/uwp/runtime/fex-engine/bin/wine')
