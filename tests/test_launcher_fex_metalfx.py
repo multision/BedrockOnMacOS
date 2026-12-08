@@ -187,7 +187,7 @@ class FEXMetalFXTests(unittest.TestCase):
 
     def test_fex_ray_tracing_uses_dlss_at_the_profiles_quality_and_leaves_frame_pacing_to_the_profile(self):
         for quality in ('ultra_performance', 'performance', 'balanced'):
-            settings = {'fexRayTracing': True, 'fexMetalFXScale': '1.5', 'fexDLSSQuality': quality}
+            settings = {'fexRayTracing': True, 'fexDLSS': True, 'fexMetalFXScale': '1.5', 'fexDLSSQuality': quality}
             with patch.object(graphics, 'read_settings', return_value=settings), \
                     patch.object(metalfx, 'fanless_macbook_air', return_value=False):
                 env = {}
@@ -202,6 +202,17 @@ class FEXMetalFXTests(unittest.TestCase):
         with patch.object(graphics, 'save_settings') as saved:
             features.save_quality('default', 'ultra_performance', 'fex')
         saved.assert_called_once_with('default', {'fexDLSSQuality': 'ultra_performance'})
+
+    def test_fex_ray_tracing_keeps_the_profiles_spatial_factor_when_its_dlss_is_off(self):
+        settings = {'fexRayTracing': True, 'fexDLSS': False, 'fexMetalFXScale': '1.75'}
+        with patch.object(graphics, 'read_settings', return_value=settings), \
+                patch.object(metalfx, 'fanless_macbook_air', return_value=False):
+            env = {}
+            with contextlib.redirect_stdout(io.StringIO()):
+                metalfx.configure_launch('default', env, 'fex-mullion')
+        self.assertEqual(env[metalfx.ENVIRONMENT], '1.75')
+        self.assertEqual(env[features.ENVIRONMENT['dlss']], '0')
+        self.assertEqual(env[features.ENVIRONMENT['rtx']], '1')
 
     def test_fanless_air_without_ray_tracing_keeps_spatial_upscaling(self):
         with patch.object(graphics, 'read_settings', return_value={'fexMetalFXScale': 'off'}), \

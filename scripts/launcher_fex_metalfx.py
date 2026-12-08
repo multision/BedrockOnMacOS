@@ -64,7 +64,13 @@ def configure_launch(identifier, env, backend=None):
     env[ENVIRONMENT] = scale(identifier, lane)
     env[SHARPNESS_ENVIRONMENT] = sharpness(identifier, lane)
     features.configure_launch(identifier, env, lane)
-    if backend in features.LANES['fex']['backends'] and env[features.ENVIRONMENT['rtx']] == '1':
+    spatial = env[ENVIRONMENT] != 'off' and env.get(features.ENVIRONMENT['dlss']) != '1'
+    if backend in features.LANES['fex']['backends'] and env[features.ENVIRONMENT['rtx']] == '1' and spatial:
+        # The profile chose a spatial factor, which turns DLSS off in Settings: ray tracing is upscaled spatially,
+        # as the profile says, and not by a DLSS it switched off.
+        print('FEX Mac with ray tracing: using MetalFX spatial upscaling at ' + env[ENVIRONMENT] + 'x; DLSS is off.',
+              flush=True)
+    elif backend in features.LANES['fex']['backends'] and env[features.ENVIRONMENT['rtx']] == '1':
         # RTX is a separate temporal upscaling workload. Replace spatial
         # scaling with the selected temporal DLSS mode instead of stacking scalers.
         env[ENVIRONMENT] = 'off'
