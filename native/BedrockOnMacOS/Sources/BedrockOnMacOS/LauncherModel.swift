@@ -512,7 +512,14 @@ final class LauncherModel: ObservableObject {
         let detail = currentRichActivity?.detail ?? gameSession?.detail
         return detail.map { elapsed + " · " + $0.uppercased() } ?? elapsed
     }
-    @Published var busy = false
+    @Published var busy = false {
+        // advice belongs to the operation whose output it was read from
+        didSet { if busy && !oldValue { seenAdvice = nil } }
+    }
+    /// Read from the running operation's output (appendLog), for the alert its failure raises
+    private var seenAdvice: FailureAdvice?
+    /// What the player can do about `error`, when the backend's output said (FailureAdvice.swift)
+    @Published private(set) var errorAdvice: FailureAdvice?
     @Published private(set) var buildDownload: BuildDownloadProgress?
     @Published private(set) var gptk3Download: BuildDownloadProgress?
     /// A Minecraft Dungeons download from the Microsoft Store (GameSlots.swift): the game, and its progress
@@ -522,7 +529,13 @@ final class LauncherModel: ObservableObject {
     var gptk3Installed: Bool { graphicsBackends.contains { $0.id == "d3dmetal-gptk3" && $0.available } }
     @Published var loadingCatalogue = false
     @Published var status = "Checking installation…"
-    @Published var error: String?
+    @Published var error: String? {
+        didSet {
+            guard let error else { errorAdvice = nil; return }
+            errorAdvice = FailureAdvice.recognise(error) ?? seenAdvice
+            seenAdvice = nil
+        }
+    }
     @Published var arkeSettingsNotice: ArkeSettingsPresentation?
     @Published var arkeSettingsMessage: String?
     @Published var arkeSettingsWarningPresented = false
@@ -1255,6 +1268,7 @@ final class LauncherModel: ObservableObject {
     func appendLog(_ text: String) {
         // Xbox achievement unlocks become a card over the game, not log noise.
         let text = AchievementToaster.shared.consume(text)
+        if let advice = FailureAdvice.recognise(text) { seenAdvice = advice }
         log += text
         if log.count > 120_000 { log = String(log.suffix(100_000)) }
         if text.contains("Licensed main image staged on verified RAM disk") { status = "Minecraft is running"; running = true }

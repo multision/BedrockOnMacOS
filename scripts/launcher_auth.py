@@ -25,9 +25,13 @@ STORE_KEYS = {'dev_license', 'device-tokens', 'user-tokens', 'user-DA'}
 REDIRECT = 'https://login.live.com/oauth20_desktop.srf'
 DEVICE_KEYS = ('dev_license', 'device-tokens')
 # Store refusals the engine reports on stderr, shown as what the player can do.
+# The launcher's alert recognises DEVICE_GROUP_FULL's words and offers the page as a button (FailureAdvice.swift).
+DEVICE_GROUP_MARKER = 'Device group is full'
+DEVICE_GROUP_FULL = ('Too many devices are linked to this Microsoft account, so Microsoft will not license the game '
+                     'to this Mac. Remove a device you no longer use at https://account.microsoft.com/devices/content, '
+                     'then try again.')
 STORE_FAILURES = (
-    ('Device group is full', "Microsoft's limit of devices for Store games is reached on this account. "
-     'Remove a device you no longer use in your Microsoft account (account.microsoft.com/devices), then press Play again.'),
+    (DEVICE_GROUP_MARKER, DEVICE_GROUP_FULL),
     ('not entitled to this content', 'Microsoft found no Minecraft for Windows license this account can use here. '
      'Check that this account owns Minecraft for Windows, then press Play again.'),
 )

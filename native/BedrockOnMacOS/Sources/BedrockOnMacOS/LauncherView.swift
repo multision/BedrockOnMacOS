@@ -103,8 +103,12 @@ struct LauncherView: View {
         .task { await model.refresh(); await model.refreshAccountPictures() }
         .task(id: notificationContext) { await model.watchNotifications() }
         .alert("Launcher", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
-            Button("OK") { model.error = nil }
-        } message: { Text(model.error ?? "") }
+            // a failure the player can fix: the page to fix it on, beside OK
+            if let advice = model.errorAdvice {
+                Button(advice.linkTitle) { NSWorkspace.shared.open(advice.link); model.error = nil }
+            }
+            Button("OK", role: .cancel) { model.error = nil }
+        } message: { Text(model.errorAdvice?.message ?? model.error ?? "") }
         .alert("Microsoft Store sign-in required", isPresented: Binding(get: { model.storeLaunchPrompt != nil }, set: { if !$0 { model.storeLaunchPrompt = nil } }), presenting: model.storeLaunchPrompt) { prompt in
             Button("Sign in to Microsoft Store") { model.signInForLaunch(prompt) }
             Button("Cancel", role: .cancel) {}

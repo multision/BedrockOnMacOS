@@ -165,8 +165,12 @@ def acquire_build(source, destination, env):
                            + '. ' + str(error)) from error
     authentication_failed = False
     space_failed = False
+    devices_full = False
     def observe(line):
-        nonlocal authentication_failed, space_failed
+        nonlocal authentication_failed, space_failed, devices_full
+        # Microsoft's device limit reads as a refused license; it is neither a sign-in nor an ownership problem
+        if launcher_auth.DEVICE_GROUP_MARKER in line:
+            devices_full = True
         # Older Xodus builds can print a license error and still exit zero.
         # Keep recovery specific without copying service response bodies here.
         if xodus_authentication_failed(line):
@@ -183,6 +187,8 @@ def acquire_build(source, destination, env):
     if space_failed:
         raise RuntimeError('Minecraft download stopped because there is not enough free space in '
                            + str(destination) + '. Free space on that volume and retry. See the download output for the required size.')
+    if devices_full:
+        raise RuntimeError(launcher_auth.DEVICE_GROUP_FULL)
     if authentication_failed:
         if code:
             raise store_session_rejected(env, 'the download')
