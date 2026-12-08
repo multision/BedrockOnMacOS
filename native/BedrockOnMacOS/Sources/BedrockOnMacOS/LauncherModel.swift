@@ -376,6 +376,10 @@ final class LauncherModel: ObservableObject {
     }
     /// Located Minecraft Dungeons installations, by game ID (dungeons, dungeons2; GameSlots.swift)
     @Published var dungeonsInstalls: [String: DungeonsInstall] = [:]
+    /// Blockintosh's own Steam, for the games' Steam editions (GameInstallation.swift); nil until steam-status answers
+    @Published var steam: SteamStatus?
+    /// Opening or closing that Steam (opening can update its prefix to the selected runtime first)
+    @Published var steamWorking = false
     /// Whether dungeons-status has answered once, so a Dungeons page doesn't offer DOWNLOAD before it knows
     @Published var dungeonsLoaded = false
     /// The Dungeons and Legends games running now: their Play buttons turn into Stop

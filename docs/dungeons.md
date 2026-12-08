@@ -62,6 +62,24 @@ Prefixes live in `dungeons/prefixes/<lane>/<game>/<profile>`. Xbox sign-out scru
   for the Steam folder (LOCATE STEAM). The app ID comes from the library's `appmanifest_*.acf`, else one of that Steam's
   libraries, else the game's own (Dungeons 1672970, Dungeons II 1912410). Steam keeps its sign-in in Blockintosh's
   prefix for the game; Blockintosh never handles it. Steam closes when the game does.
+- **Blockintosh's own Steam.** Each game's **Manage installation** tab (`GameInstallation.swift`) shows where the
+  game is installed, with Locate, Change folder, Download and Uninstall, and a Steam panel. When no Steam was found for
+  the game, **Set Up Steam** installs one (`scripts/launcher_steam.py`):
+  - It downloads Valve's `SteamSetup.exe` over HTTPS from `steamstatic.com` only, and runs it silently (`/S`) in one
+    prefix, `steam/prefix` in Blockintosh's data folder.
+  - **Open Steam** shows the client. The player signs in and installs the game there; Blockintosh never handles that
+    sign-in. A game Steam has finished installing (`StateFlags` 4 in its `appmanifest`) is taken up without Locate
+    (`adopt_steam_games`). One the player then removes from Blockintosh isn't taken up again until they locate it.
+  - A game from that library has `ownSteam` set and **runs in Steam's prefix**, not in a prefix of its own, so the
+    launch uses the sign-in made there. Two such games can't run at once; the second launch says so.
+  - **One prefix, both runtimes.** It is made on the runtime selected at setup. When the other is selected, the next
+    start (Open Steam, or Play) updates it in place: every Wine session in it is stopped, `system.reg`, `user.reg` and
+    `userdef.reg` are copied to `.blockintosh-steam-registry/<lane>`, and the selected runtime's `wineboot -u -r`
+    rewrites Wine's files (`-r` keeps Steam's Run key from starting it). Steam, its sign-in and its games are untouched.
+    Stamps: `.blockintosh-steam-runtime` (the runtime's record) and `.blockintosh-steam-lane`.
+  - Backend commands: `steam-status|setup|open|close --game <game> --engine <engine>`.
+  - Tested (December 2026, Blockintosh Wine 8.1): setup on Rosetta, Steam's self-update and interface on Rosetta and
+    on FEX, and the update Rosetta → FEX → Rosetta. Not tested: installing a game in it, and Play from its library.
 - **Dungeons 1 (Steam).** Not GDK. Its executable is protected and checks ownership through the Steam client, which
   the launch starts as above. Its Microsoft sign-in (XAL, in Unreal's CEF browser) returned to Microsoft's
   `oauth20_desktop.srf` page forever: `CredEnumerateW` adds what Wine's macOS Keychain credential listing returns to the

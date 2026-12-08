@@ -206,8 +206,8 @@ struct LauncherView: View {
         withTransaction(transaction) { page = destination }
     }
 
-    /// The pages of the selected game, then the launcher's own: all of them for Bedrock, Play and Mods for a Dungeons
-    /// game, Play alone for Legends. The classic look's rail shows these, and a controller's LB / RB steps through them.
+    /// The pages of the selected game, then the launcher's own: all of them for Bedrock; Play, Mods and Manage
+    /// installation for a Dungeons game; Play and Manage installation for Legends. The classic look's rail shows these, and a controller's LB / RB steps through them.
     private var visiblePages: [LauncherPage] {
         Self.pages(of: game)
     }
@@ -236,10 +236,12 @@ struct LauncherView: View {
             }
         } else if game.hasMods && page == .mods {
             DungeonsModsPage(game: game).environmentObject(model)
+        } else if game.managesInstallation && page == .builds {
+            GameInstallationPage(game: game, navigate: navigate).environmentObject(model)
         } else if classic && game != .bedrock && page == .play {
             ClassicGamePage(game: game, navigate: navigate).environmentObject(model)
         } else if game != .bedrock && page.isGameTab {
-            GameSlotPage(game: game).environmentObject(model)
+            GameSlotPage(game: game, navigate: navigate).environmentObject(model)
         } else {
             pageSwitch
         }
@@ -310,7 +312,7 @@ struct LauncherView: View {
     private func railButton(_ item: LauncherPage) -> some View {
         // a Dungeons game's Add-ons are its Mods
         let title = item.isGameTab ? game.tabTitle(item) : item.tabTitle
-        let symbol = item == .mods && game.hasMods ? "hammer" : item.symbol
+        let symbol = item == .mods && game.hasMods ? "hammer" : item == .builds && game.managesInstallation ? "externaldrive" : item.symbol
         return Button { navigate(item) } label: {
             ZStack {
                 Circle().fill(LauncherTheme.surface)
