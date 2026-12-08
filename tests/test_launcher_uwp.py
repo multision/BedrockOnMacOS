@@ -125,6 +125,21 @@ class UWPTests(unittest.TestCase):
                 uwp.play(game, 'default', licensed=licensed)
             self.assertEqual(seen.get('BLOCKINTOSH_STORE_LICENCE'), 'verified' if licensed else None)
 
+    def test_the_games_output_goes_to_the_launchs_persistent_log(self):
+        game = self.folder / 'build'
+        build = {'version': '0.14.0.1', 'executable': 'Minecraft.Win10.DX11.exe'}
+        for launch, expected in (({'BOM_LAUNCH_LOG': '/logs/launch.log', 'BOM_LAUNCH_ATTEMPT': 'a1', 'OTHER': 'x'},
+                                  ('/logs/launch.log', 'a1')), (None, (None, None))):
+            seen = {}
+            with patch.object(uwp, 'record', return_value=build), patch.object(uwp, 'prepare_prefix', return_value=self.folder), \
+                    patch.object(uwp, 'launch_environment', return_value={'WINEDLLOVERRIDES': '', 'BOM_LAUNCH_LOG': '/stale'}), \
+                    patch('launcher_process.run_streamed', side_effect=lambda command, env, cwd: seen.update(env) or 0), \
+                    patch.object(uwp, 'renderer_settings'), patch.object(uwp, 'setup_controllers'), patch.object(uwp, 'wine_for', return_value=Path('/wine')), \
+                    patch.object(uwp, 'hosted', return_value=['wine', 'game.exe']), patch('builtins.print'):
+                uwp.play(game, 'default', launch_env=launch)
+            self.assertEqual((seen.get('BOM_LAUNCH_LOG'), seen.get('BOM_LAUNCH_ATTEMPT')), expected)
+            self.assertNotIn('OTHER', seen)
+
     def test_a_prefix_from_another_wine_is_updated_before_anything_with_a_short_timeout_runs(self):
         import os
         engine = self.folder / 'engine'

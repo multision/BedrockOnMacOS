@@ -1225,7 +1225,7 @@ def main():
                         try:
                             code = uwp.play(args.game_dir, args.profile, selected_backend,
                                             preauth=env.get('WINEGDK_PREAUTH_DEVICE') if online else None,
-                                            licensed=licensed, metal_hud=args.metal_hud)
+                                            licensed=licensed, metal_hud=args.metal_hud, launch_env=env)
                         finally:
                             if renewal is not None:
                                 renewal.stop()

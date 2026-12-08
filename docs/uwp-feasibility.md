@@ -380,7 +380,7 @@ for. Expect these limits:
     - DPI and scale (96, 100%);
     - the pointer device (Mouse).
   - **What's left:** the game's own handler, a C++/CX delegate at RVA `0x494F90` of `Minecraft.Win10.DX11.exe` 0.16.1.0, and what it does with the position.
-- `IDXGISwapChain1::GetCoreWindow` is still unimplemented. Logs: `BOM_UWP_WINEDEBUG` (default `-all,err+twinapi`).
+- `IDXGISwapChain1::GetCoreWindow` is still unimplemented. Logs: `BOM_UWP_WINEDEBUG` (default `-all,err+all,warn+seh`), kept in the launch's log under `logs/launches`.
 
 **Rebuilding:**
 
