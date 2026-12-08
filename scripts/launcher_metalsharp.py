@@ -7,14 +7,14 @@ from pathlib import Path
 from launcher_paths import DATA, PACKAGED, RUNTIME_ROOT, ROOT
 
 ENGINE = 'metalsharp-fex'
-VERSION = '8.0'
-# Blockintosh Wine 8.0 ships 7.0's Intel app unchanged, so Blockintosh Intel stays on the 7.0 release.
+VERSION = '8.1'
+# Blockintosh Wine 8.0 and 8.1 ship 7.0's Intel app unchanged, so Blockintosh Intel stays on the 7.0 release.
 INTEL_VERSION = '7.0'
 INTEGRATION = 'blockintosh-wine-' + VERSION
 RUNTIME_NAME = 'blockintosh-wine-' + VERSION
 DEVELOPMENT_RUNTIME_NAME = 'blockintosh-wine-' + VERSION + '-arm64'
 ARCHIVE = 'Blockintosh-Wine-' + VERSION + '-arm64.zip'
-SHA256 = '236402f53aad17282fb5659aa1da7b45ecff4c1978a8dbc4b9d8893b5271affb'
+SHA256 = '6229d503768ba4774a4b9a65862776dcc28d0da7385b0fe0cd3b1f6bc6caa11b'
 URL = 'https://github.com/aaf2tbz/blockintosh-wine/releases/download/v' + VERSION + '/' + ARCHIVE
 
 

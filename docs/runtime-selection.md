@@ -1,6 +1,6 @@
 # Runtime selection
 
-Current builds use **Blockintosh Wine 8.0 / MetalSharp Wine 14.0** for both
+Current builds use **Blockintosh Wine 8.1 / MetalSharp Wine 14.0** for both
 Rosetta and FEX (Wine 12.0-rc1 on both). Storage/CLI IDs stay `mcsoda-x64`
 and `metalsharp-fex`, so existing profile prefixes and shortcuts retain their
 identity. Wine prefix preparation detects the changed core and updates it
@@ -13,9 +13,9 @@ python3 scripts/install-metalsharp.py
 ```
 
 Automatic development downloads require the GitHub CLI and access to
-https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.0. Offline, use
-`--archive Blockintosh-Wine-8.0-arm64.zip` and then
-`--archive Blockintosh-Wine-8.0-x86_64.zip`. `--arch arm64` or `--arch x86_64`
+https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.1. Offline, use
+`--archive Blockintosh-Wine-8.1-arm64.zip` and then
+`--archive Blockintosh-Wine-8.1-x86_64.zip`. `--arch arm64` or `--arch x86_64`
 selects a single lane. Each install checks its pinned archive SHA-256 and bundle
 signatures, validates the sealed runtime record, and replaces the matching
 runtime and hosts together, rolling back on failure. The archives, their
@@ -24,7 +24,7 @@ from are in `sources.lock.json` (`blockintosh_wine_release`,
 `blockintosh_wine_release_x86_64`, `metalsharp_blockintosh`,
 `metalsharp_blockintosh_x86_64`).
 
-Development locations are `artifacts/runtime/engines/blockintosh-wine-8.0-arm64`
+Development locations are `artifacts/runtime/engines/blockintosh-wine-8.1-arm64`
 and `-x86_64`. Packaged apps contain read-only, complete signed bundles, retain
 FEX’s entitled hosts and provisioning profiles, and build Rosetta hosts against
 the x86_64 core. Update packaged runtimes by updating the complete launcher.
@@ -96,7 +96,7 @@ HiDPI rendering when MetalFX is Off.
 ## Blockintosh Wine
 
 Both runtimes are Blockintosh Wine, released on its own
-([aaf2tbz/blockintosh-wine v8.0](https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.0)).
+([aaf2tbz/blockintosh-wine v8.1](https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.1)).
 The FEX release is the signed `Blockintosh Wine.app` and the two arm64 FEX game hosts signed for it, pinned in
 `sources.lock.json` (`blockintosh_wine_release`, with its SHA-256; `metalsharp_blockintosh` is its record).
 Install it into a checkout with
@@ -107,7 +107,7 @@ python3 scripts/install-metalsharp.py --archive <release zip>  # or a downloaded
 ```
 
 (the launcher's Install button runs the same). It puts the runtime in
-`artifacts/runtime/engines/blockintosh-wine-8.0-arm64`: the app, with `bin`, `lib`, `share`, `libexec` and
+`artifacts/runtime/engines/blockintosh-wine-8.1-arm64`: the app, with `bin`, `lib`, `share`, `libexec` and
 `.blockintosh-runtime.json` linked relative to it. The hosts go in `artifacts/`; they find the runtime by a relative
 path and check its `ntdll.so`. A host must be signed like the runtime (Developer ID with the provisioning profile for
 FEX's cross-architecture entitlement, `BOM_FEX_HOST_SIGN_IDENTITY`, `BOM_FEX_HOST_PROFILE`, `BOM_FEX_HOST_BUNDLE_ID`

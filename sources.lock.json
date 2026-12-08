@@ -308,9 +308,9 @@
     "minimumMacOS": "15.4"
   },
   "metalsharp_blockintosh": {
-    "blockintoshWine": "8.0",
+    "blockintoshWine": "8.1",
     "metalsharpVersion": "14.0",
-    "integration": "blockintosh-wine-8.0",
+    "integration": "blockintosh-wine-8.1",
     "architecture": "arm64",
     "wineCommit": "1d67b2fac5e023b78b241ff006fe30db9dec9638",
     "sourceCommit": "320b7056ff2014e2ac43bcd852eae4b207a35b32",
@@ -318,12 +318,12 @@
     "vkd3dCommit": "5744f9fb15aa09490fdbac87fac1d219222af19f",
     "mullionCommit": "9d73e8ae1117ef853091df03e5d7b22762b171dd",
     "fexCommit": "91e29acefa53db44869bbcc0fc60ed43dfb83a51",
-    "coreSHA256": "5875f78624bb9cd1d58303f4dda576df41b79bbaeb4c5f4146bb46ba1d8739b2",
-    "driverSHA256": "9a745ec5a374e0f592ea00583d7f6a2c9cd9f82e28cb5e9167c9b663c0055d63",
+    "coreSHA256": "17daf8ea988babe5fad6298af2eb66198957f4ec0d4d9c8e723f366da7149381",
+    "driverSHA256": "0ae114abcc8bddaccd03e53e303961bedec4f3a9589225974c6eeefdca9d20c0",
     "imeSHA256": "d7f5bec34e0cc4a5eee7470621d1509cc72464a6eeedc2615eeaa6dee6afdaec",
-    "patchSHA256": "50fda450926aa179a1eaf05fe04160d8aa7a86967b0fce1e0cb505938bf290e0",
-    "release": "https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.0",
-    "recordSHA256": "237bb1f1b31839ad8e327d3bc2e5784fd8d674c94ef9ad78dcd31a2e7d6399ee"
+    "patchSHA256": "bbb4f27914cc3f5d810f435b9a50d14106cccd540eea0b577339fa82ff6b16ef",
+    "release": "https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.1",
+    "recordSHA256": "c943c2e7a493c1b651d75eee1659abe51e58389190f55476b1161d07c531e452"
   },
   "gptk2_experiment": {
     "url": "https://github.com/frankea/Whisky/releases/download/v2.5.0/Libraries.tar.gz",
@@ -439,22 +439,22 @@
     "configSiteSHA256": "15a6523c71ff0490ae65170c55277860ffb1195550bc6d85509699525d8e13fa"
   },
   "blockintosh_wine_release": {
-    "version": "8.0",
+    "version": "8.1",
     "repository": "aaf2tbz/blockintosh-wine",
-    "tag": "v8.0",
-    "url": "https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.0",
-    "asset": "Blockintosh-Wine-8.0-arm64.zip",
-    "folder": "Blockintosh-Wine-8.0-arm64",
-    "sha256": "236402f53aad17282fb5659aa1da7b45ecff4c1978a8dbc4b9d8893b5271affb"
+    "tag": "v8.1",
+    "url": "https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.1",
+    "asset": "Blockintosh-Wine-8.1-arm64.zip",
+    "folder": "Blockintosh-Wine-8.1-arm64",
+    "sha256": "6229d503768ba4774a4b9a65862776dcc28d0da7385b0fe0cd3b1f6bc6caa11b"
   },
   "blockintosh_wine_release_x86_64": {
-    "version": "8.0",
+    "version": "8.1",
     "repository": "aaf2tbz/blockintosh-wine",
-    "tag": "v8.0",
-    "url": "https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.0",
-    "asset": "Blockintosh-Wine-8.0-x86_64.zip",
-    "folder": "Blockintosh-Wine-8.0-x86_64",
-    "sha256": "4e7bcd413f24a5793d3774776f72c9fcbbcbc8a373c32e2595fa30fb76bf4d6d"
+    "tag": "v8.1",
+    "url": "https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.1",
+    "asset": "Blockintosh-Wine-8.1-x86_64.zip",
+    "folder": "Blockintosh-Wine-8.1-x86_64",
+    "sha256": "ece454313c346fe6cbe7af7a1054ed83e6ad1ed2b5d2bd66e815d6cab1f71710"
   },
   "blockintosh_wine_release_intel": {
     "version": "7.0",
@@ -466,21 +466,21 @@
     "sha256": "3233dcb59aed9ab93c5195faa01d2966c9a160d878685d155f4e137738b4b4eb"
   },
   "metalsharp_blockintosh_x86_64": {
-    "blockintoshWine": "8.0",
+    "blockintoshWine": "8.1",
     "metalsharpVersion": "14.0",
-    "integration": "blockintosh-wine-8.0",
+    "integration": "blockintosh-wine-8.1",
     "architecture": "x86_64",
     "wineCommit": "8f94e616550e3b4321f255f702e89fd5044dd858",
     "sourceCommit": "320b7056ff2014e2ac43bcd852eae4b207a35b32",
     "vkd3dVersion": "8.1",
     "vkd3dCommit": "5744f9fb15aa09490fdbac87fac1d219222af19f",
     "mullionCommit": "9d73e8ae1117ef853091df03e5d7b22762b171dd",
-    "coreSHA256": "5eaf2cc0cb2f1facdba7f594d525d61a560dde2a383119aefa9b6bfab47f6a8a",
-    "driverSHA256": "89429dd67e28c595bc8dcb9fb5568cc2b2b94f4e58e0ac2d58117ceffd634b53",
-    "imeSHA256": "7abf964990c54099f5e45ed0f421fc58c3efccd584da24bb913bd0d1986ac3a0",
-    "patchSHA256": "ab1cc68c6351dc59bf12cc1c49aae87c04c0315531da742f6db1d942bfe98b0d",
-    "release": "https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.0",
-    "recordSHA256": "2934a882cae8163c8e8546283859cffc80a76b53cfaf56b3f84927107a5edda7",
+    "coreSHA256": "a3b38a011233642898a8e1c014fcdf5cbf6ad1f087b49e6bbb52fb28923b43be",
+    "driverSHA256": "2797cbbd838c920d11004976d4d8801490619d94a910c2219ad1827a6736bd34",
+    "imeSHA256": "c63ba42eb1eb54ddeae534f7dac3cbe6bf7f45e4a61fee90d3c2ec400ad10b3e",
+    "patchSHA256": "dc4f00d7baa01c3e831b14f1f515388112fc0d98f740e77fe684364317317a74",
+    "release": "https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.1",
+    "recordSHA256": "0952ea2b94c3daaf3ce61e65e989f6184d0c4b8d0f6128f983f9c7a069d8d586",
     "vendorSDKLibraries": {
       "lib/moltenvk-vkmt/libmetalirconverter.dylib": "a41296b0da21704678511a6e7fdf8aeae1cb732391eaa001e7433cfebee79f8a",
       "lib/wine/x86_64-unix/libmetalirconverter.dylib": "a41296b0da21704678511a6e7fdf8aeae1cb732391eaa001e7433cfebee79f8a",

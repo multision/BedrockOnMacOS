@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the UWP prototype's DLLs for Blockintosh Wine 8.0: x86_64 for Rosetta, or ARM64X for FEX (--arch arm64).
+"""Build the UWP prototype's DLLs for Blockintosh Wine 8.1: x86_64 for Rosetta, or ARM64X for FEX (--arch arm64).
 
 Inputs: the runtime's own x86_64 Wine source (MetalSharp Wine's src/wine-x86_64 at uwp_cache.ROSETTA_WINE_COMMIT, a git
 checkout with blockintosh-wine's wine-x86_64.patch applied and uncommitted; pass it with --source), geoffwoollams/wine-uwp
@@ -27,11 +27,11 @@ import uwp_cache
 ROOT = Path(__file__).resolve().parents[1]
 WINE_UWP = 'https://github.com/geoffwoollams/wine-uwp.git'
 WINE_UWP_COMMIT = '8ffa810850c6620085886e87bead6f1824a8ab09'  # tag 11.22-uwp6
-# Rosetta's Blockintosh Wine 8.0: MetalSharp Wine 14.0's x86_64 Wine. The set replaces system DLLs (ws2_32,
+# Rosetta's Blockintosh Wine 8.1: MetalSharp Wine 14.0's x86_64 Wine. The set replaces system DLLs (ws2_32,
 # kernelbase, combase), so it is rebuilt from the runtime's own source whenever that changes.
 SOURCE_COMMIT = uwp_cache.ROSETTA_WINE_COMMIT
 LOCK = json.loads((ROOT / 'sources.lock.json').read_text())
-# FEX's Blockintosh Wine 8.0: the arm64 tree at the runtime's own Wine commit, built by llvm-mingw 20261020.
+# FEX's Blockintosh Wine 8.1: the arm64 tree at the runtime's own Wine commit, built by llvm-mingw 20261020.
 ARM64_SOURCE_COMMIT = LOCK['metalsharp_blockintosh']['wineCommit']
 LLVM_MINGW = Path(os.environ.get('BOM_LLVM_MINGW', '/Volumes/AverySSD/MetalSharp-Wine-Arm64-FEX/toolchain/'
                                  'llvm-mingw-20261020-ucrt-macos-universal'))
