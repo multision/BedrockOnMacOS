@@ -232,6 +232,9 @@ class DownloadTests(unittest.TestCase):
 
     def test_failures_are_explained_and_the_partial_download_is_kept(self):
         for line, message in (('Error: not entitled to this content: no', 'licence'),
+                              # Microsoft's device limit arrives as a refused licence, and is not one
+                              ('Error: not entitled to this content: Device group is full, please remove a device',
+                               'account.microsoft.com/devices/content'),
                               ('not enough free disk space on /Volumes/X', 'free space'),
                               ('not logged in: gone', 'Sign in again')):
             with patch.object(store, 'access', return_value=self.access), self.streamed([line], 1, files=False), \

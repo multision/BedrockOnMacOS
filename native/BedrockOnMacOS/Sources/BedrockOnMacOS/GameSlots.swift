@@ -50,14 +50,18 @@ enum LauncherGame: String, CaseIterable, Identifiable {
         case .legends: .legendsKeyArt
         }
     }
-    /// Bedrock has the launcher's own tabs; Dungeons and Dungeons II show Play and Mods (DungeonsModsPage), Legends its
-    /// Play tab alone.
+    /// Bedrock has the launcher's own tabs; Dungeons and Dungeons II show Play, Mods (DungeonsModsPage) and Manage
+    /// installation (GameInstallation.swift), Legends Play and Manage installation.
     var isPlayable: Bool { self == .bedrock }
     /// Java Edition: Play, Installations, Mods, Resource Packs and Shader Packs (JavaEdition.swift, JavaContentPage.swift).
-    var tabs: [LauncherPage] { isPlayable ? LauncherPage.gameTabs : self == .java ? [.play, .builds, .mods, .resourcePacks, .shaders] : hasMods ? [.play, .mods] : [.play] }
+    var tabs: [LauncherPage] { isPlayable ? LauncherPage.gameTabs : self == .java ? [.play, .builds, .mods, .resourcePacks, .shaders] : hasMods ? [.play, .mods, .builds] : [.play, .builds] }
     var hasMods: Bool { self == .dungeons || self == .dungeons2 }
+    /// Dungeons, Dungeons II and Legends: one installation each, managed on its own tab (the Builds page's slot)
+    var managesInstallation: Bool { self == .dungeons || self == .dungeons2 || self == .legends }
     /// The header's name for a tab: a Dungeons game's add-ons, and Java Edition's, are its Mods.
-    func tabTitle(_ tab: LauncherPage) -> String { tab == .mods && (hasMods || self == .java) ? "Mods" : tab.tabTitle }
+    func tabTitle(_ tab: LauncherPage) -> String {
+        tab == .mods && (hasMods || self == .java) ? "Mods" : tab == .builds && managesInstallation ? "Manage installation" : tab.tabTitle
+    }
     /// Where a Dungeons game's mods come from.
     var modProvider: String { self == .dungeons2 ? "NEXUS MODS" : "CURSEFORGE" }
 }
@@ -80,6 +84,8 @@ struct DungeonsInstall: Decodable, Equatable {
     var steam: Bool? = nil
     var steamClient: String? = nil
     var steamAppId: String? = nil
+    /// installed with Blockintosh's own Steam: it runs in that Steam's prefix
+    var ownSteam: Bool? = nil
     var missing: Bool? = nil
     var problem: String? = nil
     /// A Microsoft Store download: "gamepass" or "store", as it was installed
@@ -109,7 +115,12 @@ struct DungeonsAccess: Decodable {
 extension LauncherModel {
     func refreshDungeons() async {
         guard let found = try? await request(["dungeons-status"], as: [String: DungeonsInstall?].self) else { return }
-        dungeonsInstalls = found.compactMapValues { $0 }
+        let installs = found.compactMapValues { $0 }
+        // a game Blockintosh's Steam finished installing is taken up by dungeons-status: say so once
+        for (game, install) in installs where install.ownSteam == true && dungeonsLoaded && dungeonsInstalls[game]?.path != install.path {
+            log += "\nFound " + install.name + " in Blockintosh’s Steam: " + install.path + "\n"
+        }
+        dungeonsInstalls = installs
         dungeonsLoaded = true
     }
 
@@ -296,7 +307,8 @@ extension LauncherModel {
     func playDungeons(_ game: LauncherGame) {
         guard canOperate, let install = dungeonsInstalls[game.rawValue], install.usable else { return }
         if install.needsSteam {
-            Task { if await locateSteam(for: game) { playDungeons(game) } }
+            // no Steam for this Steam edition: its Manage installation tab sets one up or locates one
+            error = game.accessibilityName + " is the Steam edition, and Blockintosh hasn’t found Steam for it. Open Manage installation to set up Steam or locate yours."
             return
         }
         var arguments = ["dungeons-play", "--game", game.rawValue, "--engine", engine, "--graphics-backend", graphicsBackend]
@@ -309,6 +321,7 @@ extension LauncherModel {
 struct GameSlotPage: View {
     @EnvironmentObject private var model: LauncherModel
     let game: LauncherGame
+    let navigate: (LauncherPage) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -331,6 +344,7 @@ struct GameSlotPage: View {
             playBar
         }
         .task { await model.refreshDungeons() }
+        .task(id: game.rawValue) { await model.watchSteamGame(game) }
     }
 
     private var install: DungeonsInstall? { model.dungeonsInstalls[game.rawValue] }
@@ -388,18 +402,9 @@ struct GameSlotPage: View {
                         Text("Download it from the Microsoft Store or with Xbox Game Pass, or locate your Steam or Xbox PC installation.")
                     }
                 }.font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).lineLimit(1)
-                if let install {
-                    HStack(spacing: 12) {
-                        Button("Change folder") { model.locateDungeons(game) }
-                        if install.steam == true {
-                            Button(install.steamClient == nil ? "Locate Steam" : "Change Steam folder") {
-                                Task { await model.locateSteam(for: game) }
-                            }.help(install.steamClient.map { "Steam: " + $0 } ?? "Steam for Windows wasn’t found beside this installation")
-                        }
-                    }
+                // its folder, Steam and uninstalling are on the Manage installation tab
+                Button(install?.needsSteam == true ? "Set up Steam" : "Manage installation") { navigate(.builds) }
                     .buttonStyle(.plain).font(.system(size: 10, weight: .semibold)).foregroundStyle(LauncherTheme.mint)
-                    .disabled(!model.canOperate)
-                }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if !model.dungeonsLoaded {
                 ProgressView().controlSize(.small).frame(width: 236, height: 52)
@@ -539,6 +544,7 @@ struct ClassicGamePage: View {
             }.scrollIndicators(.hidden)
         }
         .task { await model.refreshDungeons() }
+        .task(id: game.rawValue) { await model.watchSteamGame(game) }
         .task(id: game.rawValue + ":" + (model.effectiveAccountID ?? "offline") + ":" + (install?.path ?? "")) {
             stats = try? await model.request(["dungeons-stats", "--game", game.rawValue], as: GameStats.self)
             statsLoaded = true
@@ -729,7 +735,7 @@ struct ClassicGamePage: View {
 
     // MARK: Footer
 
-    /// where the installation is, and how to point Blockintosh at another one: the bottom of the page
+    /// where the installation is, and the way to its Manage installation tab: the bottom of the page
     private var footer: some View {
         HStack(alignment: .center, spacing: 14) {
             Image(systemName: install?.usable == false ? "exclamationmark.triangle" : "folder")
@@ -744,18 +750,9 @@ struct ClassicGamePage: View {
                 }
             }.font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).lineLimit(1)
             Spacer(minLength: 10)
-            if let install {
-                HStack(spacing: 14) {
-                    Button("Change folder") { model.locateDungeons(game) }
-                    if install.steam == true {
-                        Button(install.steamClient == nil ? "Locate Steam" : "Change Steam folder") {
-                            Task { await model.locateSteam(for: game) }
-                        }.help(install.steamClient.map { "Steam: " + $0 } ?? "Steam for Windows wasn’t found beside this installation")
-                    }
-                }
-                .buttonStyle(.plain).font(.system(size: 10, weight: .semibold)).foregroundStyle(LauncherTheme.mint)
-                .disabled(!model.canOperate).fixedSize()
-            }
+            // its folder, Steam and uninstalling are on the Manage installation tab
+            Button(install?.needsSteam == true ? "Set up Steam" : "Manage installation") { navigate(.builds) }
+                .buttonStyle(.plain).font(.system(size: 10, weight: .semibold)).foregroundStyle(LauncherTheme.mint).fixedSize()
         }.padding(.horizontal, 16).padding(.vertical, 12)
             .background(LauncherTheme.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: 14))
     }

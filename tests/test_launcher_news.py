@@ -112,9 +112,52 @@ class NewsTests(unittest.TestCase):
                 news.latest('uwp', cache_dir=directory, version='1.21.51.1')
             self.assertTrue((Path(directory) / 'uwp-1.21.51.json').is_file())
 
+    def test_java_news_is_the_newest_releases_patch_notes(self):
+        entries = [
+            {'title': 'Minecraft 26.4 Release Candidate 1', 'version': '26.4-rc-1', 'type': 'snapshot',
+             'contentPath': 'javaPatchNotes/26-4-rc-1.json', 'date': '2026-12-03T12:29:10.000Z', 'shortText': 'rc'},
+            {'title': 'Minecraft: Java Edition 26.2', 'version': '26.2', 'type': 'release',
+             'contentPath': 'javaPatchNotes/26-2.json', 'date': '2026-06-16T12:03:33.000Z', 'shortText': 'older'},
+            {'title': 'Minecraft: Java Edition 26.3', 'version': '26.3', 'type': 'release',
+             'contentPath': 'javaPatchNotes/26-3.json', 'date': '2026-09-15T11:23:02.000Z', 'shortText': 'Wilderness\r\n\r\nBound'},
+            {'title': 'Elsewhere', 'version': '99', 'type': 'release', 'contentPath': '../../other.json',
+             'date': '2027-01-01T00:00:00.000Z'},
+        ]
+        body = {'body': '<p>Out now<h1>New Features</h1><ul><li>Added Poplar Trees<li>Added Cushions</ul>'
+                        '<h5>Small print</h5><script>bad()</script>'}
+        with patch.object(news, 'fetch_json', return_value=entries) as index, \
+                patch.object(news, 'fetch_document', return_value=body) as document:
+            article = news.java_article()
+        index.assert_called_once_with(news.JAVA_BASE + 'javaPatchNotes.json', 'entries')
+        document.assert_called_once_with(news.JAVA_BASE + 'javaPatchNotes/26-3.json')
+        self.assertEqual((article['id'], article['title'], article['summary']),
+                         ('java-26.3', 'Minecraft: Java Edition 26.3', 'Wilderness Bound'))
+        self.assertEqual(article['publishedAt'], '2026-09-15T11:23:02Z')
+        self.assertTrue(article['sourceUrl'].startswith('https://feedback.minecraft.net/'))
+        self.assertEqual(article['blocks'], [{'kind': 'paragraph', 'text': 'Out now'},
+                                             {'kind': 'heading', 'text': 'New Features'},
+                                             {'kind': 'bullet', 'text': 'Added Poplar Trees'},
+                                             {'kind': 'bullet', 'text': 'Added Cushions'},
+                                             {'kind': 'heading', 'text': 'Small print'}])
+
+    def test_java_news_has_its_own_cache_and_falls_back_to_it(self):
+        saved = {'id': 'java-26.3', 'blocks': [{'kind': 'paragraph', 'text': 'Saved'}]}
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(news, 'java_article', return_value=saved) as fetch, \
+                    patch.object(news, 'minecraft_article') as bedrock:
+                self.assertEqual(news.latest('java', cache_dir=directory)['minecraft'], saved)
+                self.assertEqual(news.latest('java', cache_dir=directory)['minecraft'], saved)
+                fetch.assert_called_once_with(); bedrock.assert_not_called()
+            self.assertTrue((Path(directory) / 'java.json').is_file())
+            with patch.object(news, 'java_article', side_effect=OSError('Offline')):
+                offline = news.latest('java', force=True, cache_dir=directory)
+            self.assertEqual((offline['minecraft'], offline['stale']), (saved, True))
+            with patch.object(news, 'java_article', side_effect=ValueError('No Java Edition patch notes found')):
+                self.assertTrue(news.latest('java', force=True, cache_dir=directory)['stale'])
+
     def test_invalid_channel_never_fetches(self):
         with patch.object(news, 'fetch_articles') as fetch:
-            with self.assertRaises(RuntimeError): news.latest('java')
+            with self.assertRaises(RuntimeError): news.latest('dungeons')
             fetch.assert_not_called()
 
 

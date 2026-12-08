@@ -187,6 +187,18 @@ class LauncherTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'download failed'):
                 service.acquire_build('product', self.path.parent, {})
 
+    def test_a_full_device_group_says_so_with_the_page_to_remove_one(self):
+        def download(command, *, on_line, **kwargs):
+            on_line('Error: not entitled to this content: Device group is full, please remove a device\n')
+            return 1
+        with patch.object(service, 'ARTIFACTS', self.path.parent), \
+                patch.object(service, 'run_streamed', side_effect=download), \
+                patch.object(service, 'game_record') as verify, \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(RuntimeError, 'Too many devices.*account.microsoft.com/devices/content'):
+                service.download_build('release', 'latest', {})
+        verify.assert_not_called()
+
     def test_zero_exit_after_disk_space_failure_does_not_reach_verification(self):
         def download(command, *, on_line, **kwargs):
             on_line('not enough free disk space on /test: need 100 bytes, have 0 bytes\n')

@@ -610,6 +610,10 @@ def wine_for(backend):
     return engine_root(ENGINE) / 'bin/wine'
 
 
+# What a launch logs: Wine's errors and the exceptions the game raises, so a crash leaves its reason in the launch log
+DEBUG_CHANNELS = '-all,err+all,warn+seh'
+
+
 def base_environment():
     return {key: value for key, value in os.environ.items() if not key.startswith(('WINE', 'DYLD_'))}
 
@@ -631,7 +635,7 @@ def fex_environment(prefix):
                        GST_PLUGIN_SCANNER=str(engine / 'libexec/gstreamer-1.0/gst-plugin-scanner'),
                        GST_PLUGIN_SCANNER_1_0=str(engine / 'libexec/gstreamer-1.0/gst-plugin-scanner'),
                        WINEDLLOVERRIDES=';'.join(overrides + ['winemenubuilder.exe=d', 'mscoree,mshtml=d']),
-                       WINEDEBUG=os.environ.get('BOM_UWP_WINEDEBUG', '-all,err+twinapi'))
+                       WINEDEBUG=os.environ.get('BOM_UWP_WINEDEBUG', DEBUG_CHANNELS))
     return environment
 
 
@@ -643,7 +647,7 @@ def rosetta_mullion_environment(prefix):
     plan = graphics.apply_environment('dxmt', environment)
     environment.update(WINEPREFIX=str(prefix), BOM_GRAPHICS_BACKEND='dxmt',
                        WINEDLLOVERRIDES=';'.join(plan['overrides'] + ['winemenubuilder.exe=d', 'mscoree,mshtml=d']),
-                       WINEDEBUG=os.environ.get('BOM_UWP_WINEDEBUG', '-all,err+twinapi'))
+                       WINEDEBUG=os.environ.get('BOM_UWP_WINEDEBUG', DEBUG_CHANNELS))
     return environment
 
 
@@ -664,7 +668,7 @@ def launch_environment(backend, prefix):
                        WINEDLLPATH_PREPEND=str(folder / 'wine'),
                        # Minecraft for Windows 10 is native C++: no Wine Mono or Gecko (whose installers would prompt), as for GDK.
                        WINEDLLOVERRIDES=';'.join(plan['overrides'] + ['winemenubuilder.exe=d', 'mscoree,mshtml=d']),
-                       WINEDEBUG=os.environ.get('BOM_UWP_WINEDEBUG', '-all,err+twinapi'))
+                       WINEDEBUG=os.environ.get('BOM_UWP_WINEDEBUG', DEBUG_CHANNELS))
     return environment
 
 
@@ -700,8 +704,24 @@ def prefixes_with_engines():
     return found
 
 
+def prefix_outdated(prefix, wine):
+    """Whether Wine would update the prefix the next time it starts there, because its engine changed.
+
+    Wine records the modification time of its share/wine/wine.inf in the prefix's .update-timestamp and runs its
+    prefix update (wineboot --update) inside the first program started after the two differ. Here that first program
+    was the registry import that follows, which has a minute: on Rosetta the update takes longer, so the first launch
+    after a new Blockintosh Wine failed with "Wine registry setup timed out". A prefix that has no timestamp yet, or
+    has updates turned off, is not outdated."""
+    try:
+        recorded = (Path(prefix) / '.update-timestamp').read_text().strip()
+        current = int((Path(wine).parent.parent / 'share/wine/wine.inf').stat().st_mtime)
+    except (OSError, ValueError):
+        return False
+    return recorded != 'disable' and recorded != str(current)
+
+
 def prepare_prefix(profile, backend=None):
-    """The profile's Windows 10 Edition prefix, created or brought up to date with these UWP DLLs."""
+    """The profile's Windows 10 Edition prefix, created or brought up to date with these UWP DLLs and this Wine."""
     backend = resolve_backend(backend)
     prefix = prefix_for(profile, backend)
     prefix.parent.mkdir(parents=True, exist_ok=True)
@@ -709,8 +729,10 @@ def prepare_prefix(profile, backend=None):
     wine = wine_for(backend)
     stamp = prefix / '.blockintosh-uwp-overlay'
     overlay_id = overlay_record(backend)
-    if not stamp.is_file() or stamp.read_text() != overlay_id:
-        print('Preparing the Windows 10 Edition prefix (the first time takes a few minutes)…', flush=True)
+    current = stamp.is_file() and stamp.read_text() == overlay_id
+    if not current or prefix_outdated(prefix, wine):
+        print('Updating the Windows 10 Edition prefix for this Blockintosh Wine (this takes a few minutes)…' if current
+              else 'Preparing the Windows 10 Edition prefix (the first time takes a few minutes)…', flush=True)
         subprocess.run([str(wine), 'wineboot', '-u'], env=environment, check=True, timeout=900,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         register(wine, environment, backend)
@@ -787,10 +809,11 @@ def setup_controllers(wine, prefix, environment):
     launcher_controllers.apply(wine, prefix, environment)
 
 
-def play(game, profile, backend=None, preauth=None, licensed=False, metal_hud=False):
+def play(game, profile, backend=None, preauth=None, licensed=False, metal_hud=False, launch_env=None):
     """Run a Windows 10 Edition build. preauth is the Windows-title sign-in (WINEGDK_PREAUTH_DEVICE) that
     launcher_xbox.prepare_launch made for the profile's account; without it the game stays signed out. licensed is
-    launch_licence's answer for this launch; the 0.x builds quit without a licence."""
+    launch_licence's answer for this launch; the 0.x builds quit without a licence. launch_env is the launch's
+    environment from launcher_diagnostics.new_launch: the game's output goes to its persistent launch log."""
     from launcher_process import run_streamed
     game = Path(game).resolve()
     build = record(game)
@@ -799,6 +822,10 @@ def play(game, profile, backend=None, preauth=None, licensed=False, metal_hud=Fa
     backend = resolve_backend(backend, announce=True)
     prefix = prepare_prefix(profile, backend)
     environment = launch_environment(backend, prefix)
+    for key in ('BOM_LAUNCH_LOG', 'BOM_LAUNCH_EVENTS', 'BOM_LAUNCH_ATTEMPT'):
+        environment.pop(key, None)
+        if launch_env and launch_env.get(key):
+            environment[key] = launch_env[key]
     wine = wine_for(backend)
     setup_controllers(wine, prefix, environment)
     if preauth:

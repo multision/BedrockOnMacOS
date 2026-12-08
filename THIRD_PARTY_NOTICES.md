@@ -24,7 +24,7 @@ to it.
 | wine-uwp | [geoffwoollams/wine-uwp](https://github.com/geoffwoollams/wine-uwp) | LGPL-2.1-or-later | Windows 10 Edition: its Wine patches, with `patches/uwp`, built into WinRT and kernel DLLs bundled in the app (`assets/compiled-uwp`) |
 | mc-w10-versiondb | [MCMrARM/mc-w10-versiondb](https://github.com/MCMrARM/mc-w10-versiondb) | See upstream | UWP prototype only: the list of Windows Update IDs per build, read at run time, not bundled |
 | GDK-Proton threading delegate | [Weather-OS/GDK-Proton](https://github.com/Weather-OS/GDK-Proton) | See upstream | One checksum-pinned DLL, bundled in the beta app |
-| Blockintosh Wine 7.0 | [aaf2tbz/blockintosh-wine](https://github.com/aaf2tbz/blockintosh-wine) | LGPL-2.1-or-later (Wine), see bundle notices | Bundled runtime for FEX and Rosetta |
+| Blockintosh Wine 8.1 | [aaf2tbz/blockintosh-wine](https://github.com/aaf2tbz/blockintosh-wine) | LGPL-2.1-or-later (Wine), see bundle notices | Bundled runtime for FEX and Rosetta |
 | Blockintosh Wine Intel 7.0 | [aaf2tbz/blockintosh-wine](https://github.com/aaf2tbz/blockintosh-wine) | Wine LGPL-2.1-or-later, DXVK zlib, VKD3D-Proton LGPL-2.1-or-later, MoltenVK Apache-2.0 | Bundled runtime of Blockintosh Intel |
 | Python 3.13 (Intel) | [python.org](https://www.python.org) macOS installer | PSF-2.0 | Private interpreter of Blockintosh Intel |
 | MetalSharp Wine | [metalsharp/MetalSharp-Wine](https://github.com/metalsharp/MetalSharp-Wine) | Wine LGPL-2.1-or-later. Build glue AGPL-3.0. WineMetalGL LGPL-3.0 | Base of Blockintosh Wine, patched |
@@ -129,6 +129,9 @@ contributors, LGPL-2.1-or-later).
   `winegdk-native5/0010` patch and keeps its LGPL-2.1-or-later notices in
   `patches/winegdk/0005-file-save-picker.patch`.
 - The selected-path save result is in `native/winrt/macos_storage_file.h`.
+- The Windows App SDK's save picker (`Microsoft.Windows.Storage.Pickers.FileSavePicker`) is
+  `patches/winegdk/0009-app-sdk-file-save-picker.patch`. Its interface is declared after Microsoft's
+  `Microsoft.Windows.Storage.Pickers.idl` (Windows App SDK 1.8, MIT License).
 - The StorageFile activation factory and caller-apartment completion in
   `patches/winegdk/0007-native-picker-completion.patch` are adapted from the
   pinned BedrockOnLinux `winegdk-native5/0002` patch and keep its
@@ -152,7 +155,7 @@ Wine and CrossOver msync keep their LGPL-2.1-or-later terms.
 
 Blockintosh (and the UWP prototype app, `scripts/build-uwp-prototype-app.py`) bundles DLLs built by
 `scripts/build-uwp-overlay.py` (cached in `assets/compiled-uwp`, for x86_64 and, as ARM64X, for FEX) from
-Blockintosh Wine's Wine source (7.0's for FEX's ARM64X set), geoffwoollams/wine-uwp's Wine patches at commit `8ffa810`
+Blockintosh Wine's Wine source (8.1's, for each lane's set), geoffwoollams/wine-uwp's Wine patches at commit `8ffa810`
 (tag `11.22-uwp6`, without 0107) and the Blockintosh changes in `patches/uwp`. They are LGPL-2.1-or-later Wine
 derivatives; the build script names every input, so the corresponding source can be rebuilt. wine-uwp's DXVK patches
 are not used. msxml3's `IXMLHTTPRequest2` transport (patches/uwp 0004) is adapted from BedrockNative/WineGDK's
@@ -181,12 +184,12 @@ this repository. The local beta app includes the checksum-verified delegate.
 Its runtime packaging and redistribution terms are separate from the LGPL
 source modules above.
 
-## Blockintosh Wine 7.0 (current runtime)
+## Blockintosh Wine 8.1 (current runtime)
 
 Both current runtime lanes use
-[aaf2tbz/blockintosh-wine v7.0](https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v7.0),
-based on MetalSharp Wine 12.0 (Wine 11.22), with MetalVulkan f11586d1 (VKD3D-Proton-MacOS
-and DXVK-MacOS in one lane), Mullion 6336fc32, WineMetalGL 4.5.0 (2070da2a) and, on FEX,
+[aaf2tbz/blockintosh-wine v8.1](https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.1),
+based on MetalSharp Wine 14.0 (Wine 12.0-rc1), with MetalVulkan 8.1 (VKD3D-Proton-MacOS
+and DXVK-MacOS in one lane), Mullion 9d73e8ae, WineMetalGL 4.6.0 (82d0177a) and, on FEX,
 FEX 91e29ace. The bundles are Developer ID signed and notarized and keep their
 `share/licenses` trees, including Apple's unmodified GPTK licenses and
 acknowledgements. Source and archive pins are in `sources.lock.json`.

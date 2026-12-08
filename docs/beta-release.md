@@ -668,8 +668,10 @@ activation argument is `minecraft://creator/?Editor=true`, or
 Normal Play clears inherited Editor activation state.
 
 Minecraft's export path activates the legacy
-`Windows.Storage.Pickers.FileSavePicker`; Classic Skins uses the separate
-WinAppSDK `Microsoft.Windows.Storage.Pickers.FileOpenPicker`. Both now route
+`Windows.Storage.Pickers.FileSavePicker`, and in current builds the WinAppSDK
+`Microsoft.Windows.Storage.Pickers.FileSavePicker` (a structure block's export
+failed with "Failed to find library" for it, issue #39); Classic Skins uses the
+WinAppSDK `Microsoft.Windows.Storage.Pickers.FileOpenPicker`. All three route
 to `blockintosh.pickers.dll`. The native helper uses `NSOpenPanel` for imports
 and `NSSavePanel` for exports. The bridge carries extension filters, suggested
 locations, commit button text, suggested save names and default extensions.

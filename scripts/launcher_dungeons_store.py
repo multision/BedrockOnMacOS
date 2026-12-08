@@ -312,9 +312,12 @@ def download(game, profile, method, folder=None, *, connections=8):
           (found['passes'][0] if method == 'gamepass' else 'your Microsoft Store purchase') + ' to ' + str(destination)
           + '.', flush=True)
     failures = []
+    import launcher_auth
 
     def observe(line):
-        if 'not entitled to this content' in line:
+        if launcher_auth.DEVICE_GROUP_MARKER in line:
+            failures.append('devices')
+        elif 'not entitled to this content' in line:
             failures.append('entitlement')
         elif 'not enough free disk space on ' in line:
             failures.append('space')
@@ -326,6 +329,8 @@ def download(game, profile, method, folder=None, *, connections=8):
     if 'space' in failures:
         raise RuntimeError('There isn\'t enough free space for ' + name + ' in ' + str(destination) + ' (it needs about '
                            + format_size(found['size']) + '). Choose Download again and pick another folder, or free some space there to resume.')
+    if 'devices' in failures:
+        raise RuntimeError(launcher_auth.DEVICE_GROUP_FULL)
     if 'entitlement' in failures:
         raise RuntimeError('Microsoft didn\'t give this account a licence for ' + name + '. ' +
                            ('Check that your Game Pass membership is active.' if method == 'gamepass' else

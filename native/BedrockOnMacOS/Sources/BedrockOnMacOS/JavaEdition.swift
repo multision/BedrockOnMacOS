@@ -614,8 +614,25 @@ struct JavaPlayPage: View {
     @EnvironmentObject private var model: LauncherModel
     @ObservedObject private var java = JavaEditionModel.shared
     let navigate: (LauncherPage) -> Void
+    @State private var selectedNews: NewsArticle?
 
     var body: some View {
+        ZStack {
+            playPage.opacity(selectedNews == nil ? 1 : 0)
+                .allowsHitTesting(selectedNews == nil)
+                .accessibilityHidden(selectedNews != nil)
+            if let selectedNews {
+                NewsReader(article: selectedNews, back: { self.selectedNews = nil })
+            }
+        }
+        .task {
+            java.attach(model)
+            await java.refresh()
+        }
+    }
+
+    // As Bedrock's Play tab: the game's artwork, the Play bar beneath it, then news.
+    private var playPage: some View {
         VStack(spacing: 0) {
             // the game's key art, as the Dungeons and Legends pages show theirs
             ZStack(alignment: .bottomLeading) {
@@ -648,10 +665,9 @@ struct JavaPlayPage: View {
                 }
             }
             playBar
-        }
-        .task {
-            java.attach(model)
-            await java.refresh()
+            DashboardNews(open: { selectedNews = $0 }, discord: ClassicJavaPage.discord, java: true)
+                .frame(height: 262).padding(16)
+                .background(LauncherTheme.content)
         }
     }
 

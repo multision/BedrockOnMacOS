@@ -28,11 +28,12 @@ class WineUpdateTests(unittest.TestCase):
             with self.subTest(architecture=architecture):
                 pin = lock['blockintosh_wine_release' + suffix]
                 integration = lock['metalsharp_blockintosh' + suffix]
-                self.assertEqual(pin['version'], runtime.VERSION)
-                self.assertEqual(pin['tag'], 'v' + runtime.VERSION)
-                self.assertEqual(pin['asset'], 'Blockintosh-Wine-' + runtime.VERSION + '-' + architecture + '.zip')
-                self.assertEqual(integration['blockintoshWine'], runtime.VERSION)
-                self.assertEqual(integration['integration'], runtime.INTEGRATION)
+                version = runtime.INTEL_VERSION if architecture == 'intel' else runtime.VERSION
+                self.assertEqual(pin['version'], version)
+                self.assertEqual(pin['tag'], 'v' + version)
+                self.assertEqual(pin['asset'], 'Blockintosh-Wine-' + version + '-' + architecture + '.zip')
+                self.assertEqual(integration['blockintoshWine'], version)
+                self.assertEqual(integration['integration'], 'blockintosh-wine-' + version)
                 self.assertEqual(integration['architecture'], architecture)
                 self.assertEqual(integration['release'], pin['url'])
                 if architecture == 'arm64':

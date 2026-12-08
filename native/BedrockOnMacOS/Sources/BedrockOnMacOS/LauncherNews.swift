@@ -31,6 +31,8 @@ struct DashboardNews: View {
     let open: (NewsArticle) -> Void
     /// Java Edition's page: a card inviting players to this Discord server in place of Bedrock's changelog
     var discord: URL? = nil
+    /// Java Edition's page: the newest Java release's patch notes in place of Bedrock's changelog
+    var java = false
     @State var news: LauncherNews? = nil
     @State private var message: String?
     @State private var loading = true
@@ -39,7 +41,7 @@ struct DashboardNews: View {
     @State private var launcherArticle: NewsArticle?
     /// The iOS edition has no changelog of its own here: it shows the Release news, labelled iOS.
     private var selectedEdition: String { model.selectedBuild?.edition ?? "release" }
-    private var edition: String { selectedEdition == "ios" ? "release" : selectedEdition }
+    private var edition: String { java ? "java" : selectedEdition == "ios" ? "release" : selectedEdition }
     private var version: String? { edition == "uwp" ? model.selectedBuild?.version : nil }
     /* Which changelog is showing: one per edition, and one per Windows 10 Edition version. */
     private var newsKey: String { version.map { edition + ":" + $0 } ?? edition }
@@ -47,7 +49,8 @@ struct DashboardNews: View {
     var body: some View {
         DashboardFrame {
             HStack(spacing: 10) {
-                if let discord { discordCard(discord) } else { card(article: news?.minecraft, minecraft: true) }
+                if java || discord == nil { card(article: news?.minecraft, minecraft: true) }
+                if let discord { discordCard(discord) }
                 card(article: news?.launcher ?? launcherArticle, minecraft: false)
             }
         }
@@ -129,7 +132,15 @@ struct DashboardNews: View {
 
     private func card(article: NewsArticle?, minecraft: Bool) -> some View {
         shell {
-            if minecraft {
+            if minecraft && java {
+                GeometryReader { geometry in
+                    if let image = LauncherImages.asset(.javaKeyArt) {
+                        Image(nsImage: image).resizable().interpolation(.high).scaledToFill()
+                            .frame(width: geometry.size.width, height: geometry.size.height).clipped()
+                    }
+                }
+                Color.black.opacity(0.2)
+            } else if minecraft {
                 GeometryReader { geometry in
                     if !model.selectedPath.isEmpty, LauncherImages.gameArtworkPath(model.selectedPath) != nil {
                         MinecraftArtwork(buildPath: model.selectedPath, violet: edition == "preview")
@@ -152,7 +163,7 @@ struct DashboardNews: View {
                 }.padding(16)
             }
         } badge: {
-            badge(minecraft ? (edition == "uwp" ? "WINDOWS 10" : selectedEdition == "ios" ? "iOS" : edition.uppercased()) : "LAUNCHER")
+            badge(minecraft ? (java ? "JAVA EDITION" : edition == "uwp" ? "WINDOWS 10" : selectedEdition == "ios" ? "iOS" : edition.uppercased()) : "LAUNCHER")
         } date: {
             article?.dateLabel ?? ""
         } title: {
@@ -185,7 +196,8 @@ struct NewsReader: View {
             VStack(alignment: .leading, spacing: 26) {
                 Text(article.title).font(.system(size: 30, weight: .bold)).tracking(-0.5)
                     .fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: 15) {
+                // lazy: Java Edition's patch notes run to thousands of lines
+                LazyVStack(alignment: .leading, spacing: 15) {
                     ForEach(Array(article.blocks.enumerated()), id: \.offset) { _, block in
                         HStack(alignment: .top, spacing: 10) {
                             if block.kind == "bullet" { Text("•").foregroundStyle(LauncherTheme.mint) }

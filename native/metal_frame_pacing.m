@@ -363,6 +363,45 @@ BOOL bom_is_wine_layer(CAMetalLayer *layer) { return is_wine_layer(layer); }
 void bom_spatial_prepare(CAMetalLayer *layer, BOOL wine);
 id<CAMetalDrawable> bom_spatial_drawable(CAMetalLayer *layer, id<CAMetalDrawable> drawable, BOOL wine);
 
+/* BOM_METAL_FULLSCREEN=1: the game starts in macOS's own full screen (the green button's, which Game Mode needs).
+ * Once per process, for the first game window that can go there: a player who leaves full screen stays windowed.
+ * Wine refuses while its window is maximized or disabled, so the result is checked on the next tick, and a
+ * window that never takes it is left alone after a few tries. Main thread only. */
+static void enter_fullscreen_once(NSWindow *window)
+{
+    static int state; /* 0 not asked yet, 1 asked, 2 finished */
+    static int tries;
+    const char *value;
+    if (state == 2) return;
+    if (!(value = getenv("BOM_METAL_FULLSCREEN")) || strcmp(value, "1")) { state = 2; return; }
+    if (window.styleMask & NSWindowStyleMaskFullScreen) {
+        fprintf(stderr, "BOM_METAL_FULLSCREEN %s\n", state ? "entered" : "already");
+        state = 2;
+        return;
+    }
+    if (++tries > 15) {
+        fprintf(stderr, "BOM_METAL_FULLSCREEN skipped: the window did not go to full screen\n");
+        state = 2;
+        return;
+    }
+    if (!window.visible || window.miniaturized) return;
+    if (!(window.collectionBehavior & NSWindowCollectionBehaviorFullScreenPrimary)) {
+        /* A maximized Wine window can't go to full screen, and with MetalFX spatial upscaling the game's window
+         * fills the smaller display it is shown, so it starts maximized. Wine's zoom button restores it, as a
+         * player would click it before the green button; full screen follows on a later tick. */
+        static BOOL restored;
+        NSButton *zoom = [window standardWindowButton:NSWindowZoomButton];
+        if (!restored && zoom.enabled) {
+            restored = YES;
+            fprintf(stderr, "BOM_METAL_FULLSCREEN restoring the maximized window first\n");
+            [zoom performClick:nil];
+        }
+        return;
+    }
+    state = 1;
+    [window toggleFullScreen:nil];
+}
+
 /* Report AppKit state on its main thread, without taking a screen capture.
  * Neither fullscreen geometry nor these flags prove actual Direct scanout. */
 static void observe_window(CAMetalLayer *layer)
@@ -393,6 +432,7 @@ static void observe_window(CAMetalLayer *layer)
                         (bundle.executablePath ?: @"<none>").UTF8String);
             });
             bom_hang_window(window);
+            enter_fullscreen_once(window);
             NSRect frame = [window convertRectToScreen:[view convertRect:view.bounds toView:nil]];
             NSRect screen = window.screen.frame;
             BOOL coversScreen = fabs(NSMinX(frame) - NSMinX(screen)) < 1 &&

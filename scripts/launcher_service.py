@@ -37,6 +37,7 @@ import launcher_news
 from launcher_shortcuts import create_shortcut
 import launcher_xbox as xbox
 import launcher_dungeons as dungeons
+import launcher_steam as steam
 import launcher_dungeons_store as dungeons_store
 import launcher_dungeons_mods as dungeon_mods
 import launcher_nexus as nexus
@@ -165,8 +166,12 @@ def acquire_build(source, destination, env):
                            + '. ' + str(error)) from error
     authentication_failed = False
     space_failed = False
+    devices_full = False
     def observe(line):
-        nonlocal authentication_failed, space_failed
+        nonlocal authentication_failed, space_failed, devices_full
+        # Microsoft's device limit reads as a refused license; it is neither a sign-in nor an ownership problem
+        if launcher_auth.DEVICE_GROUP_MARKER in line:
+            devices_full = True
         # Older Xodus builds can print a license error and still exit zero.
         # Keep recovery specific without copying service response bodies here.
         if xodus_authentication_failed(line):
@@ -183,6 +188,8 @@ def acquire_build(source, destination, env):
     if space_failed:
         raise RuntimeError('Minecraft download stopped because there is not enough free space in '
                            + str(destination) + '. Free space on that volume and retry. See the download output for the required size.')
+    if devices_full:
+        raise RuntimeError(launcher_auth.DEVICE_GROUP_FULL)
     if authentication_failed:
         if code:
             raise store_session_rejected(env, 'the download')
@@ -293,6 +300,25 @@ def effective_backend(engine, backend, profile=None):
     if engine == metalsharp.ENGINE and profile is not None and not backend.startswith('fex-'):
         backend = graphics_backend.read_fex_backend(profile)
     return metalsharp.graphics_for(engine, backend)
+
+
+def steam_status(args, engine):
+    """Blockintosh's own Steam for the Manage installation tab, with the Steam folder the player located (if any)."""
+    try:
+        wine = dungeons.wine_for(dungeons.resolve_backend(
+            args.game, engine, args.graphics_backend or graphics_backend.read_backend(args.profile)))
+    except (KeyError, OSError, RuntimeError):
+        wine = None
+    located = dungeons._locations().get(dungeons.STEAM_KEY)
+    return {**steam.status(wine), 'located': located if located and Path(located).is_file() and not steam.owns(located) else None}
+
+
+def steam_guard(game, action):
+    """Refuse what would stop Blockintosh's Steam while a game is playing with it."""
+    for other, record in dungeons.status().items():
+        if record and record.get('ownSteam') and dungeons.game_running(other):
+            raise RuntimeError('Close ' + dungeons.GAMES[other]['name'] + ' before ' + action +
+                               ': it is running with Blockintosh\'s Steam.')
 
 
 def require_runtime(engine, backend):
@@ -481,7 +507,7 @@ def main():
     watch.add_argument('--account', required=True)
     watch.add_argument('--edition', choices=('release', 'preview'), default='release')
     news = commands.add_parser('news')
-    news.add_argument('--edition', choices=('release', 'preview', 'uwp'), default='release')
+    news.add_argument('--edition', choices=('release', 'preview', 'uwp', 'java'), default='release')
     news.add_argument('--version', help='for --edition uwp: the build whose changelog to show')
     news.add_argument('--force', action='store_true')
     mods = commands.add_parser('mods-search')
@@ -619,6 +645,16 @@ def main():
     dungeons_locate.add_argument('--folder', type=Path, required=True)
     dungeons_steam = commands.add_parser('dungeons-steam', help='The Steam folder for Steam editions')
     dungeons_steam.add_argument('--folder', type=Path, required=True)
+    # Blockintosh's own Steam, for the games' Steam editions (scripts/launcher_steam.py)
+    for name, text in (('steam-status', 'Blockintosh\'s own Steam: whether it is set up, running, and its games'),
+                       ('steam-setup', 'Download Valve\'s installer and install Steam for Windows'),
+                       ('steam-open', 'Open Steam, to sign in and install games'),
+                       ('steam-close', 'Close Steam'),
+                       ('steam-uninstall', 'Delete Blockintosh\'s Steam, with the games installed in it')):
+        steam_command = commands.add_parser(name, help=text)
+        steam_command.add_argument('--game', choices=tuple(dungeons.GAMES), default='dungeons')
+        steam_command.add_argument('--engine', choices=SUPPORTED_ENGINES)
+        steam_command.add_argument('--graphics-backend', choices=graphics_backend.SELECTABLE_BACKENDS)
     dungeons_forget = commands.add_parser('dungeons-forget')
     dungeons_forget.add_argument('--game', choices=tuple(dungeons.GAMES), required=True)
     dungeons_stop = commands.add_parser('dungeons-stop', help="Stop a running Dungeons or Legends game (the launcher's Stop button)")
@@ -853,7 +889,14 @@ def main():
     elif args.command == 'worlds':
         print(json.dumps(worlds(prefix)))
     elif args.command == 'dungeons-status':
+        dungeons.adopt_steam_games()
         print(json.dumps(dungeons.status()))
+    elif args.command == 'steam-status':
+        print(json.dumps(steam_status(args, engine)))
+    elif args.command == 'steam-close':
+        steam_guard(args.game, 'closing Steam')
+        steam.close_steam()
+        print(json.dumps(steam_status(args, engine)))
     elif args.command == 'dungeons-locate':
         print(json.dumps(dungeons.locate(args.game, args.folder)))
     elif args.command == 'dungeons-steam':
@@ -905,6 +948,23 @@ def main():
                 code = dungeons.play(args.game, args.profile, engine, backend, metal_hud=args.metal_hud)
                 if code:
                     raise SystemExit(code)
+            elif args.command == 'steam-uninstall':
+                steam_guard(args.game, 'uninstalling Steam')
+                steam.uninstall()
+            elif args.command in ('steam-setup', 'steam-open'):
+                backend = dungeons.resolve_backend(args.game, engine, args.graphics_backend or graphics_backend.read_backend(args.profile))
+                require_runtime(engine, backend)
+                wine = dungeons.wine_for(backend)
+                if steam.needs_update(wine):
+                    steam_guard(args.game, 'switching Steam to another runtime')
+                environment, _ = dungeons.environment(args.game, backend, steam.PREFIX)
+                if args.command == 'steam-setup':
+                    steam.setup(wine, environment, dungeons.lane_of(backend))
+                else:
+                    # its progress goes to the log; the answer is the status alone
+                    steam.open_steam(wine, environment, dungeons.lane_of(backend),
+                                     emit=lambda message: print(message, file=sys.stderr, flush=True))
+                    print(json.dumps(steam_status(args, engine)))
             elif args.command == 'dungeons-download':
                 try:
                     dungeons_store.download(args.game, args.profile, args.method, args.folder)
@@ -1219,7 +1279,7 @@ def main():
                         try:
                             code = uwp.play(args.game_dir, args.profile, selected_backend,
                                             preauth=env.get('WINEGDK_PREAUTH_DEVICE') if online else None,
-                                            licensed=licensed, metal_hud=args.metal_hud)
+                                            licensed=licensed, metal_hud=args.metal_hud, launch_env=env)
                         finally:
                             if renewal is not None:
                                 renewal.stop()

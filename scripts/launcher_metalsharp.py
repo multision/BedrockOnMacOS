@@ -7,12 +7,14 @@ from pathlib import Path
 from launcher_paths import DATA, PACKAGED, RUNTIME_ROOT, ROOT
 
 ENGINE = 'metalsharp-fex'
-VERSION = '7.0'
+VERSION = '8.1'
+# Blockintosh Wine 8.0 and 8.1 ship 7.0's Intel app unchanged, so Blockintosh Intel stays on the 7.0 release.
+INTEL_VERSION = '7.0'
 INTEGRATION = 'blockintosh-wine-' + VERSION
 RUNTIME_NAME = 'blockintosh-wine-' + VERSION
 DEVELOPMENT_RUNTIME_NAME = 'blockintosh-wine-' + VERSION + '-arm64'
 ARCHIVE = 'Blockintosh-Wine-' + VERSION + '-arm64.zip'
-SHA256 = 'f70bf87750fb9d84efb9274081c2eafabea23b7065739954eb1eee2f6dc0f1f9'
+SHA256 = '6229d503768ba4774a4b9a65862776dcc28d0da7385b0fe0cd3b1f6bc6caa11b'
 URL = 'https://github.com/aaf2tbz/blockintosh-wine/releases/download/v' + VERSION + '/' + ARCHIVE
 
 
@@ -21,7 +23,7 @@ def installed_root(architecture='arm64'):
     if PACKAGED:
         # Like Rosetta, use the read-only runtime paired with this app's hosts.
         return RUNTIME_ROOT / (RUNTIME_NAME if architecture == 'arm64' else 'wine')
-    return base / (RUNTIME_NAME + '-' + architecture)
+    return base / ('blockintosh-wine-' + (INTEL_VERSION if architecture == 'intel' else VERSION) + '-' + architecture)
 
 
 def require_supported():

@@ -317,7 +317,8 @@ class GraphicsTests(unittest.TestCase):
                 self.assertIsNone(graphics.runtime_plan(backend, dxr=True)['environment'].get('D3DM_SUPPORT_DXR'))
                 self.assertEqual(graphics.runtime_plan(backend, dxr=False)['environment'].get('D3DM_SUPPORT_DXR'), '0')
         import launcher_metalfx as gptk
-        with mock.patch.object(graphics, 'read_settings', return_value={}):
+        with mock.patch.object(graphics, 'read_settings', return_value={}), \
+                mock.patch('launcher_defaults.automatic', return_value=False):
             self.assertFalse(gptk.ray_tracing('default', 'd3dmetal'))
             self.assertTrue(gptk.ray_tracing('default', 'd3dmetal-gptk3'))
         with mock.patch.object(graphics, 'read_settings', return_value={'gptk4RayTracing': True, 'gptk3RayTracing': False}):

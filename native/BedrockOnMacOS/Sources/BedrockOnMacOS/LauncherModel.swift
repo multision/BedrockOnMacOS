@@ -372,10 +372,14 @@ final class LauncherModel: ObservableObject {
     /// The runtime the selected lane runs Minecraft on, as Settings and the session details show it
     var runtimeDescription: String {
         if intelBuild { return "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64" }
-        return engine == Self.fexEngineID ? "Blockintosh Wine 7.0 · Wine 11.22 · FEX" : "Blockintosh Wine 7.0 · Wine 11.22 · Rosetta"
+        return engine == Self.fexEngineID ? "Blockintosh Wine 8.1 · Wine 12.0-rc1 · FEX" : "Blockintosh Wine 8.1 · Wine 12.0-rc1 · Rosetta"
     }
     /// Located Minecraft Dungeons installations, by game ID (dungeons, dungeons2; GameSlots.swift)
     @Published var dungeonsInstalls: [String: DungeonsInstall] = [:]
+    /// Blockintosh's own Steam, for the games' Steam editions (GameInstallation.swift); nil until steam-status answers
+    @Published var steam: SteamStatus?
+    /// Opening or closing that Steam (opening can update its prefix to the selected runtime first)
+    @Published var steamWorking = false
     /// Whether dungeons-status has answered once, so a Dungeons page doesn't offer DOWNLOAD before it knows
     @Published var dungeonsLoaded = false
     /// The Dungeons and Legends games running now: their Play buttons turn into Stop
@@ -397,6 +401,10 @@ final class LauncherModel: ObservableObject {
         identifier == legacyEngineID ? engineID : identifier
     }
     static let fexEngineID = "metalsharp-fex"
+    /// The runtime a new player starts on: FEX from macOS 28, Rosetta before it (scripts/launcher_defaults.py).
+    static var defaultEngine: String {
+        !compiledForIntel && ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 28 ? fexEngineID : engineID
+    }
     var supportedRuntime: Bool { engine == Self.engineID || engine == Self.fexEngineID }
     @Published var metalHUD: Bool { didSet { if !preview { UserDefaults.standard.set(metalHUD, forKey: "metalHUD") } } }
     // Wine debug channels for the next launch. Every launch already writes a
@@ -508,7 +516,14 @@ final class LauncherModel: ObservableObject {
         let detail = currentRichActivity?.detail ?? gameSession?.detail
         return detail.map { elapsed + " · " + $0.uppercased() } ?? elapsed
     }
-    @Published var busy = false
+    @Published var busy = false {
+        // advice belongs to the operation whose output it was read from
+        didSet { if busy && !oldValue { seenAdvice = nil } }
+    }
+    /// Read from the running operation's output (appendLog), for the alert its failure raises
+    private var seenAdvice: FailureAdvice?
+    /// What the player can do about `error`, when the backend's output said (FailureAdvice.swift)
+    @Published private(set) var errorAdvice: FailureAdvice?
     @Published private(set) var buildDownload: BuildDownloadProgress?
     @Published private(set) var gptk3Download: BuildDownloadProgress?
     /// A Minecraft Dungeons download from the Microsoft Store (GameSlots.swift): the game, and its progress
@@ -518,7 +533,13 @@ final class LauncherModel: ObservableObject {
     var gptk3Installed: Bool { graphicsBackends.contains { $0.id == "d3dmetal-gptk3" && $0.available } }
     @Published var loadingCatalogue = false
     @Published var status = "Checking installation…"
-    @Published var error: String?
+    @Published var error: String? {
+        didSet {
+            guard let error else { errorAdvice = nil; return }
+            errorAdvice = FailureAdvice.recognise(error) ?? seenAdvice
+            seenAdvice = nil
+        }
+    }
     @Published var arkeSettingsNotice: ArkeSettingsPresentation?
     @Published var arkeSettingsMessage: String?
     @Published var arkeSettingsWarningPresented = false
@@ -567,13 +588,16 @@ final class LauncherModel: ObservableObject {
         directLaunch = direct != nil
         onboardingPresented = !preview && direct == nil && !UserDefaults.standard.bool(forKey: "onboardingCompleted.v1")
         selectedProfileID = direct?["profile"] as? String ?? UserDefaults.standard.string(forKey: "profile") ?? "default"
-        let requestedEngine = Self.canonicalEngine(direct?["engine"] as? String ?? UserDefaults.standard.string(forKey: "engine") ?? Self.engineID)
+        // A new player: nothing saved yet (every run saves the runtime). They start on this Mac's automatic defaults
+        // (scripts/launcher_defaults.py): the runtime for its macOS, and the Metal HUD off.
+        let newPlayer = direct == nil && UserDefaults.standard.object(forKey: "engine") == nil
+        let requestedEngine = Self.canonicalEngine(direct?["engine"] as? String ?? UserDefaults.standard.string(forKey: "engine") ?? Self.defaultEngine)
         // Retain either supported runtime while recovering stale legacy preferences. Intel Macs have no FEX:
         // Blockintosh Intel runs the x86_64 engine alone.
         engine = (direct == nil && ![Self.engineID, Self.fexEngineID].contains(requestedEngine)) ||
             (Self.compiledForIntel && requestedEngine == Self.fexEngineID) ? Self.engineID : requestedEngine
         unifiedSignInEnabled = UserDefaults.standard.object(forKey: "unifiedSignInEnabled.v1") as? Bool ?? LauncherRelease.hasUnifiedAuthEngine
-        metalHUD = direct?["metalHUD"] as? Bool ?? UserDefaults.standard.object(forKey: "metalHUD") as? Bool ?? true
+        metalHUD = direct?["metalHUD"] as? Bool ?? UserDefaults.standard.object(forKey: "metalHUD") as? Bool ?? !newPlayer
         verboseLogging = UserDefaults.standard.bool(forKey: "verboseLogging")
         latencyTrace = UserDefaults.standard.bool(forKey: "latencyTrace")
         tripleBuffering = UserDefaults.standard.bool(forKey: "tripleBuffering")
@@ -583,6 +607,7 @@ final class LauncherModel: ObservableObject {
         selectedPath = direct?["gamePath"] as? String ?? LauncherPreferences.buildPath(for: selectedProfileID, fallback: legacyBuild)
         guard !preview else { return }
         if direct == nil { LauncherPreferences.saveBuildPath(selectedPath, for: selectedProfileID) }
+        if newPlayer { UserDefaults.standard.set(false, forKey: "metalHUD") }
         if direct == nil && UserDefaults.standard.string(forKey: "engine") != engine {
             UserDefaults.standard.set(engine, forKey: "engine")
         }
@@ -1247,6 +1272,7 @@ final class LauncherModel: ObservableObject {
     func appendLog(_ text: String) {
         // Xbox achievement unlocks become a card over the game, not log noise.
         let text = AchievementToaster.shared.consume(text)
+        if let advice = FailureAdvice.recognise(text) { seenAdvice = advice }
         log += text
         if log.count > 120_000 { log = String(log.suffix(100_000)) }
         if text.contains("Licensed main image staged on verified RAM disk") { status = "Minecraft is running"; running = true }
@@ -1523,7 +1549,7 @@ final class LauncherModel: ObservableObject {
     }
     func installMetalSharp() {
         guard canOperate else { return }
-        run(["install-metalsharp"], label: "Installing Blockintosh Wine 7.0")
+        run(["install-metalsharp"], label: "Installing Blockintosh Wine 8.1")
     }
     func installGPTK3() {
         guard canOperate, supportedRuntime else { return }
@@ -1846,8 +1872,8 @@ final class LauncherModel: ObservableObject {
         }
         if !LauncherRelease.isPackaged { UserDefaults.standard.set(sourceFolder, forKey: "workspace") }
         selectedProfileID = "default"
-        engine = Self.engineID
-        metalHUD = true
+        engine = Self.defaultEngine
+        metalHUD = false
         verboseLogging = false
         latencyTrace = false
         tripleBuffering = false
