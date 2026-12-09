@@ -415,6 +415,8 @@ final class LauncherModel: ObservableObject {
     @Published var tripleBuffering: Bool { didSet { if !preview { UserDefaults.standard.set(tripleBuffering, forKey: "tripleBuffering") } } }
     /// Caps a game at 30 FPS while the player is tabbed out (libBlockintoshMetal and BlockintoshFramePacing.mm)
     @Published var backgroundFrameCap: Bool { didSet { if !preview { UserDefaults.standard.set(backgroundFrameCap, forKey: "backgroundFrameCap") } } }
+    /// The background cap's frames a second, 15 to 60
+    @Published var backgroundFPS: Int { didSet { if !preview { UserDefaults.standard.set(backgroundFPS, forKey: "backgroundFPS") } } }
     @Published var advancedFreezeDiagnostics: Bool { didSet { if !preview { UserDefaults.standard.set(advancedFreezeDiagnostics, forKey: "advancedFreezeDiagnostics") } } }
     @Published var diagnosticTestID = "Luki-A"
     @Published var diagnosticRenderDistance = "8"
@@ -604,6 +606,7 @@ final class LauncherModel: ObservableObject {
         latencyTrace = UserDefaults.standard.bool(forKey: "latencyTrace")
         tripleBuffering = UserDefaults.standard.bool(forKey: "tripleBuffering")
         backgroundFrameCap = UserDefaults.standard.object(forKey: "backgroundFrameCap") as? Bool ?? true
+        backgroundFPS = min(max(UserDefaults.standard.object(forKey: "backgroundFPS") as? Int ?? 30, 15), 60)
         advancedFreezeDiagnostics = UserDefaults.standard.bool(forKey: "advancedFreezeDiagnostics")
         if engine == Self.fexEngineID { graphicsBackend = "fex-vkd3d" }
         let legacyBuild = UserDefaults.standard.string(forKey: "selectedBuildPath") ?? ""
@@ -687,9 +690,9 @@ final class LauncherModel: ObservableObject {
         // values that stay out of the arguments, such as a Nexus Mods download link's key (dungeons-mods-nxm)
         env.merge(extra) { _, new in new }
         // Every game launched from here inherits the background frame cap (0 turns it off)
-        let backgroundFPS = backgroundFrameCap ? "30" : "0"
-        env["BOM_METAL_BACKGROUND_FPS"] = backgroundFPS
-        env["BOM_BACKGROUND_FPS"] = backgroundFPS
+        let cap = backgroundFrameCap ? String(backgroundFPS) : "0"
+        env["BOM_METAL_BACKGROUND_FPS"] = cap
+        env["BOM_BACKGROUND_FPS"] = cap
         task.environment = env
         return task
     }
@@ -1884,6 +1887,7 @@ final class LauncherModel: ObservableObject {
         verboseLogging = false
         latencyTrace = false
         backgroundFrameCap = true
+        backgroundFPS = 30
         tripleBuffering = false
         advancedFreezeDiagnostics = false
         downloadProduct = "standard"

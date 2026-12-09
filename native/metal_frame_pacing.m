@@ -459,7 +459,7 @@ static void observe_window(CAMetalLayer *layer)
 
 /* Background frame cap: while the game is not the active app (the player
  * tabbed out, hid it, or switched Spaces), pace its Metal layer to at most
- * BOM_METAL_BACKGROUND_FPS (default 30; 0 turns it off) to save power and
+ * BOM_METAL_BACKGROUND_FPS (default 30, the launcher sets 15 to 60; 0 turns it off) to save power and
  * heat. A lower saved cap still wins. Full speed returns on activation. */
 static _Atomic int bom_in_background = 0;
 

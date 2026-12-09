@@ -269,7 +269,15 @@ private struct VideoSettingsView: View {
                     .accessibilityLabel("Frame limit")
             }.disabled(!available)
             LauncherDivider()
-            LauncherToggle(title: "Lower FPS in background", detail: "Caps games at 30 FPS when you switch away, to save battery and reduce heat.", isOn: $model.backgroundFrameCap)
+            LauncherToggle(title: "Lower FPS in background", detail: "Caps games when you switch away, to save battery and reduce heat.", isOn: $model.backgroundFrameCap)
+            HStack(spacing: 14) {
+                Text("Background limit").font(.system(size: 12, weight: .semibold))
+                Slider(value: Binding(get: { Double(model.backgroundFPS) }, set: { model.backgroundFPS = Int($0) }),
+                       in: 15...60, step: 5).tint(LauncherTheme.mint)
+                Text("\(model.backgroundFPS) FPS").font(.system(size: 11, design: .monospaced)).frame(width: 52, alignment: .trailing)
+            }.accessibilityElement(children: .combine).accessibilityLabel("Background limit")
+                .accessibilityValue("\(model.backgroundFPS) FPS")
+                .disabled(!model.backgroundFrameCap)
             LauncherDivider()
             HStack(spacing: 12) {
                 Button("Apply frame pacing") {
