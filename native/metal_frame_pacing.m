@@ -376,6 +376,11 @@ static void enter_fullscreen_once(NSWindow *window)
     if (!(value = getenv("BOM_METAL_FULLSCREEN")) || strcmp(value, "1")) { state = 2; return; }
     if (window.styleMask & NSWindowStyleMaskFullScreen) {
         fprintf(stderr, "BOM_METAL_FULLSCREEN %s\n", state ? "entered" : "already");
+        /* Windows must have the window where full screen put it: below the camera housing on a Mac with one.
+         * Wine sends a frame from its resize handler; one more, after AppKit has settled, keeps clicks under the
+         * pointer. */
+        if (state && [window respondsToSelector:@selector(windowDidResize:)])
+            [(id<NSWindowDelegate>)window windowDidResize:nil];
         state = 2;
         return;
     }
