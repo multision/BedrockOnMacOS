@@ -411,7 +411,7 @@ struct IOSEditionPanel: View {
         stepHeader("Authorize this Mac",
                    "ipsw decrypts Minecraft with this Mac's App Store authorization. macOS asks for your administrator password to export it; Blockintosh never sees the password.")
         VStack(alignment: .leading, spacing: 6) {
-            requirement("This Mac is signed in to the App Store with the Apple Account that owns Minecraft.")
+            requirement("This Mac is signed in to the App Store with the Apple Account that bought Minecraft: yours, or, for a copy shared through Family Sharing, the family member's who bought it. They can sign out once Minecraft is in your library.")
             requirement("It has downloaded at least one app from the App Store (any free app will do).")
         }
         if !ios.busy {
@@ -430,7 +430,7 @@ struct IOSEditionPanel: View {
 
     @ViewBuilder private func signInStep(_ status: IOSStatus) -> some View {
         stepHeader("Sign in for downloads",
-                   "Sign in with the Apple Account that owns Minecraft. ipsw keeps the sign-in in its own Keychain item for later downloads; Blockintosh doesn't save it.")
+                   "Sign in with the Apple Account that bought Minecraft (for Family Sharing, the buyer's). ipsw keeps the sign-in in its own Keychain item for later downloads; Blockintosh doesn't save it.")
         if ios.needsCode {
             secureField("Verification code", text: $code)
                 .onSubmit(submitCode)

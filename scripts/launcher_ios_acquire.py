@@ -228,15 +228,17 @@ def explain_failure(what, lines):
                     + ' '.join(download_command(Path('ipsw'), Path('~/Downloads'), DEFAULT_STORE_FRONT)))
         if 'paid apps cannot be purchased' in text or 'license' in text and 'not found' in text:
             return ('The Apple Account signed in to ipsw does not own Minecraft. Blockintosh only downloads a copy '
-                    'your account already owns.')
+                    'the signed-in account bought. If Minecraft is shared with you through Family Sharing, the family '
+                    "member who bought it can sign in to ipsw and to this Mac's App Store for the download, and "
+                    'sign out afterwards: the copy stays in your library.')
         return 'ipsw could not download Minecraft. The output above says why.'
     if 'platform or input format is not supported' in text:
         return ("This ipsw can't decrypt apps. Install the build from blacktop/tap:\n  "
                 'brew trust --formula blacktop/tap/ipsw && brew install blacktop/tap/ipsw')
     if 'authorization' in text or 'license record' in text:
         return ("The App Store authorization doesn't unlock this copy of Minecraft. Sign in to the App Store on this "
-                'Mac with the Apple Account that owns Minecraft, run `ipsw macho export-auth` in Terminal, and try '
-                'again.')
+                "Mac with the Apple Account that bought Minecraft (yours, or the family member's who shares it "
+                'with you), run `ipsw macho export-auth` in Terminal, and try again.')
     return 'ipsw could not decrypt Minecraft. The output above says why.'
 
 
