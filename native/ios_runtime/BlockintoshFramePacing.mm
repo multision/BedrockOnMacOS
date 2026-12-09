@@ -27,6 +27,8 @@ static BOOL gGameWantsPause = NO;     // what the game last asked of its display
 static CFRunLoopTimerRef gDriver;
 static IMP gOriginalLinkSetPaused;
 static IMP gOriginalLinkInvalidate;
+static BOOL gBackgrounded = NO;       // the game isn't the active app: frames capped at BackgroundFrameLimit()
+static BOOL gDriving = NO;            // Blockintosh's timer runs the game's frames, its display link stopped
 
 static BOOL VSyncOff(void) {
     const char *setting = getenv("BOM_VSYNC");
@@ -34,10 +36,25 @@ static BOOL VSyncOff(void) {
 }
 
 /// The launcher's frame limit (BOM_FRAME_LIMIT), 0 for unlimited.
-static NSInteger FrameLimit(void) {
+static NSInteger SavedFrameLimit(void) {
     const char *setting = getenv("BOM_FRAME_LIMIT");
     long value = setting ? strtol(setting, NULL, 10) : 0;
     return value > 0 && value <= 1000 ? value : 0;
+}
+
+/// The cap while the player is tabbed out (BOM_BACKGROUND_FPS, 30 when absent, 0 for none): saves power and heat.
+static NSInteger BackgroundFrameLimit(void) {
+    const char *setting = getenv("BOM_BACKGROUND_FPS");
+    if (!setting) return 30;
+    long value = strtol(setting, NULL, 10);
+    return value >= 0 && value <= 1000 ? value : 30;
+}
+
+/// The frame limit in effect now: the saved one, lowered to the background cap while the game isn't active.
+static NSInteger FrameLimit(void) {
+    NSInteger saved = SavedFrameLimit(), background = gBackgrounded ? BackgroundFrameLimit() : 0;
+    if (!background) return saved;
+    return saved ? MIN(saved, background) : background;
 }
 
 static NSInteger DisplayMaximumFramesPerSecond(void);
@@ -63,6 +80,13 @@ static BOOL IsGameTarget(id target) {
     return [name hasPrefix:@"minecraftpe"] || [name hasPrefix:@"MinecraftView"] || [name hasPrefix:@"MCPE"];
 }
 
+static void StopDriver(void) {
+    if (!gDriver) return;
+    CFRunLoopTimerInvalidate(gDriver);
+    CFRelease(gDriver);
+    gDriver = NULL;
+}
+
 static void StartDriver(void) {
     if (gDriver) return;
     // A run-loop timer, not a main-queue dispatch timer: an overdue run-loop timer still lets the run loop reach its
@@ -82,6 +106,31 @@ static void StartDriver(void) {
     CFRunLoopAddTimer(CFRunLoopGetMain(), gDriver, kCFRunLoopCommonModes);
 }
 
+/// Hands the game's frames to Blockintosh's timer or back to its display link, at the frame limit in effect now.
+static void Reconfigure(void) {
+    CADisplayLink *link = gLink;
+    if (!link) return;
+    StopDriver();   // its interval follows FrameLimit(), which has changed
+    if (DrivesFrames()) {
+        if (!gDriving) gGameWantsPause = link.paused;
+        gDriving = YES;
+        ((void (*)(id, SEL, BOOL))gOriginalLinkSetPaused)(link, @selector(setPaused:), YES);
+        StartDriver();
+    } else if (gDriving) {
+        gDriving = NO;
+        ((void (*)(id, SEL, BOOL))gOriginalLinkSetPaused)(link, @selector(setPaused:), gGameWantsPause);
+    }
+}
+
+static void SetBackgrounded(BOOL backgrounded) {
+    if (gBackgrounded == backgrounded || !BackgroundFrameLimit()) return;
+    gBackgrounded = backgrounded;
+    Reconfigure();
+    PearLog(@"[Blockintosh][frames] %@", backgrounded
+            ? [NSString stringWithFormat:@"tabbed out: at most %ld frames a second", (long)FrameLimit()]
+            : @"active again: frame limit restored");
+}
+
 static void Adopt(CADisplayLink *link, id target, SEL selector) {
     gLink = link; gTarget = target; gSelector = selector;
     NSInteger fps = FrameLimit() ? MIN(FrameLimit(), DisplayMaximumFramesPerSecond()) : DisplayMaximumFramesPerSecond();
@@ -97,6 +146,8 @@ static void Adopt(CADisplayLink *link, id target, SEL selector) {
         return;
     }
     gGameWantsPause = link.paused;
+    gDriving = YES;
+    StopDriver();
     ((void (*)(id, SEL, BOOL))gOriginalLinkSetPaused)(link, @selector(setPaused:), YES);
     StartDriver();
     PearLog(@"[Blockintosh][frames] VSync %@: %@'s frames run by Blockintosh, %@ (display %ld Hz)",
@@ -151,9 +202,9 @@ static void InstallHooks(void) {
     Method paused = class_getInstanceMethod(linkClass, @selector(setPaused:));
     gOriginalLinkSetPaused = method_getImplementation(paused);
     method_setImplementation(paused, imp_implementationWithBlock(^(CADisplayLink *self, BOOL value) {
-        if (self == gLink && DrivesFrames()) {
+        if (self == gLink) gGameWantsPause = value;
+        if (self == gLink && gDriving) {
             // The game's wish decides whether Blockintosh runs its frames; the link itself stays stopped.
-            gGameWantsPause = value;
             ((void (*)(id, SEL, BOOL))gOriginalLinkSetPaused)(self, @selector(setPaused:), YES);
             return;
         }
@@ -162,7 +213,7 @@ static void InstallHooks(void) {
     Method invalidate = class_getInstanceMethod(linkClass, @selector(invalidate));
     gOriginalLinkInvalidate = method_getImplementation(invalidate);
     method_setImplementation(invalidate, imp_implementationWithBlock(^(CADisplayLink *self) {
-        if (self == gLink) { gLink = nil; gTarget = nil; }   // the game stopped its frames
+        if (self == gLink) { gLink = nil; gTarget = nil; gDriving = NO; StopDriver(); }   // the game stopped its frames
         ((void (*)(id, SEL))gOriginalLinkInvalidate)(self, @selector(invalidate));
     }));
     // The game's view: its fixed 60 becomes the display's real maximum.
@@ -183,6 +234,12 @@ __attribute__((constructor)) static void FramePacingInit(void) {
     if (setting && strcmp(setting, "0") == 0) return;
     // Before the game makes its display link (its view controller starts after launch).
     InstallHooks();
+    // Tabbing out caps the game's frames (BOM_BACKGROUND_FPS); coming back restores them.
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:NSOperationQueue.mainQueue
+                    usingBlock:^(__unused NSNotification *note) { SetBackgrounded(YES); }];
+    [center addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue
+                    usingBlock:^(__unused NSNotification *note) { SetBackgrounded(NO); }];
     if (!VSyncOff()) return;
     dispatch_async(dispatch_get_main_queue(), ^{
         // The game's Metal layer appears after launch, and again when it rebuilds its graphics: keep it unsynced.

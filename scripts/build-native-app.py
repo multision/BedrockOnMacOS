@@ -250,6 +250,8 @@ elif args.test_base_app:
         raise RuntimeError('A test candidate requires a separate output and a full packaged build.')
     backend = bundle / 'Resources/backend'
     subprocess.run(['/bin/cp', '-cR', str(args.test_base_app / 'Contents/Resources/backend'), str(backend)], check=True)
+    # An installed app's files can be read-only; this candidate overwrites some of them below
+    subprocess.run(['/bin/chmod', '-R', 'u+w', str(backend)], check=True)
     for path in ROOT.joinpath('scripts').glob('*.py'):
         if path.name.startswith('launcher_') or (backend / 'scripts' / path.name).exists() or path.name in ('install-metalsharp.py', 'dungeons-handoff.py', 'ios_native_poc.py'):
             shutil.copy2(path, backend / 'scripts' / path.name)

@@ -457,6 +457,37 @@ static void observe_window(CAMetalLayer *layer)
     });
 }
 
+/* Background frame cap: while the game is not the active app (the player
+ * tabbed out, hid it, or switched Spaces), pace its Metal layer to at most
+ * BOM_METAL_BACKGROUND_FPS (default 30; 0 turns it off) to save power and
+ * heat. A lower saved cap still wins. Full speed returns on activation. */
+static _Atomic int bom_in_background = 0;
+
+static unsigned long background_fps(void)
+{
+    const char *value = getenv("BOM_METAL_BACKGROUND_FPS");
+    if (!value) return 30;
+    char *end = NULL;
+    unsigned long fps = strtoul(value, &end, 10);
+    return end != value && !*end && fps <= 1000 ? fps : 30;
+}
+
+static void observe_activation(void)
+{
+    if (!background_fps()) return;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserverForName:NSApplicationDidResignActiveNotification object:nil queue:nil
+                    usingBlock:^(__unused NSNotification *note) {
+        if (!atomic_exchange(&bom_in_background, 1))
+            fprintf(stderr, "BOM_METAL_BACKGROUND capped=%lu\n", background_fps());
+    }];
+    [center addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:nil
+                    usingBlock:^(__unused NSNotification *note) {
+        if (atomic_exchange(&bom_in_background, 0))
+            fprintf(stderr, "BOM_METAL_BACKGROUND restored\n");
+    }];
+}
+
 @interface CAMetalLayer (BlockintoshPacing)
 - (id<CAMetalDrawable>) bom_nextDrawable;
 - (void) bom_setDisplaySyncEnabled:(BOOL)enabled;
@@ -477,6 +508,7 @@ static void observe_window(CAMetalLayer *layer)
                                    class_getInstanceMethod(self, @selector(bom_nextDrawable)));
     method_exchangeImplementations(class_getInstanceMethod(self, @selector(setDisplaySyncEnabled:)),
                                    class_getInstanceMethod(self, @selector(bom_setDisplaySyncEnabled:)));
+    observe_activation();
 }
 
 - (void)bom_setDisplaySyncEnabled:(BOOL)enabled
@@ -532,7 +564,12 @@ static void observe_window(CAMetalLayer *layer)
             const char *value = getenv("BOM_METAL_MAX_FPS");
             char *end = NULL;
             unsigned long fps = value ? strtoul(value, &end, 10) : 0;
-            if (value && end != value && !*end && fps && fps <= 1000) {
+            if (!(value && end != value && !*end && fps <= 1000)) fps = 0;
+            if (atomic_load(&bom_in_background)) {
+                unsigned long cap = background_fps();
+                if (cap && (!fps || cap < fps)) fps = cap;
+            }
+            if (fps) {
                 static char deadlineKey;
                 @synchronized(self) {
                     double deadline = [objc_getAssociatedObject(self, &deadlineKey) doubleValue];

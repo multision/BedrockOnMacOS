@@ -536,7 +536,8 @@ def play(version=None):
         app = native.prepare(entry['path'])
     emit('ios-stage', stage='launch')
     result = native.launch(app, wait=5, extra=[('BOM_VSYNC', 'on' if vsync() else 'off'),
-                                               ('BOM_FRAME_LIMIT', str(frame_limit()))])
+                                               ('BOM_FRAME_LIMIT', str(frame_limit())),
+                                               ('BOM_BACKGROUND_FPS', os.environ.get('BOM_BACKGROUND_FPS', '30'))])
     if not result['running']:
         raise RuntimeError('Minecraft for iOS closed while starting (exit %s). The launch log is %s.'
                            % (result['returncode'], result['log']))

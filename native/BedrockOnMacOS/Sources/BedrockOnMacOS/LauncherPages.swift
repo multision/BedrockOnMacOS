@@ -268,6 +268,9 @@ private struct VideoSettingsView: View {
                 }.fixedSize().frame(width: 150, alignment: .trailing)
                     .accessibilityLabel("Frame limit")
             }.disabled(!available)
+            LauncherDivider()
+            LauncherToggle(title: "Lower FPS in background", detail: "Caps games at 30 FPS when you switch away, to save battery and reduce heat.", isOn: $model.backgroundFrameCap)
+            LauncherDivider()
             HStack(spacing: 12) {
                 Button("Apply frame pacing") {
                     if isIOS { ios.setFramePacing(vsync: proposedVSync, fps: proposedFPS) }
