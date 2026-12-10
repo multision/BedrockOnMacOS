@@ -1,4 +1,6 @@
 """Official Bedrock and Java Edition changelogs and the launcher's editable news feed."""
+from datetime import datetime, timedelta, timezone
+import html
 from html.parser import HTMLParser
 import json
 from pathlib import Path
@@ -84,7 +86,38 @@ def minecraft_article(edition):
                        if edition == 'preview' else 'bedrock' in a['title'].lower())]
     if not candidates:
         raise ValueError('No Bedrock changelog found')
-    return article_payload(max(candidates, key=lambda a: a.get('created_at', '')))
+    # by the date Mojang posted it: a drop's changelog is drafted (created) weeks before the drop
+    return article_payload(max(candidates, key=lambda a: (published_at(a), a.get('created_at', ''))))
+
+
+MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october',
+          'november', 'december')
+
+
+def published_at(article):
+    """When Mojang published a changelog: its "Posted: 8 December 2026" line, at noon UTC so the day is the same
+    across the Americas and Europe; else the article's created_at. Zendesk's created_at is when the draft was
+    started, weeks early for drops, and edited_at moves with every correction."""
+    created = article.get('created_at') or ''
+    text = html.unescape(re.sub(r'<[^>]*>', ' ', article.get('body') or ''))
+    match = re.search(r'Posted:\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})', text[:4000])
+    if not match or match.group(2).lower() not in MONTHS:
+        return created
+    try:
+        posted = datetime(int(match.group(3)), MONTHS.index(match.group(2).lower()) + 1, int(match.group(1)), 12,
+                          tzinfo=timezone.utc)
+    except ValueError:
+        return created
+    try:
+        drafted = datetime.fromisoformat(created.replace('Z', '+00:00'))
+    except ValueError:
+        drafted = None
+    if drafted and drafted.tzinfo is None:
+        drafted = drafted.replace(tzinfo=timezone.utc)
+    # a mistyped year or month must not move a changelog far from when it was written
+    if drafted and not drafted - timedelta(days=7) <= posted <= drafted + timedelta(days=120):
+        return created
+    return posted.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def article_payload(article):
@@ -99,7 +132,7 @@ def article_payload(article):
                     and len(b['text']) > 50 and not b['text'].startswith(('Posted:', 'Information on'))), '')
     return {'id': f'minecraft-{identifier}', 'title': article['title'],
             'summary': summary[:220] or 'Read the latest changes, fixes and features from Mojang Studios.',
-            'publishedAt': article.get('created_at', ''), 'source': 'Mojang Studios',
+            'publishedAt': published_at(article), 'source': 'Mojang Studios',
             'sourceUrl': f'{BASE}/hc/en-us/articles/{identifier}', 'blocks': parser.blocks}
 
 
