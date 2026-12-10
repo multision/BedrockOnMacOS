@@ -706,6 +706,19 @@ def main():
         command.add_argument('--world', required=True)
         if name == 'export-world':
             command.add_argument('--destination', type=Path, required=True)
+    # Skin packs the launcher copies into every profile's premium_cache at launch (scripts/launcher_global_skins.py)
+    commands.add_parser('global-skins-list')
+    skins_add = commands.add_parser('global-skins-add')
+    skins_add.add_argument('--source', type=Path, required=True, help='A skin pack: its .mcpack, .zip or folder')
+    skins_add.add_argument('--replace', action='store_true', help='Use this version of a pack already in the library')
+    skins_remove = commands.add_parser('global-skins-remove')
+    skins_remove.add_argument('--pack', required=True, help='The pack UUID')
+    skins_setting = commands.add_parser('global-skins-setting')
+    skins_setting.add_argument('--pack', help='The pack UUID')
+    for option in ('enabled', 'release', 'preview'):
+        skins_setting.add_argument('--' + option, choices=('on', 'off'))
+    skins_setting.add_argument('--touch-lru', choices=('on', 'off'),
+                               help="Also mark the packs as just used in the game's premium_cache .lru.json (off by default)")
     args = parser.parse_args()
     # Before anything writes: a restorable snapshot if a different Blockintosh build last used this data.
     try:
@@ -726,6 +739,23 @@ def main():
         return
     if args.command == 'profile-list':
         print(json.dumps({**profile_inventory(), 'removedProfiles': lifecycle.removed_profiles()}))
+        return
+    if args.command.startswith('global-skins-'):
+        # Not tied to a profile or the operation lock: the library has its own lock, and a
+        # change reaches the game at the next launch.
+        import launcher_global_skins as global_skins
+        on = lambda value: None if value is None else value == 'on'
+        if args.command == 'global-skins-add':
+            print(json.dumps(global_skins.add(args.source, replace=args.replace)))
+        elif args.command == 'global-skins-remove':
+            print(json.dumps(global_skins.remove(args.pack)))
+        elif args.command == 'global-skins-setting':
+            if args.pack is None and (args.enabled, args.release, args.preview) != (None, None, None):
+                raise ValueError('Name the skin pack to change.')
+            print(json.dumps(global_skins.configure(args.pack, enabled=on(args.enabled), release=on(args.release),
+                                                    preview=on(args.preview), touch_lru=on(args.touch_lru))))
+        else:
+            print(json.dumps({'packs': global_skins.packs(), **global_skins.settings(), 'path': str(global_skins.store())}))
         return
     engine = canonical_engine(getattr(args, 'engine', None) or args.runtime)
     # Identity operations do not consume a runtime prefix. Archived identities
