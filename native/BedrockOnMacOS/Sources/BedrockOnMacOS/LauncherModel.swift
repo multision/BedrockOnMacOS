@@ -627,7 +627,7 @@ final class LauncherModel: ObservableObject {
                     await self?.refreshFriends()
                 }
                 self?.updateDiscordPresence()
-                try? await Task.sleep(for: .seconds(5))
+                await self?.waitForNextPoll()
             }
         }
     }

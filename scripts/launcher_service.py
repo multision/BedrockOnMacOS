@@ -799,7 +799,7 @@ def main():
         # The iOS edition's game counts as running too: the launcher's Play button and quit key follow it.
         ios_running = ios.enabled() and ios.game_pid() is not None
         print(json.dumps({'installed': games, 'running': game_state['running'] or ios_running, 'iosRunning': ios_running,
-                          'dungeonsRunning': dungeons.running_games(),
+                          'dungeonsRunning': dungeons.running_games(launched_only=True),
                           'gameSession': game_state,
                           'graphics': read_graphics(prefix, identifier=args.profile),
                           'graphicsByEdition': {edition: read_graphics(prefix, edition, args.profile) for edition in PRODUCTS},
@@ -839,11 +839,13 @@ def main():
                           'worlds': saves, 'worldActivity': world_activity(prefix, saves),
                           'packs': installed_packs(prefix), 'skinPath': skin, **account_state}))
     elif args.command == 'content-status':
-        saves = worlds(prefix)
+        # polled through a whole game: worlds and packs are scanned again when they change, or after a minute
+        import launcher_content
+        saves, packs = launcher_content.while_playing(prefix)
         print(json.dumps({'worlds': saves, 'worldActivity': world_activity(prefix, saves),
-                          'packs': installed_packs(prefix), 'gameSession': game_session.snapshot(prefix, saves),
+                          'packs': packs, 'gameSession': game_session.snapshot(prefix, saves),
                           # polled while the launcher is busy, as it is for the whole of a Dungeons or Legends game
-                          'dungeonsRunning': dungeons.running_games()}))
+                          'dungeonsRunning': dungeons.running_games(launched_only=True)}))
     elif args.command == 'news':
         print(json.dumps(launcher_news.latest(args.edition, force=args.force, version=args.version)))
     elif args.command == 'mods-search':
