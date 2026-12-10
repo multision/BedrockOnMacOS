@@ -10,7 +10,8 @@ Buildless static HTML, CSS, and JavaScript for cPanel hosting. No application se
 - `feature-enhancements.html`, `feature-controllers.html`: optional client mods/shaders and controller setup/navigation.
 - `forum.html`: community topics from the public releases repository's GitHub issues (`forum.js`, `forum.css`); new topics are reviewed and published on GitHub.
 - `changelog.html`: live release history from `updates/appcast.xml`.
-- `docs.html`: requirements, installation, accounts/builds, profiles, backups, add-ons, updates, and troubleshooting.
+- `docs.html`: requirements, installation, accounts/builds, the settings guide's sections, profiles, backups, add-ons, updates, and troubleshooting.
+- `settings.html`: the Settings guide, built from `docs/settings.md` by `build.py`'s small Markdown converter (sections, headings, lists, tables, bold, code and links; links to other `.md` files become plain text). Edit the Markdown, not the page.
 - `faq.html`: common beta questions.
 
 `build.py` owns the common HTML shell and page content. After changes, regenerate pages with `python3 sites/blockintosh/build.py` from the repository root. CSS and JavaScript are edited directly in `dist/`.
@@ -19,7 +20,7 @@ Buildless static HTML, CSS, and JavaScript for cPanel hosting. No application se
 
 The local refresh reflects 0.7.0 beta build 84: Minecraft Dungeons, Dungeons II
 and Legends, the new launcher look, one Microsoft sign-in, Windows 10 Edition,
-Blockintosh Wine 6.0 and Apple notarization, in the home page's What's New card,
+Blockintosh Wine (8.1 since build 85) and Apple notarization, in the home page's What's New card,
 the download panel, the guide and the FAQ.
 
 The home hero plays `assets/hero-cherry-blossom.mp4` (poster

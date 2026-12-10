@@ -962,6 +962,7 @@ struct JavaInstanceSheet: View {
                         Text("WineMetalGL (OpenGL 4.6 on Metal)").tag("winemetalgl")
                         Text("Apple OpenGL 4.1").tag("apple")
                     }
+                    LauncherNote("WineMetalGL runs OpenGL 4.6 on Metal, so shader packs get their full features. Apple OpenGL 4.1 is the Mac’s own; try it if a version or mod misbehaves.")
                     if let version = selectedVersion, !version.winemetalgl {
                         LauncherNote("Minecraft " + version.id + " uses LWJGL 2, so it plays with Apple’s OpenGL.")
                     }

@@ -712,11 +712,12 @@ struct EnhancementsView: View {
                 }
             }.fixedSize().frame(width: 150, alignment: .trailing).accessibilityLabel("Load after start")
         }.disabled(!canChange)
+        LauncherNote("How long to wait once Minecraft has started before loading the DLLs, in list order. If a client crashes the game as it starts, try a longer wait.")
         LauncherToggle(title: "DirectX 11",
-                       detail: "Starts Minecraft with DirectX 11 while DLLs load, for a client DLL that doesn’t show on DirectX 12. DLSS, MetalFX, ray tracing and shader packs stay off. On GPTK.",
+                       detail: "Starts Minecraft with DirectX 11 while DLLs load, for a client that doesn’t show on DirectX 12. Ray tracing, DLSS, MetalFX and shader packs stay off. GPTK 4 and GPTK 3 only; other renderers ignore it.",
                        isOn: Binding(get: { injection.directx11 ?? false }, set: { on in
                            dllOperation(["enhancement-dll-setting", "--directx11", on ? "on" : "off"], title: "Saving")
-                       })).disabled(!canChange)
+                       }), more: SettingsHelp.directX11).disabled(!canChange)
         if injection.dlls.isEmpty {
             LauncherNote("No DLLs yet. Add a 64-bit (x64) .dll; it loads into Minecraft the next time you play.")
         } else {
@@ -928,6 +929,7 @@ struct EnhancementsView: View {
                 tuningSlider("Fog distance", value: $fog)
                 tuningSlider("Emissivity", value: $emissivity)
                 tuningSlider("Roughness", value: $roughness)
+                LauncherNote("Each multiplies the pack’s own values; 1× leaves them as they are. Fog distance: higher pushes fog further away. Emissivity: higher makes glowing blocks brighter. Roughness: higher looks more matte, lower shinier.")
                 HStack {
                     if operationID == "vanillartx-tuner" && model.busy {
                         LauncherLoadingButton(title: "APPLYING", symbol: "slider.horizontal.3")
