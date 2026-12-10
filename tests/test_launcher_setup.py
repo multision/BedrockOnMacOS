@@ -83,3 +83,21 @@ class SetupTests(unittest.TestCase):
                 self.assertIn('user identification', output.getvalue())
                 if isinstance(error, subprocess.CalledProcessError):
                     self.assertIn('SIGSEGV', output.getvalue())
+
+    def test_a_timeout_stops_the_prefix_wine_session_so_the_next_launch_starts_clean(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            wine = Path(temporary) / 'bin/wine'
+            wine.parent.mkdir()
+            wine.touch(); (wine.parent / 'wineserver').touch()
+            calls = []
+            def run(command, **kwargs):
+                calls.append(command)
+                if 'wineboot' in command:
+                    raise subprocess.TimeoutExpired(command, 90)
+                return subprocess.CompletedProcess(command, 0)
+            with patch.object(setup.subprocess, 'run', side_effect=run), \
+                    patch.object(setup.diagnostics, 'record'), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    setup.run([str(wine), 'wineboot', '-u'], env={'WINEPREFIX': '/prefix'}, stage='wineboot', timeout=90)
+            self.assertEqual(calls[-1], [str(wine.parent / 'wineserver'), '-k'])
+

@@ -7,6 +7,14 @@ from launcher_paths import ROOT
 ROSETTA_MESSAGE = ('Rosetta 2 is required to run Minecraft on this Apple-silicon Mac. '
                    'Open Terminal and run: softwareupdate --install-rosetta '
                    'Then follow Apple’s prompts and retry in Blockintosh.')
+TRANSLOCATED_MESSAGE = ('macOS is running Blockintosh from a temporary copy that can’t be changed, so Windows can’t '
+                        'start. Move Blockintosh to Applications, then open it again.')
+
+
+def require_installed_location(root=ROOT):
+    # App Translocation: an app opened from where it was downloaded runs from a random read-only folder each time
+    if '/AppTranslocation/' in str(root):
+        raise RuntimeError(TRANSLOCATED_MESSAGE)
 
 
 def require_game_macos(backend='d3dmetal'):

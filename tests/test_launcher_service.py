@@ -601,5 +601,70 @@ class LauncherTests(unittest.TestCase):
         launch.assert_not_called()
 
 
+    def test_repair_windows_environment_backs_up_then_rebuilds_then_sets_up_without_sign_out(self):
+        events = []
+        with patch.object(service, 'DATA', self.path.parent), \
+                patch.object(service, 'find_profile', return_value={'prefixes': {'mcsoda-x64': str(self.path.parent)}}), \
+                patch.object(service, 'game_running', return_value=False), \
+                patch.object(service.accounts, 'store_scope', return_value='default'), \
+                patch.object(service.accounts, 'scope_environment', return_value={}), \
+                patch.object(service, 'game_record', return_value={'edition': 'release'}), \
+                patch.object(service.graphics_backend, 'require_supported', return_value='d3dmetal'), \
+                patch.object(service.lifecycle, 'repair_backup', side_effect=lambda *a, **k: events.append('backup')), \
+                patch.object(service.launcher_engine, 'clear', side_effect=lambda *a, **k: events.append(('clear', k)) or True), \
+                patch.object(service.xbox, 'sign_out') as sign_out, \
+                patch.object(service, 'run_streamed', side_effect=lambda command, **k: events.append(command[-1])), \
+                patch.object(sys, 'argv', ['launcher_service', 'repair', '--rebuild-windows', '--game-dir', str(self.path.parent)]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            service.main()
+        self.assertEqual(events, ['backup', ('clear', {'backup': False}), '--setup-only'])
+        sign_out.assert_not_called()
+
+    def test_play_runs_a_pending_windows_update_before_xbox_credentials_go_into_the_prefix(self):
+        (self.path.parent / 'system.reg').write_text('prepared prefix')
+        events = []
+        with patch.object(service, 'DATA', self.path.parent), \
+                patch.object(service, 'find_profile', return_value={'prefixes': {'mcsoda-x64': str(self.path.parent)}}), \
+                patch.object(service, 'game_running', return_value=False), \
+                patch.object(service.accounts, 'store_scope', return_value='default'), \
+                patch.object(service.accounts, 'scope_environment', return_value={}), \
+                patch.object(service, 'launch_check', return_value={'ready': True}), \
+                patch.object(service, 'game_record', return_value={'edition': 'release'}), \
+                patch.object(service.graphics_backend, 'require_supported', return_value='d3dmetal'), \
+                patch.object(service.launcher_engine, 'needs_setup', side_effect=[True, False]), \
+                patch.object(service, 'run_streamed', side_effect=lambda command, **k: events.append(command[-1])), \
+                patch.object(service.xbox, 'prepare_launch', side_effect=lambda *a, **k: events.append('xbox') or ({}, False)), \
+                patch.object(service.runtime_compat, 'enabled', return_value=False), \
+                patch.object(service.runtime_compat, 'launch', side_effect=lambda *a, **k: events.append('launch')), \
+                patch.object(sys, 'argv', ['launcher_service', 'play', '--game-dir', str(self.path.parent)]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            service.main()
+            service.main()
+        self.assertEqual(events, ['--setup-only', 'xbox', 'launch', 'xbox', 'launch'])
+
+    def test_a_translocated_app_is_refused_with_what_to_do(self):
+        translocated = Path('/private/var/folders/ab/AppTranslocation/0A1B/d/Blockintosh.app/Contents/Resources/backend')
+        import launcher_requirements
+        with self.assertRaisesRegex(RuntimeError, 'Move Blockintosh to Applications'):
+            launcher_requirements.require_installed_location(translocated)
+        launcher_requirements.require_installed_location(Path('/Applications/Blockintosh.app/Contents/Resources/backend'))
+        with patch.object(service, 'require_installed_location', side_effect=RuntimeError('moved')):
+            with self.assertRaisesRegex(RuntimeError, 'moved'):
+                service.require_runtime('mcsoda-x64', 'd3dmetal')
+
+    def test_a_failed_operation_ends_with_a_plain_failure_line(self):
+        for error, expected in ((RuntimeError('Rosetta 2 is required to run Minecraft.'),
+                                 ('rosetta-missing', 'install-rosetta', 1)),
+                                (subprocess.CalledProcessError(53, ['launch']), ('windows-environment', 'repair-windows', 53))):
+            def main():
+                print('wine: could not load kernel32.dll, status c0000135', flush=True)
+                raise error
+            with self.subTest(error=error), patch.object(service, 'main', side_effect=main), \
+                    contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()) as errors:
+                code = service.cli()
+            reported = json.loads(output.getvalue().splitlines()[-1])
+            self.assertEqual((reported['type'], reported['class'], reported['action'], code), ('failure', *expected))
+            self.assertTrue(errors.getvalue())
+
 if __name__ == '__main__':
     unittest.main()
