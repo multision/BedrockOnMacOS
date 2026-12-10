@@ -33,7 +33,8 @@ Rosetta uses the bundled GPTK 4 beta 3 on macOS 27+ and defaults to bundled GPTK
 on earlier supported systems (macOS 15+). Explicit saved renderer choices remain
 supported within their OS requirements. The Metal 3 fallback preference is kept.
 The DirectX 11 compatibility lane uses the runtime’s matched Mullion libraries.
-FEX defaults to VKD3D-Proton; Mullion remains an alternative. Each runtime
+On FEX, profiles that follow automatic defaults (new ones) start on Mullion and
+older profiles keep VKD3D-Proton (`launcher_defaults.py`). Each runtime
 retains independent renderer preferences and prefixes. Worlds and add-ons are
 shared between a profile's two runtimes (see
 [shared Minecraft content](shared-minecraft-content.md)).
