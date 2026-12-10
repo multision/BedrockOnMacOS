@@ -1,12 +1,14 @@
-"""Settings a new player starts with, chosen for the Mac: its Apple silicon generation and its macOS.
+"""Settings a new player starts with.
 
-    macOS 15 to 26   Rosetta, GPTK 3, ray tracing on, DLSS on
-    macOS 27         Rosetta, GPTK 4, ray tracing on, DLSS on
-    macOS 28 and up  FEX, Mullion, ray tracing on, DLSS at Performance
+    macOS 15 to 27   Rosetta, Mullion
+    macOS 28 and up  FEX, Mullion
 
-On a Mac with 8 GB of memory or less, ray tracing starts off: its buffers share that memory with macOS and the game.
-On Rosetta, DLSS renders at Ultra Performance on M1 to M4 and at Performance on M5 and later. A player who picks FEX
-before macOS 28 gets Mullion, ray tracing on and DLSS at Ultra Performance. The Metal performance HUD starts off. The app picks the runtime and the HUD (LauncherModel); everything else is a profile setting, read here.
+On every Mac, both runtimes start on Mullion, with ray tracing and DLSS off and MetalFX upscaling at 1.5x; so does
+GPTK, for a player who picks it. Measured from the app at Minecraft's main menu (an M6, 1080p), GPTK 4 with ray
+tracing and DLSS on held 3.56 GB of Metal memory, with both off 2.3 GB, and Mullion with both off 1.2 GB: on an 8 GB
+Mac that is the difference between fitting and paging. A player can still turn each on. DLSS, when turned on, renders
+at Ultra Performance on M1 to M4 and at Performance on M5 and later. The Metal performance HUD starts off. The app
+picks the runtime and the HUD (LauncherModel); everything else is a profile setting, read here.
 
 They are defaults only: a setting the player saved always wins. And they are for new players: a profile follows them
 while its launch settings carry AUTOMATIC, which launcher_graphics.save_settings writes into a profile's first
@@ -29,8 +31,8 @@ FEX_FIRST_MACOS = 28
 GPTK4_MACOS = 27
 # DLSS at Performance from this generation of Apple silicon; Ultra Performance below it
 PERFORMANCE_GENERATION = 5
-# Ray tracing starts off on a Mac with this much memory or less (GiB)
-RAY_TRACING_MEMORY_GIB = 8
+# MetalFX spatial upscaling every renderer starts with
+METALFX_SCALE = '1.5'
 # In the data folder once keep_existing_defaults has run; Reset launcher keeps it (launcher_profile_lifecycle)
 SETTLED = 'automatic-defaults-settled.json'
 
@@ -42,17 +44,6 @@ def brand():
                               timeout=5).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ''
-
-
-@lru_cache(maxsize=None)
-def memory_gib():
-    """This Mac's memory in GiB, or None when it can't be read."""
-    try:
-        value = subprocess.run(['/usr/sbin/sysctl', '-n', 'hw.memsize'], capture_output=True, text=True,
-                               timeout=5).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return int(value) / 2**30 if value.isdigit() else None
 
 
 def generation(name=None):
@@ -80,18 +71,17 @@ def fex_first(version=None):
     return (macos() if version is None else version) >= FEX_FIRST_MACOS
 
 
-def recommended(chip=THIS_MAC, version=None, memory=THIS_MAC):
+def recommended(chip=THIS_MAC, version=None):
     """Every automatic default for a Mac, by profile setting; 'engine' and 'metalHUD' are the app's own."""
     version = macos() if version is None else version
-    memory = memory_gib() if memory is THIS_MAC else memory
-    fex = fex_first(version)
-    # Unknown memory counts as enough, as before
-    rtx = memory is None or memory > RAY_TRACING_MEMORY_GIB
-    return {'engine': 'metalsharp-fex' if fex else 'mcsoda-x64', 'metalHUD': False,
-            'graphicsBackend': 'd3dmetal' if version >= GPTK4_MACOS else 'd3dmetal-gptk3',
-            'gptk3RayTracing': rtx, 'gptk4RayTracing': rtx, 'gptkDLSS': True, 'gptkDLSSQuality': dlss_quality(chip),
-            'fexGraphicsBackend': 'fex-mullion', 'fexRayTracing': rtx, 'fexDLSS': True,
-            'fexDLSSQuality': 'performance' if fex else 'ultra_performance'}
+    quality = dlss_quality(chip)
+    return {'engine': 'metalsharp-fex' if fex_first(version) else 'mcsoda-x64', 'metalHUD': False,
+            'graphicsBackend': 'dxmt', 'fexGraphicsBackend': 'fex-mullion',
+            'mullionRayTracing': False, 'mullionDLSS': False, 'mullionDLSSQuality': quality,
+            'mullionMetalFXScale': METALFX_SCALE,
+            'fexRayTracing': False, 'fexDLSS': False, 'fexDLSSQuality': quality, 'fexMetalFXScale': METALFX_SCALE,
+            'gptk3RayTracing': False, 'gptk4RayTracing': False, 'gptkDLSS': False, 'gptkDLSSQuality': quality,
+            'gptkMetalFXScale': METALFX_SCALE}
 
 
 def value(identifier, key, legacy):

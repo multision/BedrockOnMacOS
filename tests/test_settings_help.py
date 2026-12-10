@@ -16,7 +16,8 @@ SOURCES = ROOT / 'native/BedrockOnMacOS/Sources/BedrockOnMacOS'
 GUIDE = (ROOT / 'docs/settings.md').read_text()
 RUNTIME = (SOURCES / 'RuntimeSettingsView.swift').read_text()
 HELP = (SOURCES / 'SettingsHelp.swift').read_text()
-RENDERERS = {'d3dmetal': 'GPTK 4', 'd3dmetal-gptk3': 'GPTK 3', 'fex-mullion': 'Mullion', 'fex-vkd3d': 'VKD3D-Proton'}
+RENDERERS = {'d3dmetal': 'GPTK 4', 'd3dmetal-gptk3': 'GPTK 3', 'dxmt': 'Mullion', 'fex-mullion': 'Mullion',
+             'fex-vkd3d': 'VKD3D-Proton'}
 
 
 class SettingsHelpTests(unittest.TestCase):
@@ -31,16 +32,18 @@ class SettingsHelpTests(unittest.TestCase):
         self.assertIn('| GPTK 4 | macOS ' + gptk4 + ' |', GUIDE)
 
     def test_new_player_table_matches_launcher_defaults(self):
-        rows = re.findall(r'^\| macOS (\d+)[^|]*\| (Rosetta|FEX) \| ([^|]+) \| On \| On', GUIDE, re.M)
-        self.assertEqual(len(rows), 3)
-        for version, runtime, renderer in rows:
-            chosen = defaults.recommended(chip=4, version=int(version), memory=16)
+        rows = re.findall(r'^\| macOS (\d+)[^|]*\| (Rosetta|FEX) \| ([^|]+) \| (On|Off) \| (On|Off) \| ([^|]+) \|', GUIDE, re.M)
+        self.assertEqual(len(rows), 2)
+        for version, runtime, renderer, rtx, dlss, scale in rows:
+            chosen = defaults.recommended(chip=4, version=int(version))
             fex = chosen['engine'] == 'metalsharp-fex'
             self.assertEqual(runtime, 'FEX' if fex else 'Rosetta', version)
             backend = chosen['fexGraphicsBackend'] if fex else chosen['graphicsBackend']
             self.assertEqual(renderer.strip(), RENDERERS[backend], version)
-            self.assertTrue(chosen['gptk4RayTracing'] and chosen['gptk3RayTracing'] and chosen['fexRayTracing'])
-            self.assertTrue(chosen['gptkDLSS'] and chosen['fexDLSS'])
+            lane = 'fex' if fex else 'mullion'
+            self.assertEqual(rtx == 'On', chosen[lane + 'RayTracing'], version)
+            self.assertEqual(dlss == 'On', chosen[lane + 'DLSS'], version)
+            self.assertEqual(scale.strip(), chosen[lane + 'MetalFXScale'] + 'x', version)
 
     def test_fex_renderer_notes_say_new_profiles_start_on_mullion(self):
         # automatic defaults pick Mullion on FEX; profiles from before them keep VKD3D-Proton

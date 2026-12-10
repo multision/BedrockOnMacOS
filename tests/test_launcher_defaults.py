@@ -7,6 +7,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import launcher_defaults as defaults
 import launcher_fex_features as fex
+import launcher_fex_metalfx as fex_metalfx
 import launcher_gptk_dlss as gptk_dlss
 import launcher_graphics as graphics
 import launcher_metalfx as gptk
@@ -21,33 +22,21 @@ class DefaultsTests(unittest.TestCase):
             self.assertEqual(defaults.generation(name), expected, name)
 
     def test_every_mac_gets_the_settings_chosen_for_it(self):
-        # FEX is Mullion with ray tracing and DLSS wherever it is picked; Ultra Performance before macOS 28
-        rosetta = {'engine': 'mcsoda-x64', 'metalHUD': False, 'gptk3RayTracing': True, 'gptk4RayTracing': True,
-                   'gptkDLSS': True, 'fexGraphicsBackend': 'fex-mullion', 'fexRayTracing': True, 'fexDLSS': True,
-                   'fexDLSSQuality': 'ultra_performance'}
-        fex = {'engine': 'metalsharp-fex', 'metalHUD': False, 'fexGraphicsBackend': 'fex-mullion',
-               'fexRayTracing': True, 'fexDLSS': True, 'fexDLSSQuality': 'performance'}
+        # Mullion on both runtimes, ray tracing and DLSS off, MetalFX at 1.5x on every renderer; FEX from macOS 28
+        common = {'metalHUD': False, 'graphicsBackend': 'dxmt', 'fexGraphicsBackend': 'fex-mullion',
+                  'mullionRayTracing': False, 'mullionDLSS': False, 'mullionMetalFXScale': '1.5',
+                  'fexRayTracing': False, 'fexDLSS': False, 'fexMetalFXScale': '1.5',
+                  'gptk3RayTracing': False, 'gptk4RayTracing': False, 'gptkDLSS': False, 'gptkMetalFXScale': '1.5'}
         for chip in (1, 2, 3, 4, 5, 6):
             quality = 'performance' if chip >= 5 else 'ultra_performance'
-            for version in (15, 26):
-                self.assertEqual(defaults.recommended(chip, version, 16),
-                                 {**rosetta, 'graphicsBackend': 'd3dmetal-gptk3', 'gptkDLSSQuality': quality})
-            self.assertEqual(defaults.recommended(chip, 27, 16),
-                             {**rosetta, 'graphicsBackend': 'd3dmetal', 'gptkDLSSQuality': quality})
-            for version in (28, 29):
-                chosen = defaults.recommended(chip, version, 16)
-                self.assertEqual({key: chosen[key] for key in fex}, fex)
+            for version in (15, 26, 27, 28, 29):
+                chosen = defaults.recommended(chip, version)
+                self.assertEqual({key: chosen[key] for key in common}, common, (chip, version))
+                self.assertEqual(chosen['engine'], 'metalsharp-fex' if version >= 28 else 'mcsoda-x64')
+                for key in ('mullionDLSSQuality', 'fexDLSSQuality', 'gptkDLSSQuality'):
+                    self.assertEqual(chosen[key], quality, (chip, key))
         # a chip that is not an M-series one is treated as the slowest
-        self.assertEqual(defaults.recommended(None, 26, 16)['gptkDLSSQuality'], 'ultra_performance')
-
-    def test_ray_tracing_starts_off_with_8_gb_or_less(self):
-        for memory, rtx in ((8, False), (7.9, False), (8.1, True), (16, True), (None, True)):
-            for version in (26, 27, 28):
-                chosen = defaults.recommended(4, version, memory)
-                self.assertEqual((chosen['gptk3RayTracing'], chosen['gptk4RayTracing'], chosen['fexRayTracing']),
-                                 (rtx, rtx, rtx), (memory, version))
-                # DLSS stays as chosen; Minecraft offers it only with ray tracing
-                self.assertTrue(chosen['gptkDLSS'] and chosen['fexDLSS'])
+        self.assertEqual(defaults.recommended(None, 26)['gptkDLSSQuality'], 'ultra_performance')
 
     def profile(self):
         temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
@@ -61,39 +50,49 @@ class DefaultsTests(unittest.TestCase):
     def test_a_new_profile_follows_them_and_keeps_following_once_it_has_a_settings_file(self):
         identifier = self.profile(); self.mac(3, 26)
         self.assertFalse(graphics.settings_path(identifier).exists())
-        self.assertTrue(gptk.enabled(identifier))
-        self.assertEqual(gptk_dlss.quality(identifier), 'ultra_performance')
-        self.assertTrue(gptk.ray_tracing(identifier, 'd3dmetal'))
-        self.assertTrue(gptk.ray_tracing(identifier, 'd3dmetal-gptk3'))
-        # FEX, when the player picks it before macOS 28
+        self.assertEqual(graphics.read_backend(identifier), 'dxmt')
         self.assertEqual(graphics.read_fex_backend(identifier), 'fex-mullion')
-        self.assertTrue(fex.enabled(identifier, 'rtx'))
-        self.assertTrue(fex.enabled(identifier, 'dlss'))
-        self.assertEqual(fex.quality(identifier), 'ultra_performance')
+        for lane in ('mullion', 'fex'):
+            self.assertFalse(fex.enabled(identifier, 'rtx', lane))
+            self.assertFalse(fex.enabled(identifier, 'dlss', lane))
+            self.assertEqual(fex_metalfx.scale(identifier, lane), '1.5')
+        self.assertFalse(gptk.enabled(identifier))
+        self.assertFalse(gptk.ray_tracing(identifier, 'd3dmetal'))
+        self.assertFalse(gptk.ray_tracing(identifier, 'd3dmetal-gptk3'))
+        self.assertEqual(gptk.scale(identifier), '1.5')
+        self.assertEqual(gptk_dlss.quality(identifier), 'ultra_performance')
         graphics.save_settings(identifier, {'highDPI': True})
         self.assertIs(graphics.read_settings(identifier)[defaults.AUTOMATIC], True)
-        self.assertEqual(gptk_dlss.quality(identifier), 'ultra_performance')
-        self.assertTrue(gptk.enabled(identifier))
+        self.assertEqual(graphics.read_backend(identifier), 'dxmt')
+        self.assertEqual(fex_metalfx.scale(identifier, 'mullion'), '1.5')
 
     def test_the_players_own_choice_wins(self):
         identifier = self.profile(); self.mac(6, 27)
         self.assertEqual(gptk_dlss.quality(identifier), 'performance')
-        gptk.save(identifier, False)
+        graphics.save_backend(identifier, 'd3dmetal')
+        gptk.save(identifier, True)
         gptk_dlss.save_quality(identifier, 'balanced')
-        gptk.save_ray_tracing(identifier, 'd3dmetal', False)
-        self.assertFalse(gptk.enabled(identifier))
+        gptk.save_ray_tracing(identifier, 'd3dmetal', True)
+        fex.save(identifier, 'rtx', True, 'mullion')
+        fex_metalfx.save(identifier, 'off', 'mullion')
+        self.assertEqual(graphics.read_backend(identifier), 'd3dmetal')
+        self.assertTrue(gptk.enabled(identifier))
+        # turning DLSS on turns GPTK's spatial upscaling off
+        self.assertEqual(gptk.scale(identifier), 'off')
         self.assertEqual(gptk_dlss.quality(identifier), 'balanced')
-        self.assertFalse(gptk.ray_tracing(identifier, 'd3dmetal'))
-        self.assertTrue(gptk.ray_tracing(identifier, 'd3dmetal-gptk3'))
+        self.assertTrue(gptk.ray_tracing(identifier, 'd3dmetal'))
+        self.assertFalse(gptk.ray_tracing(identifier, 'd3dmetal-gptk3'))
+        self.assertTrue(fex.enabled(identifier, 'rtx', 'mullion'))
+        self.assertEqual(fex_metalfx.scale(identifier, 'mullion'), 'off')
+        self.assertEqual(fex_metalfx.scale(identifier, 'fex'), '1.5')
 
     def test_macos_28_starts_on_fex_with_mullion(self):
         identifier = self.profile(); self.mac(1, 28)
+        self.assertEqual(defaults.recommended()['engine'], 'metalsharp-fex')
         self.assertEqual(graphics.read_fex_backend(identifier), 'fex-mullion')
-        self.assertTrue(fex.enabled(identifier, 'rtx'))
-        self.assertTrue(fex.enabled(identifier, 'dlss'))
-        self.assertEqual(fex.quality(identifier), 'performance')
-        # Rosetta's Mullion lane has no automatic defaults
-        self.assertFalse(fex.enabled(identifier, 'rtx', 'mullion'))
+        self.assertFalse(fex.enabled(identifier, 'rtx'))
+        self.assertFalse(fex.enabled(identifier, 'dlss'))
+        self.assertEqual(fex_metalfx.scale(identifier), '1.5')
 
     def test_a_profile_with_settings_from_before_keeps_the_defaults_it_had(self):
         identifier = self.profile(); self.mac(1, 28)
@@ -102,6 +101,7 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual(gptk_dlss.quality(identifier), 'quality')
         self.assertFalse(gptk.ray_tracing(identifier, 'd3dmetal'))
         self.assertEqual(graphics.read_fex_backend(identifier), 'fex-vkd3d')
+        self.assertEqual(fex_metalfx.scale(identifier, 'mullion'), 'off')
         self.assertFalse(fex.enabled(identifier, 'dlss'))
         graphics.save_settings(identifier, {'highDPI': False})
         self.assertNotIn(defaults.AUTOMATIC, graphics.read_settings(identifier))
@@ -125,24 +125,25 @@ class DefaultsTests(unittest.TestCase):
         default = profiles.DATA / 'default/prefixes/mcsoda-x64'
         default.mkdir(parents=True)
         (default / 'system.reg').write_text('WINE REGISTRY Version 2\n')
-        self.assertTrue(gptk.enabled(played))
+        self.assertEqual(graphics.read_backend(played), 'dxmt')
         self.assertEqual(sorted(defaults.keep_existing_defaults(profiles.DATA)), sorted(['default', played]))
         # played without a saved setting: the defaults it always had, and a first save keeps them
+        self.assertEqual(graphics.read_backend(played), graphics.default_backend())
         self.assertFalse(gptk.enabled(played))
         self.assertFalse(gptk.ray_tracing(played, 'd3dmetal'))
         self.assertEqual(graphics.read_fex_backend(played), 'fex-vkd3d')
         self.assertFalse(fex.enabled(played, 'dlss'))
         graphics.save_settings(played, {'highDPI': True})
-        self.assertFalse(gptk.enabled(played))
-        self.assertFalse(gptk.enabled('default'))
+        self.assertEqual(graphics.read_backend(played), graphics.default_backend())
+        self.assertEqual(graphics.read_backend('default'), graphics.default_backend())
         # not played yet, or already following them: the automatic defaults
-        self.assertTrue(gptk.enabled(unplayed))
-        self.assertTrue(gptk.enabled(chosen))
+        self.assertEqual(graphics.read_backend(unplayed), 'dxmt')
+        self.assertEqual(graphics.read_backend(chosen), 'dxmt')
         # once only: a profile played from now on, without a saved setting, keeps following them
         self.played(unplayed)
         self.assertEqual(defaults.keep_existing_defaults(profiles.DATA), [])
         self.assertFalse(graphics.settings_path(unplayed).exists())
-        self.assertTrue(gptk.enabled(unplayed))
+        self.assertEqual(graphics.read_backend(unplayed), 'dxmt')
 
     def test_reset_launcher_keeps_the_record_that_profiles_were_settled(self):
         import launcher_profile_lifecycle as lifecycle

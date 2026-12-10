@@ -19,11 +19,11 @@ enum SettingsHelp {
     static let rosettaRenderers = """
     A renderer turns Minecraft’s DirectX graphics into Metal, the Mac’s graphics system. Each profile keeps its own, from the next launch.
 
-    GPTK 4 is Apple’s Game Porting Toolkit 4. It needs macOS 27 or later, where it’s the default. Ray tracing on it is experimental. If menus look purple or see-through, keep Use Metal 3 fallback on.
+    GPTK 4 is Apple’s Game Porting Toolkit 4. It needs macOS 27 or later. Ray tracing on it is experimental. If menus look purple or see-through, keep Use Metal 3 fallback on.
 
-    GPTK 3 is Apple’s Game Porting Toolkit 3. It needs macOS 15.4 or later and is the default on macOS 15 to 26. Ray-traced worlds have rendered on it longest.
+    GPTK 3 is Apple’s Game Porting Toolkit 3. It needs macOS 15.4 or later. Ray-traced worlds have rendered on it longest.
 
-    Mullion is Blockintosh’s own DirectX 12 and 11 renderer on Metal, for macOS 15 or later, with ray tracing, DLSS and MetalFX upscaling. It’s experimental and can use a lot of memory; try it when a GPTK doesn’t work for you.
+    Mullion is Blockintosh’s own DirectX 12 and 11 renderer on Metal, for macOS 15 or later, with ray tracing, DLSS and MetalFX upscaling. New profiles start on it. It’s experimental: if Minecraft won’t start, try a GPTK.
 
     A greyed-out button means this Mac doesn’t meet that renderer’s macOS requirement, or its files are missing.
     """
@@ -31,7 +31,7 @@ enum SettingsHelp {
     static let fexRenderers = """
     A renderer turns Minecraft’s DirectX graphics into Metal, the Mac’s graphics system. Each profile keeps its own, from the next launch. Both FEX renderers need macOS 15 or later.
 
-    Mullion is Blockintosh’s own DirectX 12 renderer on Metal. New profiles start on it on FEX. It’s experimental and can use a lot of memory: if Minecraft runs out of memory or won’t start, try VKD3D-Proton.
+    Mullion is Blockintosh’s own DirectX 12 renderer on Metal. New profiles start on it on FEX. It’s experimental: if Minecraft won’t start, try VKD3D-Proton.
 
     VKD3D-Proton turns DirectX 12 into Vulkan, which MoltenVK runs on Metal. Profiles from earlier Blockintosh versions keep it on FEX until you change it.
 
@@ -97,7 +97,7 @@ enum SettingsHelp {
 
     Minecraft always asks for Quality with ray tracing, so Blockintosh uses this choice whichever mode the game asks for. On GPTK, any choice but Quality loads a small Blockintosh DLL into the game to set it, the same way DLL injection does.
 
-    New profiles start at Ultra Performance on M1 to M4 Macs and Performance on M5 and later on Rosetta; on FEX, Performance on macOS 28 and later and Ultra Performance before. Applies with DLSS on, from the next launch.
+    DLSS starts off in new profiles. Turned on, it starts at Ultra Performance on M1 to M4 Macs and Performance on M5 and later. Applies with DLSS on, from the next launch.
     """
 
     static let spatial = """

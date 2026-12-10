@@ -43,19 +43,19 @@ struct RuntimeSettingsView: View {
     private var graphicsNote: String {
         switch model.graphicsBackend {
         case "d3dmetal-gptk3":
-            return "Apple’s Game Porting Toolkit 3, with ray tracing and DLSS. The default on macOS 15 to 26; needs macOS 15.4 or later."
+            return "Apple’s Game Porting Toolkit 3, with ray tracing and DLSS; needs macOS 15.4 or later."
         case "dxmt":
-            return "Blockintosh’s own DirectX 12 and 11 renderer on Metal, with ray tracing and DLSS, for macOS 15 or later. Experimental: memory use can be high. Try it if GPTK doesn’t work for you."
+            return "Blockintosh’s own DirectX 12 and 11 renderer on Metal, with ray tracing and DLSS, for macOS 15 or later. New profiles start on it. Experimental: try GPTK if Minecraft won’t start."
         case "fex-vkd3d":
             return "Runs DirectX 12 through Vulkan and MoltenVK. Profiles from earlier Blockintosh versions use it on FEX; new profiles start on Mullion."
         case "fex-mullion":
-            return "Blockintosh’s own DirectX 12 renderer on Metal. New profiles start on it on FEX. Experimental: memory use can be high; try VKD3D-Proton if Minecraft won’t start."
+            return "Blockintosh’s own DirectX 12 renderer on Metal. New profiles start on it on FEX. Experimental: try VKD3D-Proton if Minecraft won’t start."
         case "intel-dxvk":
             return "DXVK runs Minecraft on DirectX 11 through Vulkan and MoltenVK, on any Intel Mac GPU. It is the default renderer for Intel Macs."
         case "intel-vkd3d":
             return "VKD3D-Proton runs Minecraft on DirectX 12 through MetalVulkan's MoltenVK. Experimental; it needs an AMD Radeon GPU (Intel graphics have no DirectX 12 here). Use DXVK if it doesn't start."
         default:
-            return "Apple’s Game Porting Toolkit 4, with ray tracing and DLSS. The default on macOS 27 and later; needs macOS 27."
+            return "Apple’s Game Porting Toolkit 4, with ray tracing and DLSS; needs macOS 27."
         }
     }
 

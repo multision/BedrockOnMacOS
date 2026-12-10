@@ -49,7 +49,8 @@ AUTOMATIC_SHARPNESS = {'1.5': '0', '1.75': '10', '2': '15'}
 
 def scale(identifier):
     import launcher_graphics as graphics
-    value = graphics.read_settings(identifier).get(SCALE_SETTING, 'off')
+    import launcher_defaults
+    value = launcher_defaults.value(identifier, SCALE_SETTING, 'off')
     if value not in SCALES:
         raise ValueError('GPTK MetalFX scale must be off, 1.5, 1.75 or 2.')
     return value

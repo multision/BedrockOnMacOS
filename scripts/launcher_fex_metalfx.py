@@ -4,6 +4,7 @@ import subprocess
 
 import launcher_graphics as graphics
 import launcher_fex_features as features
+import launcher_defaults
 
 SCALES = ('off', '1.5', '1.75', '2')
 FANLESS_FEX_SCALE = '1.5'
@@ -48,7 +49,7 @@ def validate(scale):
 
 
 def scale(identifier, lane='fex'):
-    return validate(graphics.read_settings(identifier).get(features.setting(lane, 'scale'), 'off'))
+    return validate(launcher_defaults.value(identifier, features.setting(lane, 'scale'), 'off'))
 
 
 def save(identifier, value, lane='fex'):
