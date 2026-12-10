@@ -60,6 +60,7 @@ def run_lane(lane, args):
     env = dict(os.environ, BOM_DATA_DIR=str(args.data / 'data'), BOM_METAL_PERFORMANCE_TRACE='1')
     # Xodus starts wine-handoff.py through PATH's python3: this one, as the app's own launches do
     env['PATH'] = str(Path(sys.executable).parent) + os.pathsep + env.get('PATH', '')
+    env.update(item.split('=', 1) for item in args.env)
     prefix = args.data / ('pfx-' + arch + '-' + graphics)
     command = [sys.executable, '-B', str(ROOT / 'scripts/launch-experiment.py'), *engine_args,
                '--game-dir', str(args.game_dir), '--prefix', str(prefix), '--graphics', graphics]
@@ -130,6 +131,8 @@ def main():
     parser.add_argument('--data', type=Path, required=True, help='Data folder and prefixes for these runs only')
     parser.add_argument('--lane', action='append', choices=sorted(LANES), help='Default: every lane')
     parser.add_argument('--seconds', type=int, default=120)
+    parser.add_argument('--env', action='append', default=[], metavar='KEY=VALUE',
+                        help='An environment variable for the launch, such as MULLION_CONFIG=dxgi.maxDeviceMemory=2048')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     args.data = args.data.resolve()
