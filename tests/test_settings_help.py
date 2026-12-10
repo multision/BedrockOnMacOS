@@ -34,7 +34,7 @@ class SettingsHelpTests(unittest.TestCase):
         rows = re.findall(r'^\| macOS (\d+)[^|]*\| (Rosetta|FEX) \| ([^|]+) \| On \| On', GUIDE, re.M)
         self.assertEqual(len(rows), 3)
         for version, runtime, renderer in rows:
-            chosen = defaults.recommended(chip=4, version=int(version))
+            chosen = defaults.recommended(chip=4, version=int(version), memory=16)
             fex = chosen['engine'] == 'metalsharp-fex'
             self.assertEqual(runtime, 'FEX' if fex else 'Rosetta', version)
             backend = chosen['fexGraphicsBackend'] if fex else chosen['graphicsBackend']

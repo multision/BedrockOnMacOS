@@ -38,6 +38,8 @@ had.
 | macOS 27 | Rosetta | GPTK 4 | On | On |
 | macOS 28 and later | FEX | Mullion | On | On, at Performance |
 
+On a Mac with 8 GB of memory or less, ray tracing starts off: it needs a lot
+of the memory macOS and Minecraft share. You can still turn it on.
 On Rosetta, DLSS starts at Ultra Performance on M1 to M4 Macs and at
 Performance on M5 and later. Someone who switches to FEX before macOS 28 gets
 Mullion with ray tracing and DLSS at Ultra Performance. The Metal performance

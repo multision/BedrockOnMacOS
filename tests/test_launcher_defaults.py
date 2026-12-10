@@ -30,15 +30,24 @@ class DefaultsTests(unittest.TestCase):
         for chip in (1, 2, 3, 4, 5, 6):
             quality = 'performance' if chip >= 5 else 'ultra_performance'
             for version in (15, 26):
-                self.assertEqual(defaults.recommended(chip, version),
+                self.assertEqual(defaults.recommended(chip, version, 16),
                                  {**rosetta, 'graphicsBackend': 'd3dmetal-gptk3', 'gptkDLSSQuality': quality})
-            self.assertEqual(defaults.recommended(chip, 27),
+            self.assertEqual(defaults.recommended(chip, 27, 16),
                              {**rosetta, 'graphicsBackend': 'd3dmetal', 'gptkDLSSQuality': quality})
             for version in (28, 29):
-                chosen = defaults.recommended(chip, version)
+                chosen = defaults.recommended(chip, version, 16)
                 self.assertEqual({key: chosen[key] for key in fex}, fex)
         # a chip that is not an M-series one is treated as the slowest
-        self.assertEqual(defaults.recommended(None, 26)['gptkDLSSQuality'], 'ultra_performance')
+        self.assertEqual(defaults.recommended(None, 26, 16)['gptkDLSSQuality'], 'ultra_performance')
+
+    def test_ray_tracing_starts_off_with_8_gb_or_less(self):
+        for memory, rtx in ((8, False), (7.9, False), (8.1, True), (16, True), (None, True)):
+            for version in (26, 27, 28):
+                chosen = defaults.recommended(4, version, memory)
+                self.assertEqual((chosen['gptk3RayTracing'], chosen['gptk4RayTracing'], chosen['fexRayTracing']),
+                                 (rtx, rtx, rtx), (memory, version))
+                # DLSS stays as chosen; Minecraft offers it only with ray tracing
+                self.assertTrue(chosen['gptkDLSS'] and chosen['fexDLSS'])
 
     def profile(self):
         temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)

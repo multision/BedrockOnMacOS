@@ -4,6 +4,7 @@
     macOS 27         Rosetta, GPTK 4, ray tracing on, DLSS on
     macOS 28 and up  FEX, Mullion, ray tracing on, DLSS at Performance
 
+On a Mac with 8 GB of memory or less, ray tracing starts off: its buffers share that memory with macOS and the game.
 On Rosetta, DLSS renders at Ultra Performance on M1 to M4 and at Performance on M5 and later. A player who picks FEX
 before macOS 28 gets Mullion, ray tracing on and DLSS at Ultra Performance. The Metal performance HUD starts off. The app picks the runtime and the HUD (LauncherModel); everything else is a profile setting, read here.
 
@@ -28,6 +29,8 @@ FEX_FIRST_MACOS = 28
 GPTK4_MACOS = 27
 # DLSS at Performance from this generation of Apple silicon; Ultra Performance below it
 PERFORMANCE_GENERATION = 5
+# Ray tracing starts off on a Mac with this much memory or less (GiB)
+RAY_TRACING_MEMORY_GIB = 8
 # In the data folder once keep_existing_defaults has run; Reset launcher keeps it (launcher_profile_lifecycle)
 SETTLED = 'automatic-defaults-settled.json'
 
@@ -39,6 +42,17 @@ def brand():
                               timeout=5).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ''
+
+
+@lru_cache(maxsize=None)
+def memory_gib():
+    """This Mac's memory in GiB, or None when it can't be read."""
+    try:
+        value = subprocess.run(['/usr/sbin/sysctl', '-n', 'hw.memsize'], capture_output=True, text=True,
+                               timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return int(value) / 2**30 if value.isdigit() else None
 
 
 def generation(name=None):
@@ -66,14 +80,17 @@ def fex_first(version=None):
     return (macos() if version is None else version) >= FEX_FIRST_MACOS
 
 
-def recommended(chip=THIS_MAC, version=None):
+def recommended(chip=THIS_MAC, version=None, memory=THIS_MAC):
     """Every automatic default for a Mac, by profile setting; 'engine' and 'metalHUD' are the app's own."""
     version = macos() if version is None else version
+    memory = memory_gib() if memory is THIS_MAC else memory
     fex = fex_first(version)
+    # Unknown memory counts as enough, as before
+    rtx = memory is None or memory > RAY_TRACING_MEMORY_GIB
     return {'engine': 'metalsharp-fex' if fex else 'mcsoda-x64', 'metalHUD': False,
             'graphicsBackend': 'd3dmetal' if version >= GPTK4_MACOS else 'd3dmetal-gptk3',
-            'gptk3RayTracing': True, 'gptk4RayTracing': True, 'gptkDLSS': True, 'gptkDLSSQuality': dlss_quality(chip),
-            'fexGraphicsBackend': 'fex-mullion', 'fexRayTracing': True, 'fexDLSS': True,
+            'gptk3RayTracing': rtx, 'gptk4RayTracing': rtx, 'gptkDLSS': True, 'gptkDLSSQuality': dlss_quality(chip),
+            'fexGraphicsBackend': 'fex-mullion', 'fexRayTracing': rtx, 'fexDLSS': True,
             'fexDLSSQuality': 'performance' if fex else 'ultra_performance'}
 
 
