@@ -58,6 +58,8 @@ def run_lane(lane, args):
     out.mkdir(parents=True, exist_ok=True)
     log_path = out / 'launch.log'
     env = dict(os.environ, BOM_DATA_DIR=str(args.data / 'data'), BOM_METAL_PERFORMANCE_TRACE='1')
+    # Xodus starts wine-handoff.py through PATH's python3: this one, as the app's own launches do
+    env['PATH'] = str(Path(sys.executable).parent) + os.pathsep + env.get('PATH', '')
     prefix = args.data / ('pfx-' + arch + '-' + graphics)
     command = [sys.executable, '-B', str(ROOT / 'scripts/launch-experiment.py'), *engine_args,
                '--game-dir', str(args.game_dir), '--prefix', str(prefix), '--graphics', graphics]
