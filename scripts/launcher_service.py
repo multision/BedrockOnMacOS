@@ -25,6 +25,7 @@ import launcher_enhancements as enhancements
 import launcher_levilamina as levilamina
 import launcher_levimc_mods as levimc_mods
 import launcher_dll_injection as dll_injection
+import launcher_dll_clients as dll_clients
 import launcher_metalsharp as metalsharp
 import launcher_fex_metalfx as fex_metalfx
 import launcher_fex_features as fex_features
@@ -455,7 +456,8 @@ def main():
     for name in ('enhancements-status', 'enhancement-install', 'enhancement-remove', 'enhancement-tune', 'enhancement-folder',
                  'enhancement-enable', 'enhancement-mod-install', 'enhancement-mod-remove', 'enhancement-mod-candidates',
                  'enhancement-dll-add', 'enhancement-dll-remove', 'enhancement-dll-setting', 'enhancement-levilamina-versions',
-                 'enhancement-mod-library', 'enhancement-mod-library-install'):
+                 'enhancement-mod-library', 'enhancement-mod-library-install',
+                 'enhancement-dll-client-catalogue', 'enhancement-dll-client-check-update', 'enhancement-dll-client-install'):
         enhancement = commands.add_parser(name)
         enhancement.add_argument('--game-dir', type=Path, required=True)
         if name in ('enhancement-install', 'enhancement-remove', 'enhancement-enable'):
@@ -482,6 +484,12 @@ def main():
                                      help="check GitHub for new releases: when the index is older than six hours (auto)")
         if name == 'enhancement-dll-add':
             enhancement.add_argument('--source', type=Path, required=True, help='A 64-bit Windows .dll')
+        if name == 'enhancement-dll-client-install':
+            enhancement.add_argument('--client', choices=tuple(dll_clients.CLIENTS), required=True,
+                                     help="Download a client DLL from its own release page into DLL injection")
+        if name == 'enhancement-dll-client-check-update':
+            enhancement.add_argument('--refresh', choices=('auto', 'force'), default='auto',
+                                     help='check the clients\' release pages again: when the last check is over an hour old (auto)')
         if name in ('enhancement-dll-remove', 'enhancement-dll-setting'):
             enhancement.add_argument('--dll', required=name == 'enhancement-dll-remove')
         if name == 'enhancement-dll-setting':
@@ -817,6 +825,11 @@ def main():
         receipt = enhancements.root_for(prefix, game, 'levilamina') / 'receipt.json'
         installed = enhancements.read_json(receipt).get('version') if receipt.is_file() and not receipt.is_symlink() else None
         print(json.dumps(levilamina.versions(index, selected_game['version'], installed, error)))
+    elif args.command in ('enhancement-dll-client-catalogue', 'enhancement-dll-client-check-update'):
+        # Latite and Flarial for DLL injection: the catalogue reads the last check, check-update asks their release
+        # pages (no operation lock: nothing in the profile changes)
+        refresh = args.refresh if args.command == 'enhancement-dll-client-check-update' else 'never'
+        print(json.dumps(dll_clients.catalogue(prefix, game, selected_game.get('packageVersion'), refresh)))
     elif args.command == 'enhancement-folder':
         folder = enhancements.root_for(prefix, game, 'levilamina') / 'payload/mods'
         if not (folder / 'LeviLamina/manifest.json').is_file():
@@ -1234,6 +1247,8 @@ def main():
                 dll_injection.add(prefix, game, args.source)
             elif args.command == 'enhancement-dll-remove':
                 dll_injection.remove(prefix, game, args.dll)
+            elif args.command == 'enhancement-dll-client-install':
+                dll_clients.install(prefix, game, args.client, selected_game.get('packageVersion'))
             elif args.command == 'enhancement-dll-setting':
                 if args.enabled is None and args.delay is None and args.dll_enabled is None and args.directx11 is None:
                     raise ValueError('Choose a DLL injection setting.')
