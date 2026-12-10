@@ -215,6 +215,33 @@ the game-host routing variables. It waits up to 240 seconds for
 on a remote thread. Activity shows one line per DLL (loaded, or why not); the
 helper is stopped when the game exits. A failed injection never stops the game.
 
+### Get Latite, Get Flarial
+
+`scripts/launcher_dll_clients.py` downloads two client DLLs from their own
+release pages and adds them through the same path as Add DLL…, recording where
+each came from (`source` in `settings.json`). Blockintosh hosts no copies.
+
+- Latite: the latest release of github.com/LatiteClient/Latite (`Latite.dll`),
+  checked against the SHA-256 digest GitHub publishes for the asset.
+- Flarial Release: `cdn.flarial.xyz/dll/latest.dll`, checked against
+  `dll_hashes.json`'s `Release` hash, as Flarial's own launcher does.
+
+Only those URLs, and the GitHub asset storage a release download redirects to,
+are fetched; any other host or redirect is refused. A download whose hash
+doesn't match is not installed. The page checks for updates at most once an
+hour (`dll-clients.json` in the launcher's data folder) and offers Update when
+the published hash differs from the installed DLL's.
+
+Each client says which Minecraft builds it supports: Flarial in
+`cdn.flarial.xyz/launcher/Versions.json` (`1.26.70` covers 1.26.70–1.26.79, as
+its launcher reads it), Latite through the `LatiteGetSupportedMinecraftVersion`
+export, read from the DLL without running it when its code has the shape
+Latite's releases have (`1.26.4x`). A build outside the list gets a warning;
+installing is never blocked. Flarial's beta and v3 need a signed-in Flarial
+account, whose token its launcher hands to the DLL, so they are not offered.
+Blueberry, Vesper and Onix are left out: no official public download for them
+was found.
+
 ### Client DLLs and DirectX 11
 
 Client DLLs (Vesper, Latite and the like) draw their menus by hooking the
