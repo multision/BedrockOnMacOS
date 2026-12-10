@@ -234,6 +234,26 @@ class FEXMetalFXTests(unittest.TestCase):
         self.assertEqual(env[metalfx.ENVIRONMENT], metalfx.FANLESS_FEX_SCALE)
         self.assertEqual(env[features.ENVIRONMENT['dlss']], '0')
 
+    def test_fanless_air_keeps_spatial_upscaling_with_ray_tracing_unless_dlss_is_on(self):
+        for dlss, scale, dlss_env in ((False, metalfx.FANLESS_FEX_SCALE, '0'), (True, 'off', '1')):
+            settings = {'fexRayTracing': True, 'fexDLSS': dlss, 'fexMetalFXScale': 'off'}
+            with self.subTest(dlss=dlss), patch.object(graphics, 'read_settings', return_value=settings), \
+                    patch.object(metalfx, 'fanless_macbook_air', return_value=True):
+                env = {}
+                with contextlib.redirect_stdout(io.StringIO()):
+                    metalfx.configure_launch('default', env, 'fex-mullion')
+                self.assertEqual(env[metalfx.ENVIRONMENT], scale)
+                self.assertEqual(env[features.ENVIRONMENT['dlss']], dlss_env)
+                self.assertEqual(env[features.ENVIRONMENT['rtx']], '1')
+        # a Mac with a fan still swaps the spatial scaler for DLSS whenever ray tracing is on
+        settings = {'fexRayTracing': True, 'fexDLSS': False, 'fexMetalFXScale': 'off'}
+        with patch.object(graphics, 'read_settings', return_value=settings), \
+                patch.object(metalfx, 'fanless_macbook_air', return_value=False):
+            env = {}
+            with contextlib.redirect_stdout(io.StringIO()):
+                metalfx.configure_launch('default', env, 'fex-vkd3d')
+        self.assertEqual((env[metalfx.ENVIRONMENT], env[features.ENVIRONMENT['dlss']]), ('off', '1'))
+
     def test_mullion_lanes_stage_the_signed_core_ngx_checks(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(features.metalsharp, 'installed_root', return_value=Path(folder)):
             root = Path(folder)

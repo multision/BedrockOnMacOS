@@ -10,6 +10,9 @@ game's own Wine and prefix. It waits for Minecraft.Windows.exe, waits the chosen
 delay, then loads each enabled DLL in order with LoadLibraryW on a remote
 thread. The helper reports one line per DLL; nothing else is recorded.
 
+Get Latite and Get Flarial (launcher_dll_clients) download a client from its own release page and add it here, with
+where it came from recorded beside it.
+
 Client DLLs (Vesper, Latite and the like) draw their menus by hooking the game's renderer. The hidden window they
 make to find it hung Blockintosh Wine 7.0 (#37; patches/blockintosh-wine). They draw with DirectX 11, and under
 DirectX 12 through D3D11On12, which D3DMetal has not: the game runs but the client's menu never shows. On a GPTK
@@ -74,7 +77,20 @@ def _settings(folder):
             'delaySeconds': delay if delay in DELAYS else DEFAULT_DELAY,
             'directx11': data.get('directx11') is True,
             'dlls': [{'file': d['file'], 'enabled': d.get('enabled', True) is not False,
-                      'size': d.get('size', 0), 'sha256': d.get('sha256', '')} for d in dlls]}
+                      'size': d.get('size', 0), 'sha256': d.get('sha256', ''),
+                      **({'source': source} if (source := _source(d.get('source'))) else {})} for d in dlls]}
+
+
+def _source(value):
+    """Where a client DLL Blockintosh downloaded came from (launcher_dll_clients), so the list can say so and offer
+    its updates; None for the player's own DLLs."""
+    if not isinstance(value, dict) or not isinstance(value.get('client'), str):
+        return None
+    source = {key: value[key] for key in ('client', 'label', 'version', 'origin', 'sha256')
+              if isinstance(value.get(key), str)}
+    if isinstance(value.get('supports'), list):
+        source['supports'] = [entry for entry in value['supports'] if isinstance(entry, str)]
+    return source
 
 
 def _save(folder, settings):
@@ -113,7 +129,8 @@ def _safe_name(name):
     return stem[:80] + '.dll'
 
 
-def add(prefix, game, source):
+def add(prefix, game, source, client=None):
+    """client: where launcher_dll_clients downloaded this DLL from, recorded with it."""
     source = Path(source)
     if source.suffix.casefold() != '.dll' or not source.is_file() or source.is_symlink():
         raise RuntimeError('Choose a .dll file.')
@@ -129,8 +146,11 @@ def add(prefix, game, source):
     temporary = target.with_name('.' + name + '.partial')
     temporary.write_bytes(data)
     temporary.replace(target)
-    record = {'file': name, 'enabled': True, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
     replaced = any(d['file'] == name for d in settings['dlls'])
+    # a replaced DLL (a client's update) keeps the player's choice to skip it
+    record = {'file': name, 'enabled': all(d['enabled'] for d in settings['dlls'] if d['file'] == name),
+              'size': len(data), 'sha256': hashlib.sha256(data).hexdigest(),
+              **({'source': _source(client)} if _source(client) else {})}
     settings['dlls'] = [record if d['file'] == name else d for d in settings['dlls']] if replaced else settings['dlls'] + [record]
     # the first DLL turns injection on; later ones keep the player's choice
     if not replaced and len(settings['dlls']) == 1:

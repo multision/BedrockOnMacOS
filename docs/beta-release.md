@@ -829,7 +829,7 @@ A disposable McSoda profile reproduced missing registration, passed the repair,
 and reused it on the next setup. Actual Minecraft mouse movement still requires
 an in-game retest; device enumeration alone does not establish live input.
 
-Settings → Performance → HiDPI (Retina resolution) is saved per profile,
+Settings → Display & performance → HiDPI resolution is saved per profile,
 included in profile archives and applied to Release, Preview, Editor and
 shortcuts on the next launch. It sets Wine's HKCU Mac Driver RetinaMode; the
 selected prefix's Wine session restarts when that option changes. Other profile

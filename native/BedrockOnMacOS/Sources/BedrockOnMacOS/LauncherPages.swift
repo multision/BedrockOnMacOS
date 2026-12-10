@@ -4,7 +4,10 @@ struct BuildsPage: View {
     @EnvironmentObject private var model: LauncherModel
     let navigate: (LauncherPage) -> Void
     var body: some View {
-        page.task { if model.catalogue.isEmpty { model.refreshCatalogue() } }
+        page.task { model.refreshCatalogueIfOld() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                if !model.catalogue.isEmpty { model.refreshCatalogueIfOld() }
+            }
     }
     private var page: some View {
         LauncherPageShell(title: "Minecraft builds", subtitle: "\(model.installed.count) installed · shared by all profiles") {
@@ -83,10 +86,13 @@ struct BuildsPage: View {
             }
             ScrollView {
                 VStack(spacing: 3) {
-                    versionRow("latest", title: "Latest from Microsoft Store", tag: nil)
-                    ForEach(Array(model.catalogue.enumerated()), id: \.element.id) { index, build in
+                    // Microsoft's own newest; the numbered list below can be hours behind a release
+                    versionRow("latest", title: "Latest from Microsoft Store", tag: model.edition == "uwp" ? nil : "NEWEST")
+                    ForEach(model.catalogue) { build in
                         let installed = model.installed.contains { $0.edition == model.edition && $0.version == build.version }
-                        versionRow(build.version, title: build.version, tag: installed ? "INSTALLED" : index == 0 ? "NEWEST" : nil)
+                        // Windows 10 Edition's list comes from Windows Update itself, so its top entry is the newest
+                        let newest = model.edition == "uwp" && build.id == model.catalogue.first?.id
+                        versionRow(build.version, title: build.version, tag: installed ? "INSTALLED" : newest ? "NEWEST" : nil)
                     }
                     if model.catalogue.isEmpty && !model.loadingCatalogue {
                         Text("Versions couldn’t be loaded. Refresh to try again.").font(.system(size: 10))
@@ -95,7 +101,13 @@ struct BuildsPage: View {
                 }.padding(4)
             }.frame(height: 196)
                 .background(LauncherTheme.text.opacity(0.03), in: RoundedRectangle(cornerRadius: LauncherLook.radius(12, 4)))
+            if model.edition != "uwp" { LauncherNote(catalogueNote) }
         }
+    }
+    private var catalogueNote: String {
+        let note = "Numbered versions come from a community index and can be a few hours behind a new release. Latest from Microsoft Store comes straight from Microsoft."
+        guard model.catalogueStale, let fetched = model.catalogueFetchedAt else { return note }
+        return "The index couldn’t be reached. This list was saved " + fetched.formatted(date: .abbreviated, time: .shortened) + ". " + note
     }
     private func versionRow(_ value: String, title: String, tag: String?) -> some View {
         let selected = model.downloadVersion == value
@@ -166,8 +178,9 @@ struct SettingsPage: View {
                         RuntimeSettingsView()
                         LauncherPanel(title: "MINECRAFT STARTUP") {
                             LauncherDetail(title: "Applies to", value: model.selectedProfileName + " · " + model.treatmentCacheEditionName)
-                            LauncherToggle(title: "Treatment cache workaround", detail: "For a menu freeze after the first successful launch. Backs up and clears Minecraft’s Flighting and treatments folders before every launch of this profile and edition. Minecraft downloads these caches again.",
-                                           isOn: Binding(get: { model.treatmentCacheWorkaroundEnabled }, set: model.setTreatmentCacheWorkaround))
+                            LauncherToggle(title: "Treatment cache workaround", detail: "Only if Minecraft freezes on its menu after the first launch that worked. Backs up and clears two of Minecraft’s download caches before every launch of this profile and edition; Minecraft downloads them again.",
+                                           isOn: Binding(get: { model.treatmentCacheWorkaroundEnabled }, set: model.setTreatmentCacheWorkaround),
+                                           more: SettingsHelp.treatmentCache)
                                 .disabled(!model.canOperate || !model.supportedRuntime || model.selectedProfile == nil)
                             LauncherAction(title: "Back up & clear caches now", symbol: "arrow.clockwise") { model.clearTreatmentCache() }
                                 .disabled(!model.canOperate || !model.supportedRuntime || model.selectedProfile == nil)
@@ -197,6 +210,12 @@ struct SettingsPage: View {
                             .disabled(!model.canOperate || model.directLaunch)
                         LauncherAction(title: "Open content folder", symbol: "folder") { if let path = model.contentPath { model.reveal(path) } }
                             .disabled(model.contentPath == nil)
+                        LauncherDivider()
+                        LauncherAction(title: "Repair Windows environment", symbol: "wrench.and.screwdriver") { model.repairWindowsEnvironment() }
+                            .disabled(!model.canOperate || model.selectedBuild == nil || model.directLaunch)
+                        LauncherNote("If Minecraft won’t start, for example with “exit 53”, this sets up the selected profile’s Windows files again. Worlds, add-ons, skins, settings and sign-ins are kept. Close Minecraft first.")
+                        LauncherDivider()
+                        StorageCachesView()
                         LauncherDivider()
                         LauncherDetails(title: "Reset launcher") {
                             LauncherAction(title: "Reset settings & sign-out", symbol: "arrow.counterclockwise", role: .destructive) { model.resetLauncher() }
@@ -251,14 +270,15 @@ private struct VideoSettingsView: View {
         LauncherPanel(title: "DISPLAY & PERFORMANCE") {
             // HiDPI is the Wine renderer's resolution: Minecraft for iOS renders at the display's own scale.
             if !isIOS {
-                LauncherToggle(title: "HiDPI resolution", detail: model.automaticMetalFXInput ? "MetalFX manages the rendering resolution automatically and preserves native output." : "Render at Retina resolution. Higher resolution may reduce performance.",
+                LauncherToggle(title: "HiDPI resolution", detail: model.automaticMetalFXInput ? "Set for you while MetalFX spatial upscaling is on (Runtime): it picks the render size and still shows a full-resolution picture." : "Renders at your display’s full Retina resolution: sharper, but harder on the GPU. For this profile, from the next launch.",
                                isOn: Binding(get: { model.highDPI }, set: model.setHighDPI))
-                    .disabled(!model.supportedRuntime || model.automaticMetalFXInput)
+                    .disabled(!model.canOperate || !model.supportedRuntime || model.automaticMetalFXInput)
                 LauncherDivider()
             }
             LauncherToggle(title: "VSync", detail: isIOS
                 ? "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing."
-                : "Match presentation to your display’s refresh rate.", isOn: $proposedVSync).disabled(!available)
+                : "Waits for your display’s refresh so frames don’t tear. Off can lower input delay, but can tear, and with no frame limit uses more power and heat.", isOn: $proposedVSync,
+                more: SettingsHelp.framePacing).disabled(!model.canOperate || !available)
             HStack(alignment: .center, spacing: 20) {
                 Text("Frame limit").font(.system(size: 12, weight: .semibold))
                 Spacer(minLength: 0)
@@ -267,9 +287,12 @@ private struct VideoSettingsView: View {
                     if !limits.contains(proposedFPS) { Text("\(proposedFPS) FPS") }
                 }.fixedSize().frame(width: 150, alignment: .trailing)
                     .accessibilityLabel("Frame limit")
-            }.disabled(!available)
+            }.disabled(!model.canOperate || !available)
+            LauncherNote(isIOS ? "The most frames per second Minecraft for iOS draws. Saved with Apply frame pacing."
+                               : "The most frames per second Minecraft draws. Blockintosh sets Minecraft’s own frame limit to Unlimited and paces frames itself. Saved with Apply frame pacing.")
             LauncherDivider()
-            LauncherToggle(title: "Lower FPS in background", detail: "Caps games when you switch away, to save battery and reduce heat.", isOn: $model.backgroundFrameCap)
+            LauncherToggle(title: "Lower FPS in background", detail: "Runs games at the background limit while you use another app, to save battery and heat. For every profile, from the next launch.", isOn: $model.backgroundFrameCap,
+                           more: SettingsHelp.backgroundCap)
             HStack(spacing: 14) {
                 Text("Background limit").font(.system(size: 12, weight: .semibold))
                 Slider(value: Binding(get: { Double(model.backgroundFPS) }, set: { model.backgroundFPS = Int($0) }),
@@ -278,13 +301,16 @@ private struct VideoSettingsView: View {
             }.accessibilityElement(children: .combine).accessibilityLabel("Background limit")
                 .accessibilityValue("\(model.backgroundFPS) FPS")
                 .disabled(!model.backgroundFrameCap)
+            LauncherNote("Frames per second while a game isn’t the active app. Full speed returns when you switch back.")
+            // Minecraft for iOS paces itself (BlockintoshFramePacing.mm)
+            if !isIOS { LauncherDivider(); PowerSettingsRows() }
             LauncherDivider()
             HStack(spacing: 12) {
                 Button("Apply frame pacing") {
                     if isIOS { ios.setFramePacing(vsync: proposedVSync, fps: proposedFPS) }
                     else { model.applyVideo(vsync: proposedVSync, fps: proposedFPS) }
                 }
-                    .buttonStyle(MintButtonStyle()).disabled(!available || ios.busy)
+                    .buttonStyle(MintButtonStyle()).disabled(!model.canOperate || !available || ios.busy)
                 Text(isIOS ? "iOS" : model.selectedBuild?.edition == "preview" ? "Preview" : model.selectedBuild?.edition == "uwp" ? "Windows 10 (UWP)" : "Release")
                     .font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
             }
@@ -296,11 +322,11 @@ private struct VideoSettingsView: View {
                     LauncherNote("Minecraft for iOS’s own VSync option stays locked on its settings screen; these apply to it instead, on the next launch. With VSync off it runs as fast as this Mac allows, or at the frame limit.")
                     LauncherNote("A frame limit is a ceiling; performance depends on the scene and graphics settings.")
                 } else {
-                    LauncherNote("Settings stay with this profile. HiDPI and Metal 3 apply on the next launch; frame pacing is saved separately for Release and Preview.")
-                    LauncherNote("Close Minecraft before applying. Original options are backed up. A frame limit is a ceiling; performance depends on the scene and graphics settings.")
+                    LauncherNote("HiDPI stays with this profile and applies on the next launch. VSync and the frame limit are saved when you press Apply frame pacing, separately for Release and Preview, and apply on the next launch. Lower FPS in background is for every profile.")
+                    LauncherNote("Close Minecraft before applying. Minecraft’s options file is backed up first. A frame limit is a ceiling; performance depends on the scene and graphics settings.")
                 }
             }
-        }.disabled(!model.canOperate)
+        }
             .onAppear { proposedVSync = currentVSync; proposedFPS = currentFPS }
             .task { if isIOS { await ios.refresh() } }
             .onChange(of: model.videoAvailable) {
@@ -316,7 +342,7 @@ private struct VideoSettingsView: View {
 struct ActivityPage: View {
     @EnvironmentObject private var model: LauncherModel
     var body: some View {
-        LauncherPageShell(title: "Launcher activity", subtitle: "Output from sign-in, installation, and play") {
+        LauncherPageShell(title: "Launcher activity", subtitle: "Output from sign-in, installation, and play", lockBanner: false) {
             Button { model.copyLog() } label: { Label("COPY LOG", systemImage: "doc.on.doc") }.buttonStyle(MintButtonStyle())
             Button { if let path = model.launchLogsPath { model.reveal(path) } } label: {
                 Label("OPEN LAUNCH LOGS", systemImage: "folder")
@@ -328,7 +354,7 @@ struct ActivityPage: View {
                 DashboardSection(title: "LIVE OUTPUT") {
                     DashboardFrame {
                         ScrollView {
-                            Text(model.log.isEmpty ? "Ready when you are.\nLauncher output will appear here." : model.log)
+                            ActivityLogText(log: model.activity)
                                 .font(.system(size: 11, design: .monospaced)).foregroundStyle(LauncherTheme.text.opacity(0.75)).lineSpacing(5)
                                 .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(18)
                         }.frame(height: 360).background(LauncherTheme.surface, in: RoundedRectangle(cornerRadius: LauncherLook.radius(19, 4)))
@@ -400,7 +426,7 @@ struct ExperimentalSettingsView: View {
                     ? "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta (GPTK 4, GPTK 3 or Mullion) or FEX (Mullion) and sign in with the profile’s Xbox account."
                     : "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta and sign in with the profile’s Xbox account.")
                 : "This Blockintosh build doesn’t include the Windows 10 Edition components.",
-                isOn: Binding(get: { model.uwpExperimental }, set: model.setUWPExperimental))
+                isOn: Binding(get: { model.uwpExperimental }, set: model.setUWPExperimental), more: SettingsHelp.uwp)
                 .disabled(!model.canOperate || !model.uwpAvailable)
             LauncherDivider()
             // Minecraft for iOS is arm64: Blockintosh Intel can't run it.

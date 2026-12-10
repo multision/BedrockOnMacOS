@@ -51,7 +51,8 @@ class GraphicsTests(unittest.TestCase):
         self.assertEqual(json.loads(path.read_text()), {'futureSetting': True, 'graphicsBackend': 'd3dmetal'})
         self.assertEqual(metadata.read_bytes(), original)
         self.assertEqual(save.read_bytes(), b'precious legacy data')
-        self.assertEqual(graphics.read_backend(other['id']), 'd3dmetal')
+        # a profile without settings follows the automatic defaults: Mullion
+        self.assertEqual(graphics.read_backend(other['id']), 'dxmt')
         self.assertFalse(graphics.settings_path(other['id']).exists())
         self.assertEqual(profiles.SUPPORTED_ENGINES, ('mcsoda-x64', 'metalsharp-fex'))
         self.assertIn('gamehub-fex', profiles.find_profile(self.profile['id'])['prefixes'])
@@ -343,7 +344,9 @@ class GraphicsTests(unittest.TestCase):
         with mock.patch.object(graphics, 'read_settings', return_value={}):
             env = {'BOM_METALFX_SPATIAL_FACTOR': '2'}
             gptk.configure_launch('default', env, 'd3dmetal')
-            self.assertEqual(env, {'BOM_GPTK_METALFX_SCALE': 'off'})
+            # a profile without a settings file starts at the automatic 1.5x
+            self.assertEqual(env['BOM_GPTK_METALFX_SCALE'], '1.5')
+            self.assertEqual(env['BOM_METALFX_SPATIAL_FACTOR'], '1.5')
 
     def test_gptk_automatic_sharpening_follows_the_scale_and_a_chosen_amount_wins(self):
         import launcher_metalfx as gptk

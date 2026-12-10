@@ -43,6 +43,8 @@ struct BedrockDashboard: View {
                     Image(nsImage: image).resizable().interpolation(.high).scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height).clipped()
                 }
+                // the 3840×1200 banner reaches past its clipped frame for clicks, over the sidebar: it is decorative
+                .allowsHitTesting(false)
                 if edition == "preview" { LauncherTheme.blue.opacity(0.35) }
             } else if !model.selectedPath.isEmpty, LauncherImages.gameArtworkPath(model.selectedPath) != nil {
                 MinecraftArtwork(buildPath: model.selectedPath, violet: edition == "preview")
@@ -50,7 +52,7 @@ struct BedrockDashboard: View {
                 GeometryReader { geometry in
                     Image(nsImage: image).resizable().scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height).clipped()
-                }
+                }.allowsHitTesting(false)
             } else {
                 MinecraftArtwork(violet: edition == "preview")
             }
@@ -95,11 +97,11 @@ struct BedrockDashboard: View {
                             if model.busy {
                                 LauncherProgressRing(symbol: "play.fill", tint: .white, size: 20)
                             }
-                            Text(model.busy ? (model.status.hasPrefix("Starting") ? "STARTING" : "PREPARING") : "PLAY")
+                            Text(model.closingGame(nil) ? "CLOSING…" : model.busy ? (model.status.hasPrefix("Starting") ? "STARTING" : "PREPARING") : "PLAY")
                         }.frame(width: 236, height: 52)
                     }.buttonStyle(PlayButtonStyle())
                         .disabled(!model.canOperate || model.selectedProfile == nil || model.selectedBuild == nil)
-                        .help(model.selectedBuild == nil ? "Install a Minecraft build to play" : "Launch the selected Minecraft build")
+                        .help(model.selectedBuild == nil ? "Install a Minecraft build to play" : model.lockReason ?? "Launch the selected Minecraft build")
                         .keyboardShortcut(.defaultAction)
                 }
                 // The Editor is a Windows Bedrock tool: not offered for an iOS edition build.

@@ -398,8 +398,19 @@ def game_running(game):
     return result.returncode == 0
 
 
-def running_games():
-    """The games running now, for the launcher's Stop buttons (launcher status) and the mods page."""
+def launched_marker(game):
+    """A file there while a game play() started runs: the status poll checks only those games."""
+    return STATE / 'launched' / game
+
+
+def running_games(launched_only=False):
+    """The games running now, for the launcher's Stop buttons (launcher status) and the mods page. launched_only, for
+    the launcher's status poll: only games started from here, or any while Blockintosh's own Steam runs (a game
+    started from Steam itself), as each check is a scan of every process, every few seconds of a Bedrock session."""
+    if launched_only:
+        import launcher_steam
+        steam = launcher_steam.session_running()
+        return [game for game in GAMES if (steam or launched_marker(game).exists()) and game_running(game)]
     return [game for game in GAMES if game_running(game)]
 
 
@@ -967,9 +978,16 @@ def play(game, profile, engine, backend=None, *, metal_hud=False):
               (' (Xbox Game Pass).' if record.get('store') == 'gamepass' else '.'), flush=True)
         command = store.licensed(command, env, profile, record, folder, folder / shipping.parent)
     launcher_quit.consume(prefix)   # forget an earlier quit request
+    launched = launched_marker(game)
+    try:
+        launched.parent.mkdir(parents=True, exist_ok=True)
+        launched.touch()
+    except OSError:
+        pass
     try:
         code = run_streamed(command, env=env, cwd=str(folder / shipping.parent))
     finally:
+        launched.unlink(missing_ok=True)
         if renewal is not None:
             renewal.stop()
         if broker is not None:

@@ -1,17 +1,23 @@
-"""Settings a new player starts with, chosen for the Mac: its Apple silicon generation and its macOS.
+"""Settings a new player starts with.
 
-    macOS 15 to 26   Rosetta, GPTK 3, ray tracing on, DLSS on
-    macOS 27         Rosetta, GPTK 4, ray tracing on, DLSS on
-    macOS 28 and up  FEX, Mullion, ray tracing on, DLSS at Performance
+    macOS 15 to 27   Rosetta, Mullion
+    macOS 28 and up  FEX, Mullion
 
-On Rosetta, DLSS renders at Ultra Performance on M1 to M4 and at Performance on M5 and later. A player who picks FEX
-before macOS 28 gets Mullion, ray tracing on and DLSS at Ultra Performance. The Metal performance HUD starts off. The app picks the runtime and the HUD (LauncherModel); everything else is a profile setting, read here.
+On every Mac, both runtimes start on Mullion, with ray tracing and DLSS off and MetalFX upscaling at 1.5x; so does
+GPTK, for a player who picks it. Measured from the app at Minecraft's main menu (an M6, 1080p), GPTK 4 with ray
+tracing and DLSS on held 3.56 GB of Metal memory, with both off 2.3 GB, and Mullion with both off 1.2 GB: on an 8 GB
+Mac that is the difference between fitting and paging. A player can still turn each on. DLSS, when turned on, renders
+at Ultra Performance on M1 to M4 and at Performance on M5 and later. The Metal performance HUD starts off. The app
+picks the runtime and the HUD (LauncherModel); everything else is a profile setting, read here.
 
 They are defaults only: a setting the player saved always wins. And they are for new players: a profile follows them
 while its launch settings carry AUTOMATIC, which launcher_graphics.save_settings writes into a profile's first
-settings file. A profile whose settings file is older than this keeps the defaults it had.
+settings file. A profile whose settings file is older than this keeps the defaults it had, and so does a profile that
+had been played before this launcher first ran without ever saving a setting (keep_existing_defaults).
 """
 from functools import lru_cache
+import json
+from pathlib import Path
 import platform
 import re
 import subprocess
@@ -25,6 +31,10 @@ FEX_FIRST_MACOS = 28
 GPTK4_MACOS = 27
 # DLSS at Performance from this generation of Apple silicon; Ultra Performance below it
 PERFORMANCE_GENERATION = 5
+# MetalFX spatial upscaling every renderer starts with
+METALFX_SCALE = '1.5'
+# In the data folder once keep_existing_defaults has run; Reset launcher keeps it (launcher_profile_lifecycle)
+SETTLED = 'automatic-defaults-settled.json'
 
 
 @lru_cache(maxsize=None)
@@ -64,12 +74,14 @@ def fex_first(version=None):
 def recommended(chip=THIS_MAC, version=None):
     """Every automatic default for a Mac, by profile setting; 'engine' and 'metalHUD' are the app's own."""
     version = macos() if version is None else version
-    fex = fex_first(version)
-    return {'engine': 'metalsharp-fex' if fex else 'mcsoda-x64', 'metalHUD': False,
-            'graphicsBackend': 'd3dmetal' if version >= GPTK4_MACOS else 'd3dmetal-gptk3',
-            'gptk3RayTracing': True, 'gptk4RayTracing': True, 'gptkDLSS': True, 'gptkDLSSQuality': dlss_quality(chip),
-            'fexGraphicsBackend': 'fex-mullion', 'fexRayTracing': True, 'fexDLSS': True,
-            'fexDLSSQuality': 'performance' if fex else 'ultra_performance'}
+    quality = dlss_quality(chip)
+    return {'engine': 'metalsharp-fex' if fex_first(version) else 'mcsoda-x64', 'metalHUD': False,
+            'graphicsBackend': 'dxmt', 'fexGraphicsBackend': 'fex-mullion',
+            'mullionRayTracing': False, 'mullionDLSS': False, 'mullionDLSSQuality': quality,
+            'mullionMetalFXScale': METALFX_SCALE,
+            'fexRayTracing': False, 'fexDLSS': False, 'fexDLSSQuality': quality, 'fexMetalFXScale': METALFX_SCALE,
+            'gptk3RayTracing': False, 'gptk4RayTracing': False, 'gptkDLSS': False, 'gptkDLSSQuality': quality,
+            'gptkMetalFXScale': METALFX_SCALE}
 
 
 def value(identifier, key, legacy):
@@ -82,3 +94,34 @@ def value(identifier, key, legacy):
     if automatic(settings, graphics.settings_path(identifier).exists()):
         return recommended().get(key, legacy)
     return legacy
+
+
+def keep_existing_defaults(data):
+    """Once per data folder: every profile that has been played (it has a Wine prefix) but has no settings file keeps
+    the defaults it always had. Build 85 gave the automatic ones to any profile without a settings file, so players
+    who had never changed a setting found ray tracing and DLSS on after updating (DLSS's NVIDIA identity on Rosetta,
+    Mullion with both on FEX), with the heat that comes with them. A profile that has not been played yet, and every
+    profile made from now on, follows the automatic defaults as before. Returns the profiles it settled."""
+    data = Path(data)
+    marker = data / SETTLED
+    if marker.exists() or not data.is_dir():
+        return []
+    import launcher_profiles as profiles
+    folders = [data / 'default'] + sorted(path.parent for path in (data / 'profiles').glob('*/profile.json'))
+    settled = []
+    for folder in folders:
+        path = folder / 'launch-settings.json'
+        if folder.is_symlink() or path.exists() or path.is_symlink():
+            continue
+        if any((folder / 'prefixes').glob('*/system.reg')):
+            profiles.atomic_json(path, {AUTOMATIC: False})
+            settled.append(folder.name)
+    profiles.atomic_json(marker, {'settledProfiles': settled})
+    return settled
+
+
+def settle_on_start(data):
+    """keep_existing_defaults for the player's own data, as launcher_transition.check: a development checkout's data
+    belongs to its developer, and tests run without it."""
+    from launcher_paths import USER_STORAGE
+    return keep_existing_defaults(data) if USER_STORAGE else []

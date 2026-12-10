@@ -406,7 +406,8 @@ def read_settings(identifier):
 
 
 def read_backend(identifier):
-    backend = canonical_backend(read_settings(identifier).get('graphicsBackend', default_backend()))
+    import launcher_defaults
+    backend = canonical_backend(launcher_defaults.value(identifier, 'graphicsBackend', default_backend()))
     # Blockintosh Intel and the Apple-silicon app share player data: each keeps to its own renderers
     if (backend in INTEL_BACKENDS) != INTEL:
         return default_backend()

@@ -41,6 +41,31 @@ class NewsTests(unittest.TestCase):
         self.assertEqual(result['id'], 'minecraft-5')
         self.assertEqual(result['sourceUrl'], news.BASE + '/hc/en-us/articles/5')
 
+    def test_drop_changelog_is_dated_and_ordered_by_its_posted_line(self):
+        # 26.70's changelog was drafted on 11 November and posted with the drop on 8 December
+        drop = self.article(70, 'Minecraft: Bedrock Edition 26.70 Changelog', '2026-11-11T16:20:52Z',
+                            body='<p><strong>Posted:</strong>\xa08 December 2026</p><p>' + 'The drop. ' * 10 + '</p>',
+                            edited_at='2026-12-09T08:58:19Z')
+        hotfix = self.article(63, 'Minecraft: Bedrock Edition 26.63 Hotfix Changelog', '2026-11-11T18:38:46Z',
+                              body='<p><strong>Posted: </strong>11 November 2026</p><p>' + 'A hotfix. ' * 10 + '</p>')
+        with patch.object(news, 'fetch_articles', return_value=[hotfix, drop]):
+            result = news.minecraft_article('release')
+        self.assertEqual(result['id'], 'minecraft-70')
+        self.assertEqual(result['publishedAt'], '2026-12-08T12:00:00Z')
+        self.assertEqual(result['summary'], ('The drop. ' * 10).strip())
+        # zero-padded days, entities, no space after the colon
+        self.assertEqual(news.published_at(self.article(date='2026-10-06T15:00:00Z',
+                         body='<p>Posted:&nbsp;06 October 2026</p>')), '2026-10-06T12:00:00Z')
+        self.assertEqual(news.published_at(self.article(date='2026-02-19T09:00:00Z',
+                         body='<p><strong>Posted:</strong>19 February 2026</p>')), '2026-02-19T12:00:00Z')
+
+    def test_changelog_without_a_usable_posted_line_keeps_its_created_date(self):
+        for body in ('<p>No date here.</p>', '<p>Posted: 8 Decembre 2026</p>', '<p>Posted: 31 February 2026</p>',
+                     '<p>Posted: 8 December 2016</p>'):
+            self.assertEqual(news.published_at(self.article(date='2026-11-11T16:20:52Z', body=body)),
+                             '2026-11-11T16:20:52Z', body)
+        self.assertEqual(news.published_at({'body': '<p>Posted: 8 December 2026</p>'}), '2026-12-08T12:00:00Z')
+
     def test_preview_filters_unrelated_articles(self):
         with patch.object(news, 'fetch_articles', return_value=[self.article(), self.article(2, 'Minecraft Beta & Preview - 26.60.30')]):
             self.assertEqual(news.minecraft_article('preview')['id'], 'minecraft-2')

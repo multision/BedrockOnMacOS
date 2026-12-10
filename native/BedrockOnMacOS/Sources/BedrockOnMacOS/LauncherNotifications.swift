@@ -209,12 +209,14 @@ private struct NotificationBell: View {
     /// An update is out and the player hasn't opened the panel yet: the bell swings as if rung.
     var ringing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// False while another app is in front: the bell stops swinging, and stops redrawing at 30 FPS during a game
+    @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
         ZStack {
             Circle().fill(LauncherTheme.frame)
             if ringing && !reduceMotion {
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !appearsActive)) { timeline in
                     bell.rotationEffect(.degrees(Self.swing(at: timeline.date.timeIntervalSinceReferenceDate)), anchor: .top)
                 }
             } else {

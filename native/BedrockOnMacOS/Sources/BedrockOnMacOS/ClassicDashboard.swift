@@ -92,7 +92,7 @@ struct ClassicDashboard: View {
                     // waiting on the launch: Play becomes a red Cancel
                     LaunchCancelButton(cancelling: model.cancellingLaunch(nil), status: model.status, action: model.cancelLaunch)
                 } else if model.busy && !model.running {
-                    LauncherLoadingButton(title: model.status.hasPrefix("Starting") ? "STARTING" : "PREPARING", symbol: "play.fill")
+                    LauncherLoadingButton(title: model.closingGame(nil) ? "CLOSING…" : model.status.hasPrefix("Starting") ? "STARTING" : "PREPARING", symbol: "play.fill")
                 } else if model.running {
                     // The game is open: Play becomes Stop (Cmd+Opt+Q), in red
                     Button(action: model.quitGame) {

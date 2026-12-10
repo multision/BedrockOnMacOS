@@ -27,6 +27,26 @@ struct CatalogueBuild: Codable, Identifiable {
     let version: String
     var id: String { version }
 }
+/// the community index's builds (catalogue --details): when it was fetched, and whether the saved copy stands in
+private struct CatalogueStatus: Decodable {
+    let builds: [CatalogueBuild]
+    let fetchedAt: Double?
+    let stale: Bool
+}
+/// After Builds installs a newer build of the edition the profile plays: ask before moving the profile to it.
+struct BuildSwitchOffer: Identifiable {
+    let profileID: String
+    let profileName: String
+    let build: InstalledBuild
+    let current: String
+    /// Latest found nothing newer: Microsoft still offers this build, which was already installed
+    let alreadyLatest: Bool
+    var id: String { profileID + ":" + build.path }
+    var message: String {
+        (alreadyLatest ? "Microsoft is still offering Minecraft \(build.version) to this account, and it was already installed. " : "")
+            + "\(profileName) still uses \(current). Worlds and settings stay with the profile."
+    }
+}
 struct DeletedBuild: Decodable {
     let path: String
     let version: String
@@ -36,6 +56,10 @@ struct DeletedBuild: Decodable {
 private struct InstalledBuildResult: Decodable {
     let type: String
     let build: InstalledBuild
+}
+private struct AlreadyLatestResult: Decodable {
+    let type: String
+    let version: String
 }
 struct VideoSettings: Codable {
     let available: Bool
@@ -242,6 +266,14 @@ final class LauncherModel: ObservableObject {
     @Published var versionPickerPresented = false
     private var versionChangeContext: (profile: String, previousPath: String, edition: String)?
     private var versionChangeBuild: InstalledBuild?
+    /// Builds' own install (not a profile update): the profile to offer the new build to, and what the backend reported
+    private var buildInstallProfile: String?
+    private var buildInstallResult: InstalledBuild?
+    private var buildInstallAlreadyLatest: String?
+    @Published var buildSwitchOffer: BuildSwitchOffer?
+    @Published var catalogueFetchedAt: Date?
+    @Published var catalogueStale = false
+    private var catalogueLoaded: (edition: String, at: Date)?
     @Published var selectedPath = "" {
         didSet {
             if !preview && !directLaunch {
@@ -383,7 +415,13 @@ final class LauncherModel: ObservableObject {
     /// Whether dungeons-status has answered once, so a Dungeons page doesn't offer DOWNLOAD before it knows
     @Published var dungeonsLoaded = false
     /// The Dungeons and Legends games running now: their Play buttons turn into Stop
-    @Published private(set) var dungeonsRunning: Set<String> = []
+    @Published private(set) var dungeonsRunning: Set<String> = [] {
+        didSet {
+            // as `running` does for Bedrock: an open game's launch can't be cancelled, and a closed one says so
+            if let game = launchGame, dungeonsRunning.contains(game), !oldValue.contains(game) { launchPending = false; gameOpenedAt = Date() }
+            for game in oldValue.subtracting(dungeonsRunning) { gameDidClose(game) }
+        }
+    }
     /// Each Dungeons game's installed mods, and whether the game is running (DungeonsModsPage.swift)
     @Published var dungeonsMods: [String: [InstalledDungeonsMod]] = [:]
     @Published var dungeonsGameRunning: [String: Bool] = [:]
@@ -426,8 +464,14 @@ final class LauncherModel: ObservableObject {
             if running && !oldValue { discordGameStartedAt = discordGameStartedAt ?? Date().timeIntervalSince1970 }
             if !running && oldValue { discordGameStartedAt = nil }
             if running != oldValue { LauncherQuitHotKey.shared.setActive(running) { [weak self] in self?.quitGame() } }
+            // The game is open, so its launch is no longer one to cancel. The launch process outlives the game (it
+            // releases the RAM disk): Play shows CLOSING until it ends (LauncherSession.swift), not Cancel.
+            if running && !oldValue { launchPending = false; gameOpenedAt = Date() }
+            if !running && oldValue { gameDidClose(nil) }
         }
     }
+    /// When the running game was first seen, so a quit can be told from a blip in the status poll
+    var gameOpenedAt: Date?
 
     /// Cmd+Opt+Q while Minecraft runs: stop this profile's Wine session at once, the game and any zombie with it
     func quitGame() {
@@ -435,7 +479,7 @@ final class LauncherModel: ObservableObject {
         appendLog("Quitting Minecraft (Cmd+Opt+Q)…\n")
         Task {
             do { _ = try await backendOutput(["stop-game"]) } catch { self.error = "Could not quit Minecraft: \(error.localizedDescription)" }
-            await refresh()
+            await refreshAfterStop()
         }
     }
     /// The Stop button on a Dungeons or Legends page: every Wine process of the game's prefixes, as its Cmd+Opt+Q
@@ -446,6 +490,7 @@ final class LauncherModel: ObservableObject {
             do { _ = try await backendOutput(["dungeons-stop", "--game", game.rawValue]) }
             catch { self.error = "Could not stop " + game.accessibilityName + ": " + error.localizedDescription }
             dungeonsRunning.remove(game.rawValue)
+            await refreshAfterStop()
         }
     }
     /// The red Cancel on Play while the player waits on a launch. Checks still under way are dropped. Once the launch
@@ -540,7 +585,7 @@ final class LauncherModel: ObservableObject {
     @Published var error: String? {
         didSet {
             guard let error else { errorAdvice = nil; return }
-            errorAdvice = FailureAdvice.recognise(error) ?? seenAdvice
+            errorAdvice = FailureAdvice.recognise(error) ?? FailureAdvice.remembered(for: error) ?? seenAdvice
             seenAdvice = nil
         }
     }
@@ -550,7 +595,13 @@ final class LauncherModel: ObservableObject {
     private var pendingArkeSettingsChange: (context: String, arguments: [String], label: String)?
     private var pendingArkeLaunch: (context: String, arguments: [String], label: String)?
     private var arkeLaunchContext: String { selectedProfileID + "|" + engine + "|" + selectedPath }
-    @Published var log = ""
+    /// Activity's output. It publishes on its own (only Activity watches it), so a chatty launch doesn't redraw
+    /// every page several times a second (LauncherActivityLog.swift).
+    let activity = LauncherActivityLog()
+    var log: String {
+        get { activity.text }
+        set { activity.replace(newValue) }
+    }
     @Published var vsync = true
     @Published var fps = 0
     @Published var videoAvailable = false
@@ -562,6 +613,8 @@ final class LauncherModel: ObservableObject {
     @Published private(set) var launchPending = false
     @Published private(set) var launchGame: String?
     @Published private(set) var cancellingLaunch = false
+    /// The running operation is a game's launch (play or dungeons-play), which lasts until the game has closed
+    @Published private(set) var playOperation = false
     private var launchAttempt = 0
     /// The launch process a Cancel interrupted: its exit is the cancel, not a failure
     private var cancelledLaunch: Process?
@@ -601,7 +654,7 @@ final class LauncherModel: ObservableObject {
         engine = (direct == nil && ![Self.engineID, Self.fexEngineID].contains(requestedEngine)) ||
             (Self.compiledForIntel && requestedEngine == Self.fexEngineID) ? Self.engineID : requestedEngine
         unifiedSignInEnabled = UserDefaults.standard.object(forKey: "unifiedSignInEnabled.v1") as? Bool ?? LauncherRelease.hasUnifiedAuthEngine
-        metalHUD = direct?["metalHUD"] as? Bool ?? UserDefaults.standard.object(forKey: "metalHUD") as? Bool ?? !newPlayer
+        metalHUD = direct?["metalHUD"] as? Bool ?? UserDefaults.standard.object(forKey: "metalHUD") as? Bool ?? false
         verboseLogging = UserDefaults.standard.bool(forKey: "verboseLogging")
         latencyTrace = UserDefaults.standard.bool(forKey: "latencyTrace")
         tripleBuffering = UserDefaults.standard.bool(forKey: "tripleBuffering")
@@ -627,7 +680,7 @@ final class LauncherModel: ObservableObject {
                     await self?.refreshFriends()
                 }
                 self?.updateDiscordPresence()
-                try? await Task.sleep(for: .seconds(5))
+                await self?.waitForNextPoll()
             }
         }
     }
@@ -693,6 +746,8 @@ final class LauncherModel: ObservableObject {
         let cap = backgroundFrameCap ? String(backgroundFPS) : "0"
         env["BOM_METAL_BACKGROUND_FPS"] = cap
         env["BOM_BACKGROUND_FPS"] = cap
+        // and Battery saver, the step-down when the Mac is hot, and full screen at launch
+        env.merge(LauncherPowerSettings.shared.environment) { _, new in new }
         task.environment = env
         return task
     }
@@ -713,6 +768,7 @@ final class LauncherModel: ObservableObject {
             let errorData = errors.fileHandleForReading.readDataToEndOfFile()
             task.waitUntilExit()
             guard task.terminationStatus == 0 else {
+                FailureAdvice.remember(OperationFailure.last(in: data))   // the alert's advice for this error
                 throw NSError(domain: "Backend", code: Int(task.terminationStatus), userInfo: [NSLocalizedDescriptionKey: String(decoding: errorData, as: UTF8.self)])
             }
             return data
@@ -1007,10 +1063,22 @@ final class LauncherModel: ObservableObject {
         Task {
             defer { loadingCatalogue = false }
             do {
-                let builds = try await request(["catalogue", "--edition", channel], as: [CatalogueBuild].self)
-                if channel == edition { catalogue = builds }
+                let result = try await request(["catalogue", "--edition", channel, "--details"], as: CatalogueStatus.self)
+                if channel == edition {
+                    catalogue = result.builds
+                    catalogueFetchedAt = result.fetchedAt.map { Date(timeIntervalSince1970: $0) }
+                    catalogueStale = result.stale
+                    catalogueLoaded = (channel, Date())
+                }
             } catch { self.error = error.localizedDescription }
         }
+    }
+
+    /// The Builds page and app activation: a new release reaches the community index hours after it ships, so a list
+    /// loaded at launch goes out of date while the launcher stays open.
+    func refreshCatalogueIfOld() {
+        if catalogue.isEmpty || catalogueLoaded?.edition != edition
+            || Date().timeIntervalSince(catalogueLoaded?.at ?? .distantPast) >= 600 { refreshCatalogue() }
     }
 
     func versions(for edition: String) async throws -> [CatalogueBuild] {
@@ -1057,6 +1125,7 @@ final class LauncherModel: ObservableObject {
             task.standardError = pipe
             busy = true
             status = label
+            playOperation = ["play", "dungeons-play"].contains(arguments.first ?? "")
             if arguments.first == "play" {
                 discordLaunching = true
                 discordEditor = arguments.contains("--editor")
@@ -1089,9 +1158,11 @@ final class LauncherModel: ObservableObject {
                 return
             }
             let activityOutput = LauncherLogBuffer()
+            let failures = OperationFailureCapture()
             pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
                 let data = handle.availableData
                 guard !data.isEmpty else { handle.readabilityHandler = nil; return }
+                failures.append(data)
                 guard activityOutput.append(data) else { return }
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(100))
@@ -1103,6 +1174,7 @@ final class LauncherModel: ObservableObject {
                     guard let self else { return }
                     self.process = nil
                     self.launchPending = false
+                    self.playOperation = false
                     self.discordLaunching = false
                     self.discordInstalling = false
                     self.discordEditor = false
@@ -1111,7 +1183,11 @@ final class LauncherModel: ObservableObject {
                     if self.cancelledLaunch === completed { self.updateDiscordPresence(); return }
                     self.busy = false
                     self.status = completed.terminationStatus == 0 ? "Completed" : "Operation failed (exit \(completed.terminationStatus))"
-                    if completed.terminationStatus != 0 { self.error = "The operation failed (exit \(completed.terminationStatus)). See Activity for details." }
+                    if completed.terminationStatus != 0 {
+                        // why, in the backend's words (its failure line), once the reader has the last of the output
+                        try? await Task.sleep(for: .milliseconds(200))
+                        self.error = failures.message(status: completed.terminationStatus)
+                    }
                     await self.refresh()
                     self.updateDiscordPresence()
                 }
@@ -1119,7 +1195,7 @@ final class LauncherModel: ObservableObject {
             process = task
             try task.run()
         } catch {
-            busy = false; launchPending = false
+            busy = false; launchPending = false; playOperation = false
             versionChangeContext = nil; versionChangeBuild = nil
             buildDownload = nil
             gptk3Download = nil
@@ -1208,6 +1284,7 @@ final class LauncherModel: ObservableObject {
     }
 
     private func readBuildDownload(_ task: Process, pipe: Pipe) {
+        let failures = OperationFailureCapture()
         Task {
             // Read off the main actor, delivering records in order. EOF is drained
             // before resetting state so late progress cannot revive a finished UI.
@@ -1215,6 +1292,7 @@ final class LauncherModel: ObservableObject {
                 var output = BuildDownloadOutput()
                 while true {
                     let data = pipe.fileHandleForReading.availableData
+                    failures.append(data)
                     let records = output.append(data, final: data.isEmpty)
                     for (event, text) in records {
                         await self.receiveBuildDownload(event, text: text)
@@ -1234,9 +1312,15 @@ final class LauncherModel: ObservableObject {
             status = succeeded ? "Completed" : failureStatus
             if !succeeded {
                 appendLog(failureStatus + ". See the output above for details.\n")
-                error = runtimeFailed
-                    ? "Minecraft was downloaded, but runtime preparation failed. Retry installation or use Prepare runtime in Settings. See Activity for details."
-                    : "The installation failed. See Activity for details."
+                // the backend's own reason, when it gave one
+                if let failure = failures.reported() {
+                    FailureAdvice.remember(failure)
+                    error = failure.message
+                } else {
+                    error = runtimeFailed
+                        ? "Minecraft was downloaded, but runtime preparation failed. Retry installation or use Prepare runtime in Settings. See Activity for details."
+                        : "The installation failed. See Activity for details."
+                }
             }
             // Commit the backend's verified result before status polling can
             // choose a fallback build or the user starts another operation.
@@ -1257,8 +1341,32 @@ final class LauncherModel: ObservableObject {
                 status = "Minecraft \(changedBuild.version) ready for \(selectedProfileName)"
             }
             if !succeeded { status = failureStatus }
+            if succeeded { offerInstalledBuild(profileUpdate: changingContext != nil) }
+            buildInstallProfile = nil; buildInstallResult = nil; buildInstallAlreadyLatest = nil
             updateDiscordPresence()
         }
+    }
+
+    /// Builds installs beside what the profile uses. When the new build is newer than the profile's build of the
+    /// same edition, ask whether to use it: Realms and multiplayer refuse the older one after a release.
+    /// A profile update selects its build itself; it only needs telling when Latest found nothing newer.
+    private func offerInstalledBuild(profileUpdate: Bool) {
+        let already = buildInstallAlreadyLatest
+        if !profileUpdate, let profile = buildInstallProfile, profile == selectedProfileID, let build = buildInstallResult,
+           let current = selectedBuild, current.edition == build.edition, current.path != build.path,
+           build.version.compare(current.version, options: .numeric) == .orderedDescending,
+           installed.contains(where: { $0.path == build.path }) {
+            buildSwitchOffer = BuildSwitchOffer(profileID: profile, profileName: selectedProfileName, build: build,
+                                                current: current.version, alreadyLatest: already != nil)
+        } else if let already {
+            error = "Microsoft is still offering Minecraft \(already) to this account, and it is already installed. "
+                + "A new release can take a few hours to reach every account. Try Latest from Microsoft Store again later."
+        }
+    }
+    func acceptBuildSwitch(_ offer: BuildSwitchOffer) {
+        buildSwitchOffer = nil
+        guard selectedProfileID == offer.profileID, let build = installed.first(where: { $0.path == offer.build.path }) else { return }
+        changeVersion(to: build)
     }
 
     private func receiveBuildDownload(_ event: BuildDownloadProgress?, text: String) {
@@ -1274,6 +1382,9 @@ final class LauncherModel: ObservableObject {
             }
         } else if let result = try? JSONDecoder().decode(InstalledBuildResult.self, from: Data(text.utf8)), result.type == "installed-build" {
             if versionChangeContext != nil { versionChangeBuild = result.build }
+            buildInstallResult = result.build
+        } else if let result = try? JSONDecoder().decode(AlreadyLatestResult.self, from: Data(text.utf8)), result.type == "already-latest" {
+            buildInstallAlreadyLatest = result.version
         } else {
             appendLog(text)
         }
@@ -1283,8 +1394,7 @@ final class LauncherModel: ObservableObject {
         // Xbox achievement unlocks become a card over the game, not log noise.
         let text = AchievementToaster.shared.consume(text)
         if let advice = FailureAdvice.recognise(text) { seenAdvice = advice }
-        log += text
-        if log.count > 120_000 { log = String(log.suffix(100_000)) }
+        activity.append(text)
         if text.contains("Licensed main image staged on verified RAM disk") { status = "Minecraft is running"; running = true }
     }
 
@@ -1479,6 +1589,7 @@ final class LauncherModel: ObservableObject {
     /// never replaces one a profile uses
     func install() {
         guard canOperate else { return }
+        buildInstallProfile = selectedProfileID; buildInstallResult = nil; buildInstallAlreadyLatest = nil
         run(downloadArguments(edition: edition, version: downloadVersion) + ["--side-by-side"],
             label: downloadVersion == "latest" ? "Installing the latest Minecraft" : "Installing Minecraft " + downloadVersion)
     }
@@ -1888,6 +1999,7 @@ final class LauncherModel: ObservableObject {
         latencyTrace = false
         backgroundFrameCap = true
         backgroundFPS = 30
+        LauncherPowerSettings.shared.reset()
         tripleBuffering = false
         advancedFreezeDiagnostics = false
         downloadProduct = "standard"

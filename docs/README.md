@@ -4,6 +4,11 @@ Design notes for the launcher as it is now, the release process, and release
 notes. Setup help and troubleshooting for players are on the
 [website](https://blockintosh.multision.dev/docs.html).
 
+**For players:** [settings.md](settings.md) explains every setting: what it
+does, its default, what it needs, when it applies and what to try when it
+doesn't work. The website's [Settings guide](https://blockintosh.multision.dev/settings.html)
+is built from it.
+
 Notes on runtimes and experiments the launcher no longer uses (GameHub Wine,
 MetalSharp Wine 4.0, KosmicKrisp, (Not)Proton, the first freeze
 investigations, the pre-0.7.0 sign-in) were removed in December 2026. They

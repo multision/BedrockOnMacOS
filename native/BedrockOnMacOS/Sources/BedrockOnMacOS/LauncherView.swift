@@ -79,6 +79,9 @@ struct LauncherView: View {
         .tint(accent)
         .foregroundStyle(LauncherTheme.text)
         .buttonStyle(LauncherButtonStyle())
+        // a click on the launcher while another app (often the game's Wine, just closed) is in front presses what it
+        // lands on, rather than only bringing the window forward
+        .allowsWindowActivationEvents(true)
 
         .focusedSceneValue(\.launcherNavigation, model.onboardingPresented ? nil :
                             LauncherNavigation(classic: classic, reduceMotion: reduceMotion, navigate: navigate))
@@ -103,9 +106,12 @@ struct LauncherView: View {
         .task { await model.refresh(); await model.refreshAccountPictures() }
         .task(id: notificationContext) { await model.watchNotifications() }
         .alert("Launcher", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
-            // a failure the player can fix: the page to fix it on, beside OK
+            // a failure the player can fix: the one thing to do about it, and the operation's output beside OK
             if let advice = model.errorAdvice {
-                Button(advice.linkTitle) { NSWorkspace.shared.open(advice.link); model.error = nil }
+                if let action = advice.action {
+                    Button(action.title) { model.error = nil; perform(action) }
+                }
+                Button("Show Details") { model.error = nil; navigate(.activity) }
             }
             Button("OK", role: .cancel) { model.error = nil }
         } message: { Text(model.errorAdvice?.message ?? model.error ?? "") }
@@ -113,6 +119,12 @@ struct LauncherView: View {
             Button("Sign in to Microsoft Store") { model.signInForLaunch(prompt) }
             Button("Cancel", role: .cancel) {}
         } message: { prompt in Text(prompt.message) }
+        .alert(model.buildSwitchOffer.map { "Use Minecraft \($0.build.version) for \($0.profileName)?" } ?? "",
+               isPresented: Binding(get: { model.buildSwitchOffer != nil }, set: { if !$0 { model.buildSwitchOffer = nil } }),
+               presenting: model.buildSwitchOffer) { offer in
+            Button("Use \(offer.build.version)") { model.acceptBuildSwitch(offer) }
+            Button("Not now", role: .cancel) {}
+        } message: { offer in Text(offer.message) }
         .sheet(isPresented: $model.arkeSettingsWarningPresented) {
             ArkeSettingsWarningSheet(profileName: model.selectedProfileName,
                                      finish: model.completeArkeSettingsChange)
@@ -204,6 +216,20 @@ struct LauncherView: View {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { page = destination }
+    }
+
+    /// A failure alert's button (FailureAdvice.swift)
+    private func perform(_ action: FailureAction) {
+        switch action {
+        case .storeSignIn: model.signInStore(profile: model.selectedProfileID)
+        case .xboxSignIn: navigate(.accounts)
+        case .installRosetta: model.onboardingPresented = true   // its Rosetta step, with Apple's licence
+        // after the alert has gone: Repair asks first in an alert of its own
+        case .repairWindows: DispatchQueue.main.async { model.repairWindowsEnvironment() }
+        case .reinstallBuild: navigate(.builds)
+        case .runtimeSettings: navigate(.settings)
+        case .manageDevices: NSWorkspace.shared.open(FailureAdvice.devicesPage)
+        }
     }
 
     /// The pages of the selected game, then the launcher's own: all of them for Bedrock; Play, Mods and Manage

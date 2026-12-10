@@ -451,6 +451,8 @@ struct LauncherPageShell<Actions: View, Content: View>: View {
     var artwork: LauncherAsset? = nil
     var titleLines = 1
     var scrollResetID: String? = nil
+    /// Says why controls are locked while the game runs or an operation does (LauncherLockBanner)
+    var lockBanner = true
     @ViewBuilder var actions: Actions
     @ViewBuilder var content: Content
     var body: some View {
@@ -476,6 +478,7 @@ struct LauncherPageShell<Actions: View, Content: View>: View {
                                 .modifier(ClassicArtworkFrame())
                         } else { header }
                     }.padding(.top, LauncherLook.radius(30, 24)).launcherEntrance(delay: 0)
+                    if lockBanner { LauncherLockBanner() }
                     content.padding(.top, LauncherLook.classic ? (artwork == nil ? 38 : 24) : 22).launcherEntrance(delay: 0.07)
                 }.padding(.horizontal, LauncherLook.radius(40, 32)).padding(.bottom, 24)
             }.scrollIndicators(.hidden)
@@ -567,13 +570,19 @@ struct LauncherToggle: View {
     let title: String
     var detail: String? = nil
     @Binding var isOn: Bool
+    /// A longer explanation behind "More about this" (LauncherMore)
+    var more: String? = nil
+    @Environment(\.isEnabled) private var enabled
     var body: some View {
         HStack(alignment: .center, spacing: 20) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.system(size: 12, weight: .semibold))
-                if let detail { LauncherNote(detail) }
+                Group {
+                    Text(title).font(.system(size: 12, weight: .semibold))
+                    if let detail { LauncherNote(detail) }
+                }.accessibilityHidden(true)
+                if let more { LauncherMore(title: title, text: more) }
             }.frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityHidden(true)
+                .opacity(enabled ? 1 : 0.5)
             Toggle(title, isOn: $isOn)
                 .labelsHidden().toggleStyle(.switch).controlSize(.mini)
                 .fixedSize()
@@ -723,6 +732,29 @@ struct LauncherNote: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View { Text(text).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).fixedSize(horizontal: false, vertical: true).lineSpacing(3) }
+}
+
+/// "ⓘ More about this" under a setting's short note: its longer explanation (what it needs, when it applies, what to try
+/// when it doesn't work) in a popover, so the note itself can stay one or two sentences. Paragraphs are split on blank lines.
+struct LauncherMore: View {
+    let title: String
+    let text: String
+    @State private var shown = false
+    var body: some View {
+        Button { shown.toggle() } label: {
+            Label("More about this", systemImage: "info.circle").font(.system(size: 10, weight: .medium))
+        }
+        .buttonStyle(.plain).foregroundStyle(LauncherTheme.mint).launcherPointer()
+        .accessibilityLabel("More about " + title)
+        .popover(isPresented: $shown, arrowEdge: .trailing) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title).font(.system(size: 13, weight: .bold))
+                ForEach(Array(text.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, paragraph in
+                    Text(paragraph).font(.system(size: 11)).fixedSize(horizontal: false, vertical: true).lineSpacing(3)
+                }
+            }.padding(16).frame(width: 360, alignment: .leading).textSelection(.enabled)
+        }
+    }
 }
 
 struct LauncherEmpty: View {

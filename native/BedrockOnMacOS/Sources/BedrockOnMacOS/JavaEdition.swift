@@ -538,6 +538,8 @@ final class JavaEditionModel: ObservableObject {
                     try? await Task.sleep(for: .seconds(2))
                     await refresh()
                     if running && !cancellingLaunch { operation = "Playing"; progress = nil }
+                    // the game has quit; the launch runs its post-exit command before it ends
+                    if !running && operation == "Playing" { operation = "Closing" }
                 }
             }
             _ = await stream(["java-play", "--instance", instance.id] + (server.map { ["--server", $0] } ?? [])) {
@@ -568,6 +570,15 @@ final class JavaEditionModel: ObservableObject {
         Task {
             _ = try? await data(["java-stop"])
             await refresh()
+        }
+    }
+
+    /// While a game runs that no launch here is following (it was started before the launcher opened, or Stop's one
+    /// refresh came before the game had saved and quit), the Play page checks on it, so STOP turns back into PLAY.
+    func followRunningGame() async {
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            if running && !busy { await refresh() }
         }
     }
 
@@ -725,6 +736,7 @@ struct JavaPlayPage: View {
         .task {
             java.attach(model)
             await java.refresh()
+            await java.followRunningGame()
         }
     }
 
@@ -901,7 +913,7 @@ struct JavaInstallationsPage: View {
     @State private var creating = false
 
     var body: some View {
-        LauncherPageShell(title: "Installations", subtitle: "Java Edition versions, each with its own worlds, mods and settings · Prism, Modrinth, CurseForge and Minecraft Launcher instances appear here too") {
+        LauncherPageShell(title: "Installations", subtitle: "Java Edition versions, each with its own worlds, mods and settings · Prism, Modrinth, CurseForge and Minecraft Launcher instances appear here too", lockBanner: false) {
             Button { creating = true } label: { Label("NEW INSTALLATION", systemImage: "plus.circle.fill") }
                 .buttonStyle(MintButtonStyle())
             Button { Task { await java.findInstallation() } } label: { Label("Find Installation", systemImage: "folder.badge.plus") }
@@ -1142,6 +1154,7 @@ struct JavaInstanceSheet: View {
                         Text("WineMetalGL (OpenGL 4.6 on Metal)").tag("winemetalgl")
                         Text("Apple OpenGL 4.1").tag("apple")
                     }
+                    LauncherNote("WineMetalGL runs OpenGL 4.6 on Metal, so shader packs get their full features. Apple OpenGL 4.1 is the Mac’s own; try it if a version or mod misbehaves.")
                     if let version = selectedVersion, !version.winemetalgl {
                         LauncherNote("Minecraft " + version.id + " uses LWJGL 2, so it plays with Apple’s OpenGL.")
                     }

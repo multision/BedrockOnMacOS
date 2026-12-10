@@ -114,7 +114,8 @@ struct DashboardNews: View {
                                                                  date: () -> String, title: () -> String,
                                                                  @ViewBuilder footer: () -> Footer) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ZStack { artwork() }.frame(height: 116).clipped().accessibilityHidden(true)
+            // decorative: scaledToFill art reaches past the clip for clicks, up over the Play bar's buttons
+            ZStack { artwork() }.frame(height: 116).clipped().allowsHitTesting(false).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 5) {
                     badge()
@@ -189,7 +190,7 @@ struct NewsReader: View {
     let back: () -> Void
 
     var body: some View {
-        LauncherPageShell(title: "News", subtitle: article.source + " · " + article.dateLabel) {
+        LauncherPageShell(title: "News", subtitle: article.source + " · " + article.dateLabel, lockBanner: false) {
             Button(action: back) { Label("BACK TO NEWS", systemImage: "arrow.left") }
                 .keyboardShortcut(.escape, modifiers: [])
         } content: {
