@@ -3,6 +3,7 @@
 #import <Metal/Metal.h>
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -363,24 +364,97 @@ BOOL bom_is_wine_layer(CAMetalLayer *layer) { return is_wine_layer(layer); }
 void bom_spatial_prepare(CAMetalLayer *layer, BOOL wine);
 id<CAMetalDrawable> bom_spatial_drawable(CAMetalLayer *layer, id<CAMetalDrawable> drawable, BOOL wine);
 
+/* A display with a camera housing: macOS's own full screen keeps windows below it and draws the strip beside it
+ * black, whatever the app asks for. */
+static BOOL screen_has_camera_housing(NSScreen *screen)
+{
+    /* Diagnostics: act as if this display had one, to check the game's full screen on a Mac without one. */
+    const char *forced = getenv("BOM_METAL_FULLSCREEN_CAMERA_HOUSING");
+    if (forced && !strcmp(forced, "1")) return YES;
+    if (@available(macOS 12.0, *)) return screen.safeAreaInsets.top > 0;
+    return NO;
+}
+
+/* The game's own full screen: its window covers the whole display, the strip beside the camera housing included,
+ * and Wine hides the menu bar and Dock while it does. */
+static BOOL covers_whole_screen(NSWindow *window)
+{
+    NSRect content = [window contentRectForFrameRect:window.frame], screen = window.screen.frame;
+    return fabs(NSMinX(content) - NSMinX(screen)) < 1 && fabs(NSMinY(content) - NSMinY(screen)) < 1 &&
+           fabs(NSWidth(content) - NSWidth(screen)) < 1 && fabs(NSHeight(content) - NSHeight(screen)) < 1;
+}
+
+/* F11, as a player presses it: Minecraft's own full screen toggle. Handed to Wine's window (-postKeyEvent:, which
+ * its -keyDown: uses), so Windows gets VK_F11 and no system shortcut sees it; without that, posted to the app. */
+static void press_f11(NSWindow *window)
+{
+    unichar f11 = NSF11FunctionKey;
+    NSString *characters = [NSString stringWithCharacters:&f11 length:1];
+    SEL post = NSSelectorFromString(@"postKeyEvent:");
+    for (int i = 0; i < 2; i++) {
+        NSEvent *event = [NSEvent keyEventWithType:i ? NSEventTypeKeyUp : NSEventTypeKeyDown location:NSZeroPoint
+                                     modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                      windowNumber:window.windowNumber context:nil characters:characters
+                       charactersIgnoringModifiers:characters isARepeat:NO keyCode:0x67 /* kVK_F11 */];
+        if ([window respondsToSelector:post])
+            ((void (*)(id, SEL, NSEvent *))objc_msgSend)(window, post, event);
+        else
+            [NSApp postEvent:event atStart:NO];
+    }
+}
+
 /* BOM_METAL_FULLSCREEN=1: the game starts in macOS's own full screen (the green button's, which Game Mode needs).
+ * On a display with a camera housing it starts in Minecraft's own full screen instead, which fills the display
+ * (see screen_has_camera_housing); if the game doesn't take it within a few seconds, macOS's is used after all.
  * Once per process, for the first game window that can go there: a player who leaves full screen stays windowed.
  * Wine refuses while its window is maximized or disabled, so the result is checked on the next tick, and a
  * window that never takes it is left alone after a few tries. Main thread only. */
 static void enter_fullscreen_once(NSWindow *window)
 {
-    static int state; /* 0 not asked yet, 1 asked, 2 finished */
-    static int tries;
+    static int state; /* 0 not asked yet, 1 asked, 2 finished, 3 asked the game (F11) */
+    static int tries, game_ticks;
     const char *value;
     if (state == 2) return;
     if (!(value = getenv("BOM_METAL_FULLSCREEN")) || strcmp(value, "1")) { state = 2; return; }
+    if (state == 3) {
+        if (covers_whole_screen(window)) {
+            fprintf(stderr, "BOM_METAL_FULLSCREEN game full screen over the whole display\n");
+            state = 2;
+        } else if (++game_ticks >= 5) {
+            fprintf(stderr, "BOM_METAL_FULLSCREEN the game did not go to its own full screen; using macOS's\n");
+            state = 0;
+            tries = 0;
+        }
+        if (state == 3 || state == 2) return;
+    }
+    if (state == 0 && !game_ticks && !(window.styleMask & NSWindowStyleMaskFullScreen) &&
+        window.visible && !window.miniaturized && screen_has_camera_housing(window.screen)) {
+        if (covers_whole_screen(window)) {
+            fprintf(stderr, "BOM_METAL_FULLSCREEN already in the game's full screen\n");
+            state = 2;
+            return;
+        }
+        /* Windows gives the key to the window with focus: wait until the game's window has it. */
+        if (!window.keyWindow && !getenv("BOM_METAL_FULLSCREEN_CAMERA_HOUSING")) {
+            if (++tries > 30) {
+                fprintf(stderr, "BOM_METAL_FULLSCREEN the game's window never had focus; using macOS's full screen\n");
+                game_ticks = 1;
+                tries = 0;
+            }
+            return;
+        }
+        fprintf(stderr, "BOM_METAL_FULLSCREEN display has a camera housing: asking the game for its full screen\n");
+        press_f11(window);
+        state = 3;
+        return;
+    }
     if (window.styleMask & NSWindowStyleMaskFullScreen) {
         fprintf(stderr, "BOM_METAL_FULLSCREEN %s\n", state ? "entered" : "already");
         /* Windows must have the window where full screen put it: below the camera housing on a Mac with one.
          * Wine sends a frame from its resize handler; one more, after AppKit has settled, keeps clicks under the
          * pointer. */
         if (state && [window respondsToSelector:@selector(windowDidResize:)])
-            [(id<NSWindowDelegate>)window windowDidResize:nil];
+            [(id<NSWindowDelegate>)window windowDidResize:[NSNotification notificationWithName:NSWindowDidResizeNotification object:window]];
         state = 2;
         return;
     }
