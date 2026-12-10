@@ -426,7 +426,7 @@ struct GameSlotPage: View {
                         Button { model.playDungeons(game) } label: {
                             HStack(spacing: 10) {
                                 if model.busy { LauncherProgressRing(symbol: "play.fill", tint: .white, size: 20) }
-                                Text(model.busy ? "WORKING" : "PLAY")
+                                Text(model.closingGame(game.rawValue) ? "CLOSING…" : model.busy ? "WORKING" : "PLAY")
                             }.frame(width: 236, height: 52)
                         }.buttonStyle(PlayButtonStyle()).disabled(!model.canOperate)
                             .help("Launch " + game.accessibilityName + " from your installation")
@@ -598,7 +598,7 @@ struct ClassicGamePage: View {
                 Button { model.playDungeons(game) } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "play.circle.fill").font(.system(size: 13))
-                        Text(model.busy ? "WORKING" : "PLAY")
+                        Text(model.closingGame(game.rawValue) ? "CLOSING…" : model.busy ? "WORKING" : "PLAY")
                     }.padding(.vertical, 3)
                 }.buttonStyle(MintButtonStyle()).disabled(!model.canOperate)
                     .help("Launch " + game.accessibilityName + " from your installation")

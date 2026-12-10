@@ -170,7 +170,9 @@ struct WorldArtwork: View {
     var body: some View {
         GeometryReader { geometry in
             if let image = LauncherImages.load(path + "/world_icon.jpeg") {
+                // scaledToFill reaches past the clip for clicks: the shape keeps them to the frame
                 Image(nsImage: image).resizable().scaledToFill().frame(width: geometry.size.width, height: geometry.size.height).clipped()
+                    .contentShape(Rectangle())
             } else {
                 ZStack {
                     BlockLandscape()

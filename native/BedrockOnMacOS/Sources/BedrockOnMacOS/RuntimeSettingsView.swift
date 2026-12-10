@@ -363,7 +363,7 @@ struct RuntimeSettingsView: View {
             .background(selected ? LauncherTheme.mint.opacity(0.1) : Color.white.opacity(0.025))
             .clipShape(RoundedRectangle(cornerRadius: LauncherLook.radius(14, 4)))
             .overlay(RoundedRectangle(cornerRadius: LauncherLook.radius(14, 4)).strokeBorder(selected ? LauncherTheme.mint.opacity(0.45) : Color.white.opacity(0.08)))
-        }.buttonStyle(.plain).disabled(!model.canOperate).accessibilityLabel("Use " + title)
+        }.buttonStyle(.plain).launcherDisabledLook().disabled(!model.canOperate).accessibilityLabel("Use " + title)
     }
 
     private func rendererButton(_ title: String, identifier: String) -> some View {
@@ -377,7 +377,7 @@ struct RuntimeSettingsView: View {
                 .background(selected ? LauncherTheme.mint.opacity(0.1) : Color.white.opacity(0.025))
                 .clipShape(RoundedRectangle(cornerRadius: LauncherLook.radius(11, 4)))
                 .overlay(RoundedRectangle(cornerRadius: LauncherLook.radius(11, 4)).strokeBorder(selected ? LauncherTheme.mint.opacity(0.4) : Color.white.opacity(0.08)))
-        }.buttonStyle(.plain)
+        }.buttonStyle(.plain).launcherDisabledLook()
             .disabled(!model.canOperate || !model.graphicsBackends.contains { $0.id == identifier && $0.available })
             .accessibilityValue(selected ? "Selected" : "Not selected")
     }

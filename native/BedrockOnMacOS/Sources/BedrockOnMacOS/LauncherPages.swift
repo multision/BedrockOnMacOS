@@ -215,6 +215,8 @@ struct SettingsPage: View {
                             .disabled(!model.canOperate || model.selectedBuild == nil || model.directLaunch)
                         LauncherNote("If Minecraft won’t start, for example with “exit 53”, this sets up the selected profile’s Windows files again. Worlds, add-ons, skins, settings and sign-ins are kept. Close Minecraft first.")
                         LauncherDivider()
+                        StorageCachesView()
+                        LauncherDivider()
                         LauncherDetails(title: "Reset launcher") {
                             LauncherAction(title: "Reset settings & sign-out", symbol: "arrow.counterclockwise", role: .destructive) { model.resetLauncher() }
                                 .disabled(!model.canOperate)
@@ -270,13 +272,13 @@ private struct VideoSettingsView: View {
             if !isIOS {
                 LauncherToggle(title: "HiDPI resolution", detail: model.automaticMetalFXInput ? "Set for you while MetalFX spatial upscaling is on (Runtime): it picks the render size and still shows a full-resolution picture." : "Renders at your display’s full Retina resolution: sharper, but harder on the GPU. For this profile, from the next launch.",
                                isOn: Binding(get: { model.highDPI }, set: model.setHighDPI))
-                    .disabled(!model.supportedRuntime || model.automaticMetalFXInput)
+                    .disabled(!model.canOperate || !model.supportedRuntime || model.automaticMetalFXInput)
                 LauncherDivider()
             }
             LauncherToggle(title: "VSync", detail: isIOS
                 ? "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing."
                 : "Waits for your display’s refresh so frames don’t tear. Off can lower input delay, with more power use and possible tearing.", isOn: $proposedVSync,
-                more: SettingsHelp.framePacing).disabled(!available)
+                more: SettingsHelp.framePacing).disabled(!model.canOperate || !available)
             HStack(alignment: .center, spacing: 20) {
                 Text("Frame limit").font(.system(size: 12, weight: .semibold))
                 Spacer(minLength: 0)
@@ -285,7 +287,7 @@ private struct VideoSettingsView: View {
                     if !limits.contains(proposedFPS) { Text("\(proposedFPS) FPS") }
                 }.fixedSize().frame(width: 150, alignment: .trailing)
                     .accessibilityLabel("Frame limit")
-            }.disabled(!available)
+            }.disabled(!model.canOperate || !available)
             LauncherNote(isIOS ? "The most frames per second Minecraft for iOS draws. Saved with Apply frame pacing."
                                : "The most frames per second Minecraft draws. Blockintosh sets Minecraft’s own frame limit to Unlimited and paces frames itself. Saved with Apply frame pacing.")
             LauncherDivider()
@@ -306,7 +308,7 @@ private struct VideoSettingsView: View {
                     if isIOS { ios.setFramePacing(vsync: proposedVSync, fps: proposedFPS) }
                     else { model.applyVideo(vsync: proposedVSync, fps: proposedFPS) }
                 }
-                    .buttonStyle(MintButtonStyle()).disabled(!available || ios.busy)
+                    .buttonStyle(MintButtonStyle()).disabled(!model.canOperate || !available || ios.busy)
                 Text(isIOS ? "iOS" : model.selectedBuild?.edition == "preview" ? "Preview" : model.selectedBuild?.edition == "uwp" ? "Windows 10 (UWP)" : "Release")
                     .font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
             }
@@ -322,7 +324,7 @@ private struct VideoSettingsView: View {
                     LauncherNote("Close Minecraft before applying. Minecraft’s options file is backed up first. A frame limit is a ceiling; performance depends on the scene and graphics settings.")
                 }
             }
-        }.disabled(!model.canOperate)
+        }
             .onAppear { proposedVSync = currentVSync; proposedFPS = currentFPS }
             .task { if isIOS { await ios.refresh() } }
             .onChange(of: model.videoAvailable) {
@@ -338,7 +340,7 @@ private struct VideoSettingsView: View {
 struct ActivityPage: View {
     @EnvironmentObject private var model: LauncherModel
     var body: some View {
-        LauncherPageShell(title: "Launcher activity", subtitle: "Output from sign-in, installation, and play") {
+        LauncherPageShell(title: "Launcher activity", subtitle: "Output from sign-in, installation, and play", lockBanner: false) {
             Button { model.copyLog() } label: { Label("COPY LOG", systemImage: "doc.on.doc") }.buttonStyle(MintButtonStyle())
             Button { if let path = model.launchLogsPath { model.reveal(path) } } label: {
                 Label("OPEN LAUNCH LOGS", systemImage: "folder")
@@ -350,7 +352,7 @@ struct ActivityPage: View {
                 DashboardSection(title: "LIVE OUTPUT") {
                     DashboardFrame {
                         ScrollView {
-                            Text(model.log.isEmpty ? "Ready when you are.\nLauncher output will appear here." : model.log)
+                            ActivityLogText(log: model.activity)
                                 .font(.system(size: 11, design: .monospaced)).foregroundStyle(LauncherTheme.text.opacity(0.75)).lineSpacing(5)
                                 .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(18)
                         }.frame(height: 360).background(LauncherTheme.surface, in: RoundedRectangle(cornerRadius: LauncherLook.radius(19, 4)))

@@ -112,7 +112,7 @@ struct JavaContentPage: View {
 
     var body: some View {
         LauncherPageShell(title: kind == "shader" ? "Shader Packs" : kind == "resourcepack" ? "Resource Packs" : "Mods",
-                          subtitle: instance.map { $0.name + " · Minecraft " + $0.subtitle } ?? "Create an installation first") {
+                          subtitle: instance.map { $0.name + " · Minecraft " + $0.subtitle } ?? "Create an installation first", lockBanner: false) {
             installationMenu
             if let instance {
                 Button { java.openFolder(instance, subfolder: folderName) } label: { Label("Open folder", systemImage: "folder") }

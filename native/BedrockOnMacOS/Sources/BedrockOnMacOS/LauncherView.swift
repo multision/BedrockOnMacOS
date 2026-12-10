@@ -79,6 +79,9 @@ struct LauncherView: View {
         .tint(accent)
         .foregroundStyle(LauncherTheme.text)
         .buttonStyle(LauncherButtonStyle())
+        // a click on the launcher while another app (often the game's Wine, just closed) is in front presses what it
+        // lands on, rather than only bringing the window forward
+        .allowsWindowActivationEvents(true)
 
         .focusedSceneValue(\.launcherNavigation, model.onboardingPresented ? nil :
                             LauncherNavigation(classic: classic, reduceMotion: reduceMotion, navigate: navigate))

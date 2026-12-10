@@ -415,7 +415,13 @@ final class LauncherModel: ObservableObject {
     /// Whether dungeons-status has answered once, so a Dungeons page doesn't offer DOWNLOAD before it knows
     @Published var dungeonsLoaded = false
     /// The Dungeons and Legends games running now: their Play buttons turn into Stop
-    @Published private(set) var dungeonsRunning: Set<String> = []
+    @Published private(set) var dungeonsRunning: Set<String> = [] {
+        didSet {
+            // as `running` does for Bedrock: an open game's launch can't be cancelled, and a closed one says so
+            if let game = launchGame, dungeonsRunning.contains(game), !oldValue.contains(game) { launchPending = false; gameOpenedAt = Date() }
+            for game in oldValue.subtracting(dungeonsRunning) { gameDidClose(game) }
+        }
+    }
     /// Each Dungeons game's installed mods, and whether the game is running (DungeonsModsPage.swift)
     @Published var dungeonsMods: [String: [InstalledDungeonsMod]] = [:]
     @Published var dungeonsGameRunning: [String: Bool] = [:]
@@ -458,8 +464,14 @@ final class LauncherModel: ObservableObject {
             if running && !oldValue { discordGameStartedAt = discordGameStartedAt ?? Date().timeIntervalSince1970 }
             if !running && oldValue { discordGameStartedAt = nil }
             if running != oldValue { LauncherQuitHotKey.shared.setActive(running) { [weak self] in self?.quitGame() } }
+            // The game is open, so its launch is no longer one to cancel. The launch process outlives the game (it
+            // releases the RAM disk): Play shows CLOSING until it ends (LauncherSession.swift), not Cancel.
+            if running && !oldValue { launchPending = false; gameOpenedAt = Date() }
+            if !running && oldValue { gameDidClose(nil) }
         }
     }
+    /// When the running game was first seen, so a quit can be told from a blip in the status poll
+    var gameOpenedAt: Date?
 
     /// Cmd+Opt+Q while Minecraft runs: stop this profile's Wine session at once, the game and any zombie with it
     func quitGame() {
@@ -467,7 +479,7 @@ final class LauncherModel: ObservableObject {
         appendLog("Quitting Minecraft (Cmd+Opt+Q)…\n")
         Task {
             do { _ = try await backendOutput(["stop-game"]) } catch { self.error = "Could not quit Minecraft: \(error.localizedDescription)" }
-            await refresh()
+            await refreshAfterStop()
         }
     }
     /// The Stop button on a Dungeons or Legends page: every Wine process of the game's prefixes, as its Cmd+Opt+Q
@@ -478,6 +490,7 @@ final class LauncherModel: ObservableObject {
             do { _ = try await backendOutput(["dungeons-stop", "--game", game.rawValue]) }
             catch { self.error = "Could not stop " + game.accessibilityName + ": " + error.localizedDescription }
             dungeonsRunning.remove(game.rawValue)
+            await refreshAfterStop()
         }
     }
     /// The red Cancel on Play while the player waits on a launch. Checks still under way are dropped. Once the launch
@@ -582,7 +595,13 @@ final class LauncherModel: ObservableObject {
     private var pendingArkeSettingsChange: (context: String, arguments: [String], label: String)?
     private var pendingArkeLaunch: (context: String, arguments: [String], label: String)?
     private var arkeLaunchContext: String { selectedProfileID + "|" + engine + "|" + selectedPath }
-    @Published var log = ""
+    /// Activity's output. It publishes on its own (only Activity watches it), so a chatty launch doesn't redraw
+    /// every page several times a second (LauncherActivityLog.swift).
+    let activity = LauncherActivityLog()
+    var log: String {
+        get { activity.text }
+        set { activity.replace(newValue) }
+    }
     @Published var vsync = true
     @Published var fps = 0
     @Published var videoAvailable = false
@@ -594,6 +613,8 @@ final class LauncherModel: ObservableObject {
     @Published private(set) var launchPending = false
     @Published private(set) var launchGame: String?
     @Published private(set) var cancellingLaunch = false
+    /// The running operation is a game's launch (play or dungeons-play), which lasts until the game has closed
+    @Published private(set) var playOperation = false
     private var launchAttempt = 0
     /// The launch process a Cancel interrupted: its exit is the cancel, not a failure
     private var cancelledLaunch: Process?
@@ -1102,6 +1123,7 @@ final class LauncherModel: ObservableObject {
             task.standardError = pipe
             busy = true
             status = label
+            playOperation = ["play", "dungeons-play"].contains(arguments.first ?? "")
             if arguments.first == "play" {
                 discordLaunching = true
                 discordEditor = arguments.contains("--editor")
@@ -1150,6 +1172,7 @@ final class LauncherModel: ObservableObject {
                     guard let self else { return }
                     self.process = nil
                     self.launchPending = false
+                    self.playOperation = false
                     self.discordLaunching = false
                     self.discordInstalling = false
                     self.discordEditor = false
@@ -1170,7 +1193,7 @@ final class LauncherModel: ObservableObject {
             process = task
             try task.run()
         } catch {
-            busy = false; launchPending = false
+            busy = false; launchPending = false; playOperation = false
             versionChangeContext = nil; versionChangeBuild = nil
             buildDownload = nil
             gptk3Download = nil
@@ -1369,8 +1392,7 @@ final class LauncherModel: ObservableObject {
         // Xbox achievement unlocks become a card over the game, not log noise.
         let text = AchievementToaster.shared.consume(text)
         if let advice = FailureAdvice.recognise(text) { seenAdvice = advice }
-        log += text
-        if log.count > 120_000 { log = String(log.suffix(100_000)) }
+        activity.append(text)
         if text.contains("Licensed main image staged on verified RAM disk") { status = "Minecraft is running"; running = true }
     }
 

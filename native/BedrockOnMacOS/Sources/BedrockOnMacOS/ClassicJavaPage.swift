@@ -127,6 +127,7 @@ struct ClassicJavaPage: View {
         .task {
             java.attach(model)
             await java.refresh()
+            await java.followRunningGame()
         }
         // the logs a game writes are what the weekly activity and recent servers read: reload when one stops
         .task(id: java.running) { await loadDashboard() }
