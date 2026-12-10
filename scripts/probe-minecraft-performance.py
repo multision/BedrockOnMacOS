@@ -24,10 +24,10 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 LANES = {
-    'rosetta-mullion': ([], 'dxmt', 'x86_64'),
-    'rosetta-d3dmetal': ([], 'd3dmetal', 'x86_64'),
-    'fex-mullion': (['--engine', 'metalsharp-fex'], 'fex-mullion', 'arm64'),
-    'fex-vkd3d': (['--engine', 'metalsharp-fex'], 'fex-vkd3d', 'arm64'),
+    'rosetta-mullion': ('mcsoda-x64', 'dxmt', 'x86_64'),
+    'rosetta-d3dmetal': ('mcsoda-x64', 'd3dmetal', 'x86_64'),
+    'fex-mullion': ('metalsharp-fex', 'fex-mullion', 'arm64'),
+    'fex-vkd3d': ('metalsharp-fex', 'fex-vkd3d', 'arm64'),
 }
 MEMORY = re.compile(r'BOM_METAL_MEMORY pid=(\d+) monotonic=([\d.]+) reason=(\S+) .*?footprintBytes=(\d+) '
                     r'residentBytes=(\d+) metalAllocatedBytes=(-?\d+) internalBytes=(\d+) compressedBytes=(\d+)'
@@ -52,8 +52,18 @@ def footprint_mb(pid):
     return float(match[1]) * {'KB': 1 / 1024, 'MB': 1, 'GB': 1024}[match[2]]
 
 
+def launch_text(log_path, data, since):
+    """The launch's output and the persistent launch logs it wrote in the data folder, where a launch with diagnostics
+    writes the game's own output."""
+    text = log_path.read_text(errors='replace')
+    for path in sorted((data / 'logs/launches').glob('*.log')):
+        if path.stat().st_mtime >= since:
+            text += path.read_text(errors='replace')
+    return text
+
+
 def run_lane(lane, args):
-    engine_args, graphics, arch = LANES[lane]
+    engine_name, graphics, arch = LANES[lane]
     out = args.output / lane
     out.mkdir(parents=True, exist_ok=True)
     log_path = out / 'launch.log'
@@ -61,10 +71,13 @@ def run_lane(lane, args):
     # Xodus starts wine-handoff.py through PATH's python3: this one, as the app's own launches do
     env['PATH'] = str(Path(sys.executable).parent) + os.pathsep + env.get('PATH', '')
     env.update(item.split('=', 1) for item in args.env)
-    prefix = args.data / ('pfx-' + arch + '-' + graphics)
-    command = [sys.executable, '-B', str(ROOT / 'scripts/launch-experiment.py'), *engine_args,
-               '--game-dir', str(args.game_dir), '--prefix', str(prefix), '--graphics', graphics]
+    # The app's own Play: launcher_service.py sets up the profile (GameInput, WinRT components, pickers...) before
+    # launch-experiment.py, and Minecraft reports missing files without it
+    command = [sys.executable, '-B', str(ROOT / 'scripts/launcher_service.py'), 'play', '--game-dir', str(args.game_dir),
+               '--engine', engine_name, '--graphics-backend', graphics]
+    prefix = None
     before = set(pids())
+    wall = time.time()
     started = time.monotonic()
     with log_path.open('w') as log:
         launch = subprocess.Popen(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
@@ -74,11 +87,7 @@ def run_lane(lane, args):
     try:
         while time.monotonic() - started < args.seconds:
             time.sleep(1)
-            text = log_path.read_text(errors='replace')
-            # Launches with diagnostics write the game's own output to a persistent log instead
-            persistent = re.search(r'Persistent launch log: (\S+)', text)
-            if persistent and Path(persistent[1]).is_file():
-                text += Path(persistent[1]).read_text(errors='replace')
+            text = launch_text(log_path, args.data / 'data', wall)
             if first_window is None and ('BOM_METAL_WINDOW' in text or 'BOM_METAL_LAYER' in text):
                 first_window = time.monotonic() - started
             for match in MEMORY.finditer(text):
@@ -95,10 +104,11 @@ def run_lane(lane, args):
         measured = {f'{pid} {name}': footprint_mb(pid) for pid, name in processes.items()}
     finally:
         engine = None
-        for line in log_path.read_text(errors='replace').splitlines():
+        for line in launch_text(log_path, args.data / 'data', wall).splitlines():
             if line.startswith('Runtime: '):
                 engine = Path(line.split('Runtime: ', 1)[1].split(' | ', 1)[0])
-        if engine is not None:
+                prefix = line.split('Prefix: ', 1)[1].strip() if 'Prefix: ' in line else prefix
+        if engine is not None and prefix:
             server = engine.parent / 'wineserver'
             subprocess.run((['arch', '-x86_64'] if arch == 'x86_64' else []) + [str(server), '-k'],
                            env=dict(env, WINEPREFIX=str(prefix)), capture_output=True, timeout=30)
