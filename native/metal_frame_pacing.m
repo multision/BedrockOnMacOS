@@ -166,8 +166,19 @@ static void remember_device(id<MTLDevice> device)
         CFRetain((CFTypeRef)device);
 }
 
+/* Frames the game's layer delivered, and the longest gap between two, since the last memory sample
+ * (BOM_METAL_PERFORMANCE_TRACE): the frame rate and worst hitch beside each memory reading. */
+static _Atomic unsigned long long traced_frames;
+static _Atomic double traced_worst_gap;
+
 static void report_memory(const char *reason, double seconds)
 {
+    unsigned long long frames = 0;
+    double worst = 0;
+    if (!strcmp(reason, "sample")) {
+        frames = atomic_exchange(&traced_frames, 0);
+        worst = atomic_exchange(&traced_worst_gap, 0.0);
+    }
     task_vm_info_data_t memory = {0};
     mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
     if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&memory, &count) != KERN_SUCCESS)
@@ -182,11 +193,11 @@ static void report_memory(const char *reason, double seconds)
      * internalBytes is the game's own heap. */
     fprintf(stderr, "BOM_METAL_MEMORY pid=%d monotonic=%.3f reason=%s seconds=%.3f "
             "footprintBytes=%llu residentBytes=%llu metalAllocatedBytes=%lld "
-            "internalBytes=%llu compressedBytes=%llu externalBytes=%llu\n",
+            "internalBytes=%llu compressedBytes=%llu externalBytes=%llu framesSinceSample=%llu worstFrameMs=%.1f\n",
             getpid(), CACurrentMediaTime(), reason, seconds,
             (unsigned long long)memory.phys_footprint, (unsigned long long)memory.resident_size,
             allocated, (unsigned long long)memory.internal,
-            (unsigned long long)memory.compressed, (unsigned long long)memory.external);
+            (unsigned long long)memory.compressed, (unsigned long long)memory.external, frames, 1000 * worst);
 }
 
 /* Freeze watchdog. The frame-gap report above only fires once rendering
@@ -899,6 +910,11 @@ static NSUInteger drawable_count(CAMetalLayer *layer, BOOL vsync, unsigned long 
              * call's start: a freeze inside game code sits between the calls. */
             start_freeze_watchdog();
             double preceding = atomic_exchange(&last_drawable_time, finished);
+            if (drawable) {
+                atomic_fetch_add(&traced_frames, 1);
+                double gap = preceding > 0 ? finished - preceding : 0, worst = atomic_load(&traced_worst_gap);
+                while (gap > worst && !atomic_compare_exchange_weak(&traced_worst_gap, &worst, gap)) {}
+            }
             if (atomic_exchange(&freeze_in_progress, 0))
                 fprintf(stderr, "BOM_METAL_FREEZE_END pid=%d monotonic=%.3f stalledSeconds=%.3f insideNextDrawable=%.3f\n",
                         getpid(), finished, preceding > 0 ? finished - preceding : 0.0, elapsed);
