@@ -64,6 +64,9 @@ import launcher_diagnostics as diagnostics
 import launcher_auth
 from launcher_requirements import require_game_macos, require_rosetta
 from launcher_process import run_streamed
+import launcher_engine
+import launcher_failure as failure
+from launcher_requirements import require_installed_location
 
 ROOT = Path(__file__).resolve().parent.parent
 XODUS = launcher_auth.core_path() if launcher_auth.enabled() else ROOT / 'upstream/xodus/target/release/xodus-cli'
@@ -328,6 +331,7 @@ def steam_guard(game, action):
 
 
 def require_runtime(engine, backend):
+    require_installed_location()
     if INTEL and engine != ENGINE:
         raise RuntimeError('Blockintosh Intel runs Minecraft on Blockintosh Wine Intel. Select it in Settings → Runtime.')
     require_game_macos(effective_backend(engine, backend))
@@ -615,6 +619,8 @@ def main():
         if name == 'shortcut':
             command.add_argument('--destination', type=Path, required=True)
             command.add_argument('--template-app', type=Path, default=ROOT / 'artifacts/BedrockOnMacOS.app')
+    # Repair Windows environment (Settings): the profile's Windows files set up again around its worlds and sign-ins
+    commands.choices['repair'].add_argument('--rebuild-windows', action='store_true')
     backend = commands.add_parser('graphics-backend')
     backend.add_argument('--backend', choices=graphics_backend.SELECTABLE_BACKENDS, required=True)
     gptk_install = commands.add_parser('install-gptk3')
@@ -1389,6 +1395,13 @@ def main():
                     if args.command == 'repair':
                         print('Minecraft data backup:', lifecycle.repair_backup(args.profile, prefix_override=args.prefix, engine=engine), flush=True)
                         command.append('--repair-gameinput')
+                    if getattr(args, 'rebuild_windows', False):
+                        # after the backup above; --setup-only below sets Windows up again
+                        if not launcher_engine.clear(launcher_engine.runtime_wine(engine), prefix, env, backup=False):
+                            raise RuntimeError('This profile\'s Windows environment is outside Blockintosh\'s data '
+                                               'folder, so it was left as it is.')
+                        print('Removed this profile\'s Windows files; setting them up again. Worlds, add-ons, skins '
+                              'and sign-ins were kept.', flush=True)
                     if args.metal_hud:
                         command.append('--metal-hud')
                     if args.command in ('setup', 'repair'):
@@ -1413,6 +1426,12 @@ def main():
                                                    not directx11 and selected_backend in gptk_metalfx.BACKENDS and
                                                    gptk_metalfx.enabled(args.profile))
                         treatment_cache.configure_launch(args.profile, env)
+                        # A runtime update or a repair runs before Xbox credentials go into the prefix: a rebuild
+                        # (launcher_engine.prepare) would remove them.
+                        if (prefix / 'system.reg').is_file() and launcher_engine.needs_setup(launcher_engine.runtime_wine(engine), prefix):
+                            print('Updating this profile\'s Windows environment before launch…', flush=True)
+                            run_streamed(game_command(args.game_dir, prefix, engine, selected_backend) + ['--setup-only'],
+                                         env=env, check=True)
                         if not (prefix / 'system.reg').is_file():
                             print('Preparing the selected profile runtime before launch…', flush=True)
                             run_streamed(game_command(args.game_dir, prefix, engine, selected_backend) + ['--setup-only'],
@@ -1476,6 +1495,7 @@ def main():
 
 
 def cli():
+    failure.watch_output()
     try:
         import launcher_java_service as java_service
         if java_service.handles(sys.argv[1:]):
@@ -1486,9 +1506,11 @@ def cli():
         return 0
     except subprocess.CalledProcessError as error:
         print('Launch child process returned exit status ' + str(error.returncode) + '.', file=sys.stderr)
+        failure.report(error)
         return diagnostics.exit_status(error.returncode)
     except (RuntimeError, ValueError, OSError, zipfile.BadZipFile) as error:
         print(str(error), file=sys.stderr)
+        failure.report(error)
         return 1
     except KeyboardInterrupt:
         print('Operation interrupted.', file=sys.stderr)

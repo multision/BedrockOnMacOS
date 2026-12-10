@@ -211,6 +211,10 @@ struct SettingsPage: View {
                         LauncherAction(title: "Open content folder", symbol: "folder") { if let path = model.contentPath { model.reveal(path) } }
                             .disabled(model.contentPath == nil)
                         LauncherDivider()
+                        LauncherAction(title: "Repair Windows environment", symbol: "wrench.and.screwdriver") { model.repairWindowsEnvironment() }
+                            .disabled(!model.canOperate || model.selectedBuild == nil || model.directLaunch)
+                        LauncherNote("If Minecraft won’t start, for example with “exit 53”, this sets up the selected profile’s Windows files again. Worlds, add-ons, skins, settings and sign-ins are kept. Close Minecraft first.")
+                        LauncherDivider()
                         LauncherDetails(title: "Reset launcher") {
                             LauncherAction(title: "Reset settings & sign-out", symbol: "arrow.counterclockwise", role: .destructive) { model.resetLauncher() }
                                 .disabled(!model.canOperate)

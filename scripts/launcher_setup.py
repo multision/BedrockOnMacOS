@@ -16,6 +16,21 @@ def missing_runtime_files(wine):
             if folder.is_dir() for name in CORE_LIBRARIES if not (folder / name).is_file()]
 
 
+def stop_wine(executable, env):
+    """End the prefix's Wine session after a setup step was stopped for taking too long.
+
+    The timeout kills only the step itself; the services it started (wineserver, services.exe) would keep the prefix
+    busy and half-updated, so the next launch would wait on them and time out the same way.
+    """
+    server = Path(executable).parent / 'wineserver'
+    if not server.is_file():
+        return
+    try:
+        subprocess.run([str(server), '-k'], env=env, capture_output=True, timeout=25)
+    except (OSError, subprocess.SubprocessError):
+        print('Could not stop the Wine session after the timeout. Quit Blockintosh before trying again.', flush=True)
+
+
 
 def run(command, *, env, stage, timeout, cwd=None, stdout=None):
     # Setup helpers need loader/registry errors even when Play uses quiet debug
@@ -52,6 +67,7 @@ def run(command, *, env, stage, timeout, cwd=None, stdout=None):
         diagnostics.record({'type': 'setup-timeout', 'stage': stage,
                             'timeoutSeconds': timeout}, env)
         print(f'Runtime setup timed out during {stage}.', flush=True)
+        stop_wine(command[0], setup_env)
         raise
     except OSError as error:
         print(f'Runtime setup could not start {stage}: {error}', flush=True)
