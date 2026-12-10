@@ -224,6 +224,15 @@ final class LauncherModel: ObservableObject {
     private var discordInstalling = false
     private var discordEditor = false
     var discordPage = "Play" { didSet { updateDiscordPresence() } }
+    /// The sidebar's game (LauncherGame), for launcher activity
+    var discordGame = LauncherGame.bedrock.rawValue { didSet { if discordGame != oldValue { updateDiscordPresence() } } }
+    /// When each Dungeons or Legends game was first seen running, for Discord's elapsed time
+    private var discordDungeonsStartedAt: [String: Double] = [:]
+    /// The activity Discord shows (game and phase) and when it began: a stable start for one with no game clock
+    private var discordActivity = ""
+    private var discordActivityStartedAt = Date().timeIntervalSince1970
+    private var discordJavaChecked = false
+    private var discordJavaRefreshed = Date.distantPast
     private let preview: Bool
     @Published var workspace: String
     @Published private(set) var runtimeCompatibilityRetry = false
@@ -886,15 +895,80 @@ final class LauncherModel: ObservableObject {
 
     func updateDiscordPresence() {
         guard !preview else { return }
-        let phase = running ? (inWorld ? "world" : "game") : discordLaunching ? "launching" : discordInstalling ? "installing" : "launcher"
-        var snapshot: [String: Any] = ["phase": phase, "page": discordPage, "editor": discordEditor,
-                                      "edition": selectedBuild?.edition ?? "release", "version": selectedBuild?.version ?? "",
-                                      "launcherStartedAt": launcherStartedAt]
-        if let started = discordGameStartedAt { snapshot["gameStartedAt"] = started }
-        if inWorld {
-            snapshot["label"] = gameSession?.label == "Singleplayer" ? "Singleplayer" : currentRichActivity?.label ?? gameSession?.label
-            snapshot["detail"] = currentRichActivity?.detail ?? gameSession?.detail
-            snapshot["startedAt"] = gameSession?.inGame == true ? gameSession?.startedAt : remoteGameStarted?.timeIntervalSince1970
+        let now = Date().timeIntervalSince1970
+        for game in dungeonsRunning where discordDungeonsStartedAt[game] == nil { discordDungeonsStartedAt[game] = now }
+        discordDungeonsStartedAt = discordDungeonsStartedAt.filter { dungeonsRunning.contains($0.key) }
+        let java = JavaEditionModel.shared
+        // Java Edition's status refreshes while its pages or its Play are open. A game started before this launcher
+        // opened is found once at start, then followed here until it stops.
+        if (java.status == nil && !discordJavaChecked || java.running && java.operation == nil)
+            && Date().timeIntervalSince(discordJavaRefreshed) >= 10 {
+            discordJavaChecked = true; discordJavaRefreshed = Date()
+            java.attach(self)
+            Task { await java.refresh() }
+        }
+        let javaInstance = java.status?.running.flatMap { running in java.instances.first { $0.id == running.instance } }
+
+        // The title Discord shows: a running game (the latest started, when several run), else one starting, else
+        // one installing, else the launcher
+        var running: [(game: String, started: Double)] = []
+        if self.running { running.append(("bedrock", discordGameStartedAt ?? now)) }
+        if let javaRunning = java.status?.running { running.append(("java", javaRunning.started.map(Double.init) ?? now)) }
+        for (game, started) in discordDungeonsStartedAt { running.append((game, started)) }
+        let current = running.max { $0.started < $1.started }
+        let game: String, phase: String
+        if let current {
+            game = current.game
+            phase = game == "bedrock" && inWorld ? "world" : "game"
+        } else if discordLaunching {
+            game = "bedrock"; phase = "launching"
+        } else if java.operation == "Starting" {
+            game = "java"; phase = "launching"
+        } else if launchPending, let launching = launchGame {
+            game = launching; phase = "launching"
+        } else if discordInstalling {
+            game = "bedrock"; phase = "installing"
+        } else if java.operation == "Installing" {
+            game = "java"; phase = "installing"
+        } else if dungeonsDownload != nil, let downloading = dungeonsDownloadGame {
+            game = downloading; phase = "installing"
+        } else {
+            game = discordGame; phase = "launcher"
+        }
+        let key = phase == "launcher" ? "launcher" : game + ":" + (phase == "world" ? "game" : phase)
+        if key != discordActivity { discordActivity = key; discordActivityStartedAt = now }
+
+        var snapshot: [String: Any] = ["phase": phase, "page": discordPage, "launcherStartedAt": launcherStartedAt]
+        if phase == "launcher" {
+            snapshot["browsing"] = discordGame
+        } else {
+            snapshot["game"] = game
+            snapshot["gameStartedAt"] = current?.started ?? (game == "bedrock" ? discordGameStartedAt : nil) ?? discordActivityStartedAt
+        }
+        switch phase == "launcher" ? "" : game {
+        case "":
+            break
+        case "bedrock":
+            snapshot["editor"] = discordEditor
+            // a download is of the edition chosen under Install a build, not the selected build's
+            snapshot["edition"] = phase == "installing" ? edition : selectedBuild?.edition ?? "release"
+            snapshot["version"] = phase == "installing" ? "" : selectedBuild?.version ?? ""
+            if inWorld {
+                snapshot["label"] = gameSession?.label == "Singleplayer" ? "Singleplayer" : currentRichActivity?.label ?? gameSession?.label
+                snapshot["detail"] = currentRichActivity?.detail ?? gameSession?.detail
+                snapshot["startedAt"] = gameSession?.inGame == true ? gameSession?.startedAt : remoteGameStarted?.timeIntervalSince1970
+            }
+        case "java":
+            if let instance = javaInstance ?? java.selectedInstance {
+                snapshot["version"] = instance.game
+                snapshot["loader"] = instance.loader
+                snapshot["loaderVersion"] = instance.loaderVersion ?? ""
+                snapshot["installation"] = instance.name
+                if let modpack = instance.modpack { snapshot["modpack"] = modpack.title }
+            }
+        default:
+            let mods = (dungeonsMods[game] ?? []) + (dungeonsGameFolderMods[game] ?? [])
+            snapshot["mods"] = mods.filter { $0.problem == nil }.count
         }
         discordPresence.update(snapshot) { try command(["discord-presence"]) }
     }

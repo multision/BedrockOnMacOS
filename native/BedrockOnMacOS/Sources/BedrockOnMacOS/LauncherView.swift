@@ -86,12 +86,16 @@ struct LauncherView: View {
             if model.directLaunch { page = .activity }
             if Self.developmentPage != nil, ProcessInfo.processInfo.environment["BOM_OPEN_PAGE"]?.lowercased() == "ios" { model.iosSelected = true }
             model.discordPage = page.rawValue
+            model.discordGame = game.rawValue
         }
         .onChange(of: page) {
             model.discordPage = page.rawValue
             UserDefaults.standard.set(page.rawValue, forKey: Self.lastPageKey)
         }
-        .onChange(of: game) { UserDefaults.standard.set(game.rawValue, forKey: Self.lastGameKey) }
+        .onChange(of: game) {
+            model.discordGame = game.rawValue
+            UserDefaults.standard.set(game.rawValue, forKey: Self.lastGameKey)
+        }
         .onAppear { LauncherControllerNavigation.shared.start() }
         // LB / RB on a controller: the previous or next page
         .onReceive(NotificationCenter.default.publisher(for: .launcherControllerPage)) { note in

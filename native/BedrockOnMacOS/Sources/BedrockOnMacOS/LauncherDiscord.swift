@@ -115,7 +115,7 @@ struct DiscordSettingsView: View {
             LauncherDetails(title: "Activity preferences") {
                 LauncherToggle(title: "Show launcher", isOn: $presence.showLauncher).disabled(!presence.enabled)
                 LauncherToggle(title: "Share game activity", isOn: $presence.shareActivity).disabled(!presence.enabled)
-                LauncherNote("Share edition, version, elapsed time and detected game activity across all profiles. Discord desktop must be open with activity sharing enabled.")
+                LauncherNote("Shares the game you play (Bedrock, Java Edition, Dungeons, Dungeons II or Legends), its version or mod loader, and elapsed time across all profiles. Game activity adds detected Bedrock worlds and servers and your Java installation’s name. Discord desktop must be open with activity sharing enabled.")
             }
         }
     }
