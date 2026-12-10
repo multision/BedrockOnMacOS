@@ -29,9 +29,10 @@ EXTENSION = '.bomprofile'
 # except the player's own content: the Minecraft data roots inside each Wine
 # prefix (worlds, add-ons, skins), the world and profile archives in backups,
 # and the downloaded runtimes a reinstall would otherwise have to fetch again.
-# Profile identities are kept so the preserved worlds stay reachable.
+# Profile identities are kept so the preserved worlds stay reachable, and the
+# global skin pack library (launcher_global_skins.py) is the player's content too.
 RESET_KEEP = ('profiles', 'default', 'removed-profiles', 'backups', 'runtimes',
-              'operation.lock', '.runtime-compatibility.lock')
+              'operation.lock', '.runtime-compatibility.lock', 'global-skin-packs')
 PROFILE_KEEP = ('profile.json', 'prefixes', shared_content.LIBRARY, shared_content.BACKUPS,
                 shared_content.JOURNAL, shared_content.LOCK)
 

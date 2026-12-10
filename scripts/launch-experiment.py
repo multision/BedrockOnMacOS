@@ -387,6 +387,10 @@ def main(launch_context):
         print("Prefix setup verified; Minecraft was not launched.", flush=True)
         return
     edition = 'preview' if launcher_game_host.bundle_for_game(game) == launcher_game_host.PREVIEW_BUNDLE else 'release'
+    if not args.gameinput_probe and not args.winrt_probe:
+        # The game prunes premium_cache by itself; put the player's global skin packs back.
+        import launcher_global_skins
+        launcher_global_skins.restore(profile, edition, emit=lambda message: print(message, flush=True))
     if not args.gameinput_probe and not args.winrt_probe and graphics in launcher_graphics.BACKENDS:
         import launcher_treatment_cache
         launcher_treatment_cache.prepare(env['WINEPREFIX'], edition, env,

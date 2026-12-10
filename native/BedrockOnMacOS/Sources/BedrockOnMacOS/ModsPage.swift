@@ -226,6 +226,7 @@ struct ModsPage: View {
                         }.launcherAnimation(value: installedTab)
                     }.padding(8)
                 }
+                if installedTab { GlobalSkinPacksSection() }
                 LauncherNote("Install into a profile, then activate packs in Minecraft’s world settings. Worlds and templates appear in Minecraft’s world library.")
                 }
             }
