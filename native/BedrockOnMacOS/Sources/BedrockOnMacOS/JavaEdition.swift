@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /* Minecraft: Java Edition. It runs natively on the Mac with no Wine: an installation (scripts/launcher_java_instances.py)
  * is a game version, a mod loader and Java settings with a game folder of its own; Play installs what it is missing
@@ -28,13 +29,11 @@ struct JavaInstance: Decodable, Identifiable, Equatable {
     let gameDirectory: String
     /// another launcher's instance, played in its own folder ("Prism Launcher", "Modrinth App", "Folder" …)
     var linked: JavaLinked? = nil
+    /// the modpack it was made from
+    var modpack: JavaModpack? = nil
 
     var loaderTitle: String {
-        switch loader {
-        case "fabric": "Fabric " + (loaderVersion ?? "")
-        case "quilt": "Quilt " + (loaderVersion ?? "")
-        default: "Vanilla"
-        }
+        loader == "vanilla" ? "Vanilla" : JavaLoaders.name(loader) + " " + (loaderVersion ?? "")
     }
     /// "Sodium", "Sodium + Iris"
     var addonsTitle: String? {
@@ -43,7 +42,60 @@ struct JavaInstance: Decodable, Identifiable, Equatable {
     }
     var subtitle: String {
         game + " · " + loaderTitle + (addonsTitle.map { " · " + $0 } ?? "") + (linked.map { " · " + $0.label } ?? "")
+            + (modpack.map { " · " + $0.title + ($0.number.map { " " + $0 } ?? "") } ?? "")
     }
+}
+
+/// Mod loaders Blockintosh installs (scripts/launcher_java_meta.py), in the order the New installation sheet shows them
+enum JavaLoaders {
+    static let all = ["vanilla", "fabric", "quilt", "forge", "neoforge"]
+    static func name(_ loader: String) -> String {
+        ["vanilla": "None", "fabric": "Fabric", "quilt": "Quilt", "forge": "Forge", "neoforge": "NeoForge"][loader] ?? loader.capitalized
+    }
+    /// Sodium and Iris are made for Fabric (which Quilt runs) and NeoForge, not Forge
+    static func runsSodium(_ loader: String) -> Bool { loader != "forge" }
+}
+
+/// The modpack an installation was made from, and the files its authors allow only on CurseForge's site.
+struct JavaModpack: Decodable, Equatable {
+    let source: String
+    let title: String
+    var number: String? = nil
+    var icon: String? = nil
+    var url: String? = nil
+    var manual: [JavaManualFile]? = nil
+}
+
+struct JavaManualFile: Decodable, Equatable, Hashable {
+    let title: String
+    let file: String
+    let folder: String
+    var url: String? = nil
+}
+
+struct JavaModpackHit: Decodable, Identifiable, Equatable {
+    let id: String
+    let title: String
+    let description: String
+    var author: String? = nil
+    let downloads: Int
+    var icon: String? = nil
+    var url: String? = nil
+    var categories: [String] = []
+}
+
+struct JavaModpackResults: Decodable {
+    let total: Int
+    let offset: Int
+    let hits: [JavaModpackHit]
+}
+
+struct JavaModpackVersion: Decodable, Identifiable, Hashable {
+    let id: String
+    let number: String
+    var games: [String] = []
+    var loaders: [String] = []
+    var type: String? = nil
 }
 
 struct JavaLinked: Decodable, Equatable, Hashable {
@@ -53,7 +105,7 @@ struct JavaLinked: Decodable, Equatable, Hashable {
     var label: String { source == "Folder" ? "Linked folder" : "From " + source }
 }
 
-/// Another launcher's instance Blockintosh can't play yet (Forge, NeoForge)
+/// Another launcher’s instance on a mod loader Blockintosh doesn’t install
 struct JavaUnsupported: Decodable, Equatable {
     let name: String
     let source: String
@@ -111,6 +163,8 @@ struct JavaAddonVersion: Decodable, Identifiable, Hashable {
 struct JavaLoaderVersion: Decodable, Identifiable, Hashable {
     let id: String
     let stable: Bool
+    /// Forge's own recommended build for the game version
+    var recommended: Bool? = nil
 }
 
 /// One line of a streaming java-* command: progress, a device code, or a result.
@@ -123,6 +177,8 @@ struct JavaEvent: Decodable {
     var code: String? = nil
     var url: String? = nil
     var expiresAt: Double? = nil
+    /// "installed": the installation that was made or installed
+    var instance: String? = nil
 }
 
 @MainActor
@@ -143,6 +199,8 @@ final class JavaEditionModel: ObservableObject {
     @Published var signInMessage = ""
     @Published var signingIn = false
     @Published var error: String?
+    /// the latest step of an operation ("Downloading 51 files…"), for a sheet that shows it
+    @Published var stepMessage: String?
     /// Java settings (Settings, with Java Edition selected) and the Java versions Blockintosh has downloaded
     @Published var settings: JavaSettings?
     @Published var runtimes: [String: JavaRuntime] = [:]
@@ -393,6 +451,44 @@ final class JavaEditionModel: ObservableObject {
         await refresh()
     }
 
+    // MARK: modpacks (scripts/launcher_java_modpacks.py)
+
+    func searchModpacks(source: String, query: String, game: String?, loader: String?, offset: Int = 0) async throws -> JavaModpackResults {
+        var arguments = ["java-modpack-search", "--source", source, "--query", query, "--offset", String(offset),
+                         "--sort", query.isEmpty ? "downloads" : "relevance"]
+        if let game { arguments += ["--game", game] }
+        if let loader { arguments += ["--loader", loader] }
+        return try await request(arguments, as: JavaModpackResults.self)
+    }
+
+    func modpackVersions(_ project: String) async -> [JavaModpackVersion] {
+        struct Listing: Decodable { let versions: [JavaModpackVersion] }
+        return (try? await request(["java-modpack-versions", "--project", project], as: Listing.self))?.versions ?? []
+    }
+
+    /// Make an installation from a modpack (a project and version) or a pack file; the new installation, or nil.
+    func installModpack(project: String? = nil, version: String? = nil, file: URL? = nil, name: String?) async -> JavaInstance? {
+        guard !busy else { return nil }
+        var arguments: [String]
+        if let file { arguments = ["java-modpack-import", "--path", file.path] }
+        else if let project { arguments = ["java-modpack-install", "--project", project] + (version.map { ["--version", $0] } ?? []) }
+        else { return nil }
+        if let name, !name.isEmpty { arguments += ["--name", name] }
+        operation = "Installing"
+        error = nil; stepMessage = nil
+        launcher?.appendLog("\n› Installing a modpack\n")
+        var made: String?
+        let status = await stream(arguments) { event in
+            if event.type == "installed" { made = event.instance }
+            self.receiveProgress(event)
+        }
+        operation = nil; progress = nil; stepMessage = nil
+        await refresh()
+        guard status == 0, let made else { return nil }
+        selectedInstanceID = made
+        return instances.first { $0.id == made }
+    }
+
     func openFolder(_ instance: JavaInstance, subfolder: String? = nil) {
         var url = URL(fileURLWithPath: instance.gameDirectory, isDirectory: true)
         if let subfolder { url.appendPathComponent(subfolder, isDirectory: true) }
@@ -406,7 +502,8 @@ final class JavaEditionModel: ObservableObject {
         switch event.type {
         case "download-progress": progress = event
         case "installed": progress = nil
-        case "progress": if let message = event.message { launcher?.appendLog(message + "\n") }
+        case "progress":
+            if let message = event.message { stepMessage = message; launcher?.appendLog(message + "\n") }
         default: break
         }
     }
@@ -825,8 +922,8 @@ struct JavaInstallationsPage: View {
             }.fixedSize(horizontal: false, vertical: true)
             if let error = java.error { LauncherNote(error).padding(.top, 10) }
             if let unsupported = java.status?.unsupported, !unsupported.isEmpty {
-                LauncherNote("Not shown yet: " + unsupported.map { $0.name + " (" + $0.source + ", " + $0.loader.capitalized + ")" }
-                    .joined(separator: ", ") + ". Blockintosh doesn’t play Forge or NeoForge yet.").padding(.top, 10)
+                LauncherNote("Not shown: " + unsupported.map { $0.name + " (" + $0.source + ", " + $0.loader.capitalized + ")" }
+                    .joined(separator: ", ") + ". Blockintosh doesn’t play that mod loader.").padding(.top, 10)
             }
         }
         .sheet(isPresented: $creating) { JavaInstanceSheet(instance: nil).environmentObject(model) }
@@ -865,6 +962,8 @@ struct JavaInstallationsPage: View {
 }
 
 /// New installation, or an installation's settings: name, version, mod loader, renderer, memory, window and Java arguments.
+/// A new installation is Blank (a version and a loader, with Sodium and Iris a toggle away) or made from a Modpack
+/// (JavaModpackPane), as the Modrinth App's Custom setup and modpack cards and Prism's Custom and platform pages are.
 struct JavaInstanceSheet: View {
     @EnvironmentObject private var model: LauncherModel
     @ObservedObject private var java = JavaEditionModel.shared
@@ -873,7 +972,9 @@ struct JavaInstanceSheet: View {
 
     @State private var name = ""
     @State private var game = ""
-    /// vanilla, fabric or quilt; Sodium and Iris are mods on top of Fabric or Quilt
+    /// blank or modpack (a new installation only)
+    @State private var mode = "blank"
+    /// vanilla, fabric, quilt, forge or neoforge; Sodium and Iris are mods on top of Fabric, Quilt or NeoForge
     @State private var loader = "vanilla"
     @State private var sodium = false
     @State private var iris = false
@@ -884,6 +985,9 @@ struct JavaInstanceSheet: View {
     @State private var addonVersions: [String: String?] = [:]
     @State private var loaderVersion: String?
     @State private var loaderVersions: [JavaLoaderVersion] = []
+    @State private var loadingLoaders = false
+    /// "loader game" the loader versions are for
+    @State private var loaderVersionsFor = ""
     @State private var snapshots = false
     @State private var old = false
     @State private var memory = 4096.0
@@ -906,7 +1010,70 @@ struct JavaInstanceSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(instance == nil ? "New installation" : "Edit installation").font(.system(size: 18, weight: .bold))
+            HStack {
+                Text(instance == nil ? "New installation" : "Edit installation").font(.system(size: 18, weight: .bold))
+                Spacer()
+                if instance == nil {
+                    Picker("Kind", selection: $mode) {
+                        Text("Blank").tag("blank")
+                        Text("Modpack").tag("modpack")
+                    }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                }
+            }
+            if instance == nil && mode == "modpack" {
+                JavaModpackPane()
+            } else {
+                blankForm
+            }
+        }
+        .padding(22).frame(width: 580)
+        .task {
+            if let instance {
+                name = instance.name; game = instance.game; loader = instance.loader
+                sodium = (instance.addons ?? []).contains("sodium"); iris = (instance.addons ?? []).contains("iris")
+                pins = instance.addonVersions ?? [:]
+                loaderVersion = instance.loaderVersion
+                defaultMemory = instance.memory == nil
+                memory = Double(instance.memory ?? java.settings?.memory ?? 4096); renderer = instance.renderer ?? "winemetalgl"
+                if let w = instance.width, let h = instance.height { customSize = true; width = String(w); height = String(h) }
+                jvmArguments = (instance.jvmArguments ?? []).joined(separator: " ")
+                account = instance.account
+            }
+            java.error = nil
+            await java.loadSettings()
+            if instance?.memory == nil { memory = Double(java.settings?.memory ?? 4096) }
+            await java.loadVersions(snapshots: snapshots, old: old)
+            if game.isEmpty { game = java.latestRelease ?? java.versions.first?.id ?? "" }
+            if name.isEmpty { name = autoName(game, loader) }
+            await reloadLoaders()
+        }
+        .onChange(of: snapshots) { Task { await java.loadVersions(snapshots: snapshots, old: old) } }
+        .onChange(of: old) { Task { await java.loadVersions(snapshots: snapshots, old: old) } }
+        .onChange(of: game) { old, new in
+            if instance == nil && (name.isEmpty || name == autoName(old, loader)) { name = autoName(new, loader) }
+            Task { await reloadLoaders() }
+        }
+        .onChange(of: loader) { old, new in
+            if instance == nil && (name.isEmpty || name == autoName(game, old)) { name = autoName(game, new) }
+            if new == "vanilla" || !JavaLoaders.runsSodium(new) { sodium = false; iris = false }
+            Task { await reloadLoaders() }
+        }
+        .onChange(of: sodium) { Task { await reloadLoaders() } }
+    }
+
+    /// "Minecraft 26.4", "Minecraft 1.21.1 NeoForge": the name a new installation has until the player types one
+    private func autoName(_ game: String, _ loader: String) -> String {
+        "Minecraft " + game + (loader == "vanilla" ? "" : " " + JavaLoaders.name(loader))
+    }
+
+    private func loaderLabel(_ item: JavaLoaderVersion) -> String {
+        if item.recommended == true { return item.id + " (recommended)" }
+        if loader == "forge" { return item.id + (item.id == loaderVersions.first?.id ? " (latest)" : "") }
+        return item.id + (item.stable || item.id.hasSuffix("-beta") ? "" : " (beta)")
+    }
+
+    private var blankForm: some View {
+        VStack(alignment: .leading, spacing: 16) {
             Form {
                 TextField("Name", text: $name)
                 Picker("Version", selection: $game) {
@@ -920,9 +1087,7 @@ struct JavaInstanceSheet: View {
                     Toggle("Old betas and alphas", isOn: $old)
                 }.font(.system(size: 11))
                 Picker("Mod loader", selection: $loader) {
-                    Text("None").tag("vanilla")
-                    Text("Fabric").tag("fabric")
-                    Text("Quilt").tag("quilt")
+                    ForEach(JavaLoaders.all, id: \.self) { item in Text(JavaLoaders.name(item)).tag(item) }
                 }.pickerStyle(.segmented)
                 Toggle(isOn: Binding(get: { sodium }, set: { on in
                     sodium = on
@@ -931,7 +1096,7 @@ struct JavaInstanceSheet: View {
                 })) {
                     Text("Sodium")
                     Text("A faster renderer, for higher frame rates.")
-                }
+                }.disabled(!JavaLoaders.runsSodium(loader))
                 Toggle(isOn: Binding(get: { iris }, set: { on in
                     iris = on
                     if on { sodium = true }
@@ -939,6 +1104,9 @@ struct JavaInstanceSheet: View {
                 })) {
                     Text("Iris Shaders")
                     Text("Shader packs, from the Shader Packs tab. Needs Sodium.")
+                }.disabled(!JavaLoaders.runsSodium(loader))
+                if !JavaLoaders.runsSodium(loader) {
+                    LauncherNote("Sodium and Iris are made for NeoForge, Fabric and Quilt, not Forge.")
                 }
                 if iris && !irisVersions.isEmpty { addonPicker("Iris version", "iris", irisVersions, newest: "Newest") }
                 if sodium && !sodiumVersions.isEmpty {
@@ -949,12 +1117,24 @@ struct JavaInstanceSheet: View {
                 }
                 if let warning = sodiumWarning { LauncherNote(warning) }
                 if loader != "vanilla" {
-                    if loaderVersions.isEmpty {
-                        LauncherNote(loader.capitalized + " has no loader for Minecraft " + game + ".")
+                    if loadingLoaders {
+                        LauncherNote("Finding " + JavaLoaders.name(loader) + " builds for Minecraft " + game + "…")
+                    } else if loaderVersions.isEmpty {
+                        LauncherNote(JavaLoaders.name(loader) + " has no build for Minecraft " + game + " yet.")
                     } else {
-                        Picker("Loader version", selection: Binding(get: { loaderVersion ?? "" }, set: { loaderVersion = $0 })) {
-                            ForEach(loaderVersions) { item in Text(item.id + (item.stable ? "" : " (beta)")).tag(item.id) }
+                        Picker(JavaLoaders.name(loader) + " version", selection: Binding(get: { loaderVersion ?? "" }, set: { loaderVersion = $0 })) {
+                            ForEach(loaderVersions) { item in Text(loaderLabel(item)).tag(item.id) }
                         }
+                    }
+                }
+                if let pack = instance?.modpack {
+                    LabeledContent("Modpack") {
+                        if let url = pack.url.flatMap(URL.init(string:)) {
+                            Link(pack.title + (pack.number.map { " " + $0 } ?? ""), destination: url)
+                        } else { Text(pack.title + (pack.number.map { " " + $0 } ?? "")) }
+                    }
+                    if let manual = pack.manual, !manual.isEmpty, let instance {
+                        JavaManualFiles(files: manual, instance: instance)
                     }
                 }
                 if instance != nil {
@@ -1002,40 +1182,9 @@ struct JavaInstanceSheet: View {
                 Button(instance == nil ? "Create" : "Save") { Task { await save() } }
                     .keyboardShortcut(.defaultAction)
                     .disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty || game.isEmpty
-                              || (loader != "vanilla" && loaderVersion == nil) || !addonsAvailable)
+                              || (loader != "vanilla" && (loaderVersion == nil || loadingLoaders)) || !addonsAvailable)
             }
         }
-        .padding(22).frame(width: 520)
-        .task {
-            if let instance {
-                name = instance.name; game = instance.game; loader = instance.loader
-                sodium = (instance.addons ?? []).contains("sodium"); iris = (instance.addons ?? []).contains("iris")
-                pins = instance.addonVersions ?? [:]
-                loaderVersion = instance.loaderVersion
-                defaultMemory = instance.memory == nil
-                memory = Double(instance.memory ?? java.settings?.memory ?? 4096); renderer = instance.renderer ?? "winemetalgl"
-                if let w = instance.width, let h = instance.height { customSize = true; width = String(w); height = String(h) }
-                jvmArguments = (instance.jvmArguments ?? []).joined(separator: " ")
-                account = instance.account
-            }
-            await java.loadSettings()
-            if instance?.memory == nil { memory = Double(java.settings?.memory ?? 4096) }
-            await java.loadVersions(snapshots: snapshots, old: old)
-            if game.isEmpty { game = java.latestRelease ?? java.versions.first?.id ?? "" }
-            if name.isEmpty { name = "Minecraft " + game }
-            await reloadLoaders()
-        }
-        .onChange(of: snapshots) { Task { await java.loadVersions(snapshots: snapshots, old: old) } }
-        .onChange(of: old) { Task { await java.loadVersions(snapshots: snapshots, old: old) } }
-        .onChange(of: game) { old, new in
-            if instance == nil && (name.isEmpty || name == "Minecraft " + old) { name = "Minecraft " + new }
-            Task { await reloadLoaders() }
-        }
-        .onChange(of: loader) { _, new in
-            if new == "vanilla" { sodium = false; iris = false }
-            Task { await reloadLoaders() }
-        }
-        .onChange(of: sodium) { Task { await reloadLoaders() } }
     }
 
     private var addons: [String] { (sodium ? ["sodium"] : []) + (iris ? ["iris"] : []) }
@@ -1067,30 +1216,46 @@ struct JavaInstanceSheet: View {
             return (names[missing] ?? missing) + " has no release for Minecraft " + game + " yet."
         }
         return addons.map { names[$0] ?? $0 }.joined(separator: " and ") + " from Modrinth, installed with "
-            + loader.capitalized + " and kept up to date."
+            + JavaLoaders.name(loader) + " and kept up to date."
     }
 
     private func reloadAddonVersions() async {
-        guard loader != "vanilla", !game.isEmpty else { sodiumVersions = []; irisVersions = []; return }
-        async let sodiumList = java.addonVersionList("sodium", game: game, loader: loader)
-        async let irisList = java.addonVersionList("iris", game: game, loader: loader)
-        sodiumVersions = await sodiumList
-        irisVersions = await irisList
+        guard loader != "vanilla", JavaLoaders.runsSodium(loader), !game.isEmpty else { sodiumVersions = []; irisVersions = []; return }
+        let (wantedGame, wantedLoader) = (game, loader)
+        async let sodiumList = java.addonVersionList("sodium", game: wantedGame, loader: wantedLoader)
+        async let irisList = java.addonVersionList("iris", game: wantedGame, loader: wantedLoader)
+        let (sodiumFound, irisFound) = await (sodiumList, irisList)
+        // a slower answer for a version or loader the player has since changed
+        guard game == wantedGame, loader == wantedLoader else { return }
+        sodiumVersions = sodiumFound
+        irisVersions = irisFound
         // a version chosen for another game version or loader goes back to the newest
         if let pin = pins["sodium"], !sodiumVersions.contains(where: { $0.id == pin }) { pins["sodium"] = nil }
         if let pin = pins["iris"], !irisVersions.contains(where: { $0.id == pin }) { pins["iris"] = nil }
     }
 
     private func reloadLoaders() async {
+        let (wantedGame, wantedLoader) = (game, loader)
+        // the last loader's builds never show under this one while this one's are found
+        if loaderVersionsFor != wantedLoader + " " + wantedGame {
+            loaderVersions = []; loadingLoaders = wantedLoader != "vanilla"
+        }
         await reloadAddonVersions()
         if addons.isEmpty { addonVersions = [:] }
         else {
             addonVersions = [:]
-            addonVersions = await java.addonVersions(game: game, loader: loader)
+            let found = await java.addonVersions(game: wantedGame, loader: wantedLoader)
+            guard game == wantedGame, loader == wantedLoader else { return }
+            addonVersions = found
         }
-        guard loader != "vanilla", !game.isEmpty else { loaderVersions = []; return }
-        let listed = await java.loaderVersions(loader, game: game)
+        guard loader != "vanilla", !game.isEmpty else { loaderVersions = []; loadingLoaders = false; loaderVersionsFor = ""; return }
+        loadingLoaders = loaderVersionsFor != wantedLoader + " " + wantedGame
+        let listed = await java.loaderVersions(wantedLoader, game: wantedGame)
+        // a slower answer for a version or loader the player has since changed
+        guard game == wantedGame, loader == wantedLoader else { return }
+        loadingLoaders = false
         loaderVersions = listed
+        loaderVersionsFor = wantedLoader + " " + wantedGame
         if loaderVersion == nil || !listed.contains(where: { $0.id == loaderVersion }) {
             loaderVersion = (listed.first { $0.stable } ?? listed.first)?.id
         }
@@ -1113,6 +1278,258 @@ struct JavaInstanceSheet: View {
                                            addonVersions: chosenPins) {
             dismiss()
         } else { message = java.error }
+    }
+}
+
+/// A new installation from a modpack: Modrinth's or CurseForge's, searched here (for a game version and loader, if
+/// chosen), or a .mrpack or CurseForge .zip from disk (scripts/launcher_java_modpacks.py).
+struct JavaModpackPane: View {
+    @ObservedObject private var java = JavaEditionModel.shared
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("javaModpackSource") private var source = "modrinth"
+    @State private var query = ""
+    /// "" for any
+    @State private var game = ""
+    @State private var loader = ""
+    @State private var results: [JavaModpackHit] = []
+    @State private var total = 0
+    /// (true until the first search answers, so an empty list never reads "No modpacks found" before it)
+    @State private var loading = true
+    @State private var searchError: String?
+    @State private var selected: JavaModpackHit?
+    @State private var packVersions: [JavaModpackVersion] = []
+    @State private var packVersion = ""
+    @State private var name = ""
+    @State private var installing = false
+    /// an installation made from a pack that has files to add by hand
+    @State private var made: JavaInstance?
+    @State private var searchTask: Task<Void, Never>?
+
+    var body: some View {
+        if let made, let manual = made.modpack?.manual, !manual.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(made.name + " is installed.").font(.system(size: 13, weight: .semibold))
+                LauncherNote("The authors of these files allow downloads only on CurseForge’s site, so the pack installed without them. Download each from its page into the folder named, then play.")
+                ScrollView { JavaManualFiles(files: manual, instance: made).padding(.vertical, 4) }.frame(maxHeight: 300)
+                HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
+            }
+        } else {
+            search
+        }
+    }
+
+    private var search: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Picker("Source", selection: $source) {
+                    Text("Modrinth").tag("modrinth")
+                    Text("CurseForge").tag("curseforge")
+                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                TextField("Search modpacks", text: $query).textFieldStyle(.roundedBorder).onSubmit { reload() }
+            }
+            HStack(spacing: 10) {
+                Picker("Version", selection: $game) {
+                    Text("Any version").tag("")
+                    ForEach(java.versions.filter { $0.type == "release" }) { version in Text(version.id).tag(version.id) }
+                }.labelsHidden().fixedSize()
+                Picker("Loader", selection: $loader) {
+                    Text("Any loader").tag("")
+                    ForEach(JavaLoaders.all.dropFirst(), id: \.self) { item in Text(JavaLoaders.name(item)).tag(item) }
+                }.labelsHidden().fixedSize()
+                Spacer()
+                Button { importFile() } label: { Label("Import file…", systemImage: "square.and.arrow.down") }
+                    .help("A Modrinth .mrpack or a CurseForge modpack .zip").disabled(installing)
+            }
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(results) { hit in row(hit) }
+                    if results.isEmpty {
+                        Text(loading ? "Searching…" : (searchError ?? "No modpacks found."))
+                            .font(.system(size: 12)).foregroundStyle(LauncherTheme.muted).padding(.vertical, 40)
+                    }
+                }.padding(4)
+            }
+            .frame(height: 270)
+            .background(LauncherTheme.frame.opacity(0.35), in: RoundedRectangle(cornerRadius: LauncherLook.radius(10, 4)))
+            if let selected {
+                Form {
+                    TextField("Name", text: $name)
+                    Picker("Pack version", selection: $packVersion) {
+                        if packVersions.isEmpty { Text("Newest release").tag("") }
+                        ForEach(packVersions) { version in
+                            Text(version.number + details(version)).tag(version.id)
+                        }
+                    }
+                    if let url = selected.url.flatMap(URL.init(string:)) {
+                        LabeledContent("Page") { Link(selected.title, destination: url) }
+                    }
+                }.formStyle(.grouped).frame(height: 150)
+            }
+            if installing {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let event = java.progress, let total = event.totalBytes, total > 0 {
+                        ProgressView(value: Double(event.completedBytes ?? 0), total: Double(total))
+                    } else {
+                        ProgressView().progressViewStyle(.linear)
+                    }
+                    LauncherNote(java.stepMessage ?? "Starting…")
+                }
+            }
+            if let error = java.error, !installing { LauncherNote(error) }
+            HStack {
+                Text(total > 0 ? String(total) + " modpacks" : "").font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(installing)
+                Button("Install") { install() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(selected == nil || installing || java.busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .task {
+            if java.versions.isEmpty { await java.loadVersions(snapshots: false, old: false) }
+            reload()
+        }
+        .onChange(of: source) { reload() }
+        .onChange(of: game) { reload() }
+        .onChange(of: loader) { reload() }
+        .onChange(of: query) {
+            searchTask?.cancel()
+            searchTask = Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                if !Task.isCancelled { await runSearch() }
+            }
+        }
+    }
+
+    private func details(_ version: JavaModpackVersion) -> String {
+        var parts: [String] = []
+        if let game = version.games.first { parts.append(game) }
+        if let loader = version.loaders.first(where: { JavaLoaders.all.contains($0) }) { parts.append(JavaLoaders.name(loader)) }
+        if let type = version.type, type != "release" { parts.append(type) }
+        return parts.isEmpty ? "" : " (" + parts.joined(separator: ", ") + ")"
+    }
+
+    private func row(_ hit: JavaModpackHit) -> some View {
+        Button { choose(hit) } label: { rowLabel(hit) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(hit.title)
+            .accessibilityAddTraits(selected?.id == hit.id ? .isSelected : [])
+    }
+
+    private func rowLabel(_ hit: JavaModpackHit) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            ContentIcon(url: hit.icon, size: 38)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(hit.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Text((hit.author.map { "by " + $0 + " · " } ?? "") + Self.count(hit.downloads) + " downloads")
+                        .font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).lineLimit(1)
+                }
+                Text(hit.description).font(.system(size: 11)).foregroundStyle(LauncherTheme.muted).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(8)
+        .background(selected?.id == hit.id ? LauncherTheme.mint.opacity(0.18) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: LauncherLook.radius(8, 3)))
+        .contentShape(Rectangle())
+    }
+
+    static func count(_ value: Int) -> String {
+        value >= 1_000_000 ? String(format: "%.1fM", Double(value) / 1_000_000)
+            : value >= 1_000 ? String(format: "%.0fK", Double(value) / 1_000) : String(value)
+    }
+
+    private func reload() {
+        searchTask?.cancel()
+        searchTask = Task { await runSearch() }
+    }
+
+    private func runSearch() async {
+        loading = true
+        defer { loading = false }
+        do {
+            let found = try await java.searchModpacks(source: source, query: query, game: game.isEmpty ? nil : game,
+                                                      loader: loader.isEmpty ? nil : loader)
+            guard !Task.isCancelled else { return }
+            results = found.hits; total = found.total; searchError = nil
+            if let selected, !found.hits.contains(where: { $0.id == selected.id }) { self.selected = nil }
+        } catch {
+            guard !Task.isCancelled else { return }
+            results = []; total = 0; searchError = error.localizedDescription
+        }
+    }
+
+    private func choose(_ hit: JavaModpackHit) {
+        guard selected?.id != hit.id else { return }
+        if name.isEmpty || name == selected?.title { name = String(hit.title.prefix(48)) }
+        selected = hit
+        packVersions = []; packVersion = ""
+        Task {
+            let listed = await java.modpackVersions(hit.id)
+            guard selected?.id == hit.id else { return }
+            // the versions for the chosen game version and loader first, as the search was for them
+            packVersions = listed
+            let fitting = listed.first { version in
+                (game.isEmpty || version.games.contains(game)) && (loader.isEmpty || version.loaders.contains(loader))
+                    && (version.type ?? "release") == "release"
+            }
+            packVersion = (fitting ?? listed.first { ($0.type ?? "release") == "release" } ?? listed.first)?.id ?? ""
+        }
+    }
+
+    private func install() {
+        guard let selected else { return }
+        installing = true
+        Task {
+            let result = await java.installModpack(project: selected.id, version: packVersion.isEmpty ? nil : packVersion,
+                                                   name: name.trimmingCharacters(in: .whitespaces))
+            installing = false
+            finish(result)
+        }
+    }
+
+    private func importFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "mrpack") ?? .zip, .zip]
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a Modrinth modpack (.mrpack) or a CurseForge modpack (.zip)."
+        panel.prompt = "Install Modpack"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        installing = true
+        Task {
+            let result = await java.installModpack(file: url, name: nil)
+            installing = false
+            finish(result)
+        }
+    }
+
+    private func finish(_ result: JavaInstance?) {
+        guard let result else { return }
+        if let manual = result.modpack?.manual, !manual.isEmpty { made = result } else { dismiss() }
+    }
+}
+
+/// Modpack files to add by hand (their authors allow downloads only on CurseForge's site), each with its page.
+struct JavaManualFiles: View {
+    @ObservedObject private var java = JavaEditionModel.shared
+    let files: [JavaManualFile]
+    let instance: JavaInstance
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(files, id: \.self) { file in
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(file.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                        Text(file.file + " → " + file.folder).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).lineLimit(1)
+                    }
+                    Spacer()
+                    if let url = file.url.flatMap(URL.init(string:)) { Link("Open page", destination: url).font(.system(size: 11)) }
+                }
+            }
+            Button("Open mods folder") { java.openFolder(instance, subfolder: "mods") }
+        }
     }
 }
 

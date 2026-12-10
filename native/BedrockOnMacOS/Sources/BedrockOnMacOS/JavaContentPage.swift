@@ -4,8 +4,8 @@ import SwiftUI
 /* Java Edition's Mods, Resource Packs and Shader Packs pages: Modrinth's or CurseForge's catalogue for the selected
  * installation's version and loader, installed into that installation's own folders with one click
  * (scripts/launcher_java_content.py). Mods bring the mods they require; a shader pack becomes Iris's choice when none
- * is chosen yet. A page whose installation can't use what it lists (mods without Fabric or Quilt, shaders without
- * Iris) offers to set that up first. */
+ * is chosen yet. A page whose installation can't use what it lists (mods without a mod loader, shaders without
+ * Iris) offers to set that up first; Iris doesn't run on Forge. */
 
 struct JavaContentHit: Decodable, Identifiable, Equatable {
     let id: String
@@ -102,9 +102,13 @@ struct JavaContentPage: View {
         if currentKind == "mod" && instance.loader == "vanilla" {
             return ("Mods run on a mod loader. " + instance.name + " has none yet.", "USE FABRIC", "fabric", addons)
         }
+        if currentKind == "shader" && !addons.contains("iris") && !JavaLoaders.runsSodium(instance.loader) {
+            return ("Shader packs run on Iris, which is made for NeoForge, Fabric and Quilt. " + instance.name
+                    + " uses Forge: add a Forge shader mod such as Oculus from Mods, then put packs in its shaderpacks folder.", "", "", [])
+        }
         if currentKind == "shader" && !addons.contains("iris") {
             let loader = instance.loader == "vanilla" ? "fabric" : instance.loader
-            return ("Shader packs run on Iris. Turn it on for " + instance.name + " (with Sodium, on " + loader.capitalized + ").",
+            return ("Shader packs run on Iris. Turn it on for " + instance.name + " (with Sodium, on " + JavaLoaders.name(loader) + ").",
                     "TURN ON IRIS", loader, Array(Set(addons + ["sodium", "iris"])).sorted())
         }
         return nil
@@ -175,13 +179,13 @@ struct JavaContentPage: View {
             Image(systemName: "info.circle.fill").foregroundStyle(LauncherTheme.mint)
             Text(need.0).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            Button(need.1) {
+            if !need.1.isEmpty { Button(need.1) {
                 guard let instance else { return }
                 Task {
                     do { try await java.setUp(instance, loader: need.2, addons: need.3) }
                     catch { message = error.localizedDescription }
                 }
-            }.buttonStyle(MintButtonStyle())
+            }.buttonStyle(MintButtonStyle()) }
         }
         .padding(12).background(LauncherTheme.frame.opacity(0.5), in: RoundedRectangle(cornerRadius: LauncherLook.radius(12, 4)))
     }

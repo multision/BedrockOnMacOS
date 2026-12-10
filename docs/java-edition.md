@@ -39,8 +39,18 @@ and the Bedrock account with the same XUID, if there is one.
   (`launcher-meta.modrinth.com`). It is Mojang's metadata, mirrored with
   Prism Launcher's library patches applied, so versions before 1.19 get an
   arm64 LWJGL on Apple silicon. The library and argument rules follow the
-  Modrinth App's (`scripts/launcher_java_meta.py`). Vanilla, Fabric and Quilt
-  are offered; Forge and NeoForge are not supported yet.
+  Modrinth App's (`scripts/launcher_java_meta.py`). Vanilla, Fabric, Quilt,
+  Forge and NeoForge are offered. Forge's recommended build comes from Forge's
+  own promotions; NeoForge's betas are marked.
+- **Forge and NeoForge** (1.13 and later) don't ship a ready game: their
+  installer runs "processors" that split, rename and patch Mojang's client
+  jar into the libraries folder. Modrinth's metadata carries each version's
+  processors, their data and the installer's binary patches, so Blockintosh
+  runs them itself with the game's Java, as the Modrinth App does, and never
+  downloads or runs the installer jar (`scripts/launcher_java_processors.py`).
+  A processor's outputs are checked against Forge's SHA-1s where it lists
+  them. Forge 1.12.2 and older use the universal jar and launchwrapper, with
+  no processors.
 - **Game files** are shared between installations (`java/meta/libraries`,
   `assets`, `versions`). Each file is checked against the SHA-1 in Mojang's
   metadata before it is used, and a repair downloads anything missing or
@@ -92,9 +102,26 @@ plays the game in the other launcher's folder, so the worlds, mods, packs and
 options are the same ones. Removing a linked installation forgets it and never
 touches that folder (`scripts/launcher_java_linked.py`).
 
+## Modpacks
+
+New installation is **Blank** (a version and a loader, with Sodium and Iris a
+toggle away) or **Modpack**: Modrinth's or CurseForge's modpacks, searched in
+the sheet for a game version and loader, or a `.mrpack` or CurseForge `.zip`
+from disk (`scripts/launcher_java_modpacks.py`). A pack makes a new
+installation with its game version and loader, downloads each file into the
+game folder and unpacks its overrides there. Modrinth packs name each file's
+SHA-512 and may download only from cdn.modrinth.com, github.com,
+raw.githubusercontent.com and gitlab.com. CurseForge packs list project and
+file IDs; each file's name, SHA-1 and address come through the CurseForge
+proxy. A file whose author allows downloads only on CurseForge's site is left
+out and listed, with its page, so the player can add it by hand. Every path a
+pack names stays inside the game folder, and a pack that fails to install
+leaves no installation behind.
+
 ## Mods, resource packs and shader packs
 
-- **Sodium and Iris** can be turned on for a Fabric or Quilt installation.
+- **Sodium and Iris** can be turned on for a Fabric, Quilt or NeoForge
+  installation (they aren't made for Forge).
   Blockintosh downloads the newest release for the game version and loader
   from Modrinth, with the mods each requires, and records the files it put in
   `mods/.blockintosh-addons.json`, so an update or turning one off never

@@ -227,8 +227,8 @@ def install(identifier, kind, project, emit=None):
     if not valid_project(project):
         raise RuntimeError('That project could not be found.')
     record = instances.read(identifier)
-    if kind == 'mod' and record['loader'] not in ('fabric', 'quilt'):
-        raise RuntimeError('Mods need Fabric or Quilt. Change this installation\'s mod loader first.')
+    if kind == 'mod' and record['loader'] == 'vanilla':
+        raise RuntimeError('Mods need a mod loader. Change this installation\'s mod loader first.')
     if kind == 'shader' and 'iris' not in (record.get('addons') or []):
         raise RuntimeError('Shader packs need Iris. Turn on Iris for this installation first.')
     path = folder(record, kind)

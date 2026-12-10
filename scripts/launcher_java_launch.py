@@ -181,6 +181,9 @@ def command(record, info, java, credentials, renderer, server=None, options=None
     jar_id = info.get('inheritsFrom') or version_id
     classpath = [str(meta.LIBRARIES / file['path']) for file in classpath_files]
     classpath.append(str(meta.VERSIONS / jar_id / (jar_id + '.jar')))
+    # Forge's and NeoForge's module launcher leaves out the jars its -DignoreList names, ${version_name}.jar among
+    # them: the game jar here is named for the game version, so that is the version name it must see
+    version_name = jar_id if any('-DignoreList=' in str(a) for a in (info.get('arguments') or {}).get('jvm') or []) else version_id
     missing = [path for path in classpath if not Path(path).is_file()]
     if missing:
         raise RuntimeError('This instance is missing game files. Repair it and try again.')
@@ -192,7 +195,7 @@ def command(record, info, java, credentials, renderer, server=None, options=None
     values = {
         'natives_directory': str(natives), 'launcher_name': LAUNCHER_NAME, 'launcher_version': launcher_version(),
         'classpath': ':'.join(classpath), 'classpath_separator': ':', 'library_directory': str(meta.LIBRARIES),
-        'version_name': version_id, 'game_directory': str(game_dir), 'assets_root': str(assets_root),
+        'version_name': version_name, 'game_directory': str(game_dir), 'assets_root': str(assets_root),
         'game_assets': str(legacy_assets), 'assets_index_name': index, 'auth_player_name': credentials['name'],
         'auth_uuid': credentials['uuid'].replace('-', ''), 'uuid': credentials['uuid'].replace('-', ''),
         'auth_access_token': credentials['accessToken'], 'accessToken': credentials['accessToken'],
@@ -254,17 +257,23 @@ def running():
         return None
 
 
-def prepare(record, emit):
-    """Install anything the instance is missing; returns (version info, java)."""
-    info = instances.version_info(record)
-    if not install.installed(info):
-        install.install(info, emit, instances.game_directory(record['id']))
+def java_for(info, emit):
+    """The Java the version plays with: the player's own for its major version, else Blockintosh's."""
     major = meta.java_major(info)
     chosen = settings_.java_for(major)
     if chosen:
         emit({'type': 'progress', 'message': 'Using your Java ' + str(major) + ' at ' + str(chosen) + '.'})
-        return info, chosen
-    java = runtime.install(major, emit)
+        return chosen
+    return runtime.install(major, emit)
+
+
+def prepare(record, emit):
+    """Install anything the instance is missing; returns (version info, java). Java comes first: Forge's and
+    NeoForge's installer steps run with it."""
+    info = instances.version_info(record)
+    java = java_for(info, emit)
+    if not install.installed(info):
+        install.install(info, emit, instances.game_directory(record['id']), java)
     return info, java
 
 

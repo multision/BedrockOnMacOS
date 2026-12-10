@@ -7,8 +7,8 @@ linked.path) and plays the game in the other launcher's game folder, so its worl
 packs and options are the same ones. The game files themselves (versions, libraries, Java) are Blockintosh's own.
 
 Removing a linked installation forgets it and never touches the other launcher's folder; it stays forgotten
-(DATA/java/linked-hidden.json) until the player finds it again. Instances on Forge or NeoForge are left out until
-Blockintosh supports them.
+(DATA/java/linked-hidden.json) until the player finds it again. An instance on a loader Blockintosh doesn't install
+is left out.
 """
 import configparser
 import json

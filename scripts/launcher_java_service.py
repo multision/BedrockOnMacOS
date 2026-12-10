@@ -21,6 +21,7 @@ import launcher_java_install as install
 import launcher_java_instances as instances
 import launcher_java_launch as launch
 import launcher_java_meta as meta
+import launcher_java_modpacks as modpacks
 import launcher_java_runtime as runtime
 import launcher_java_settings as settings
 
@@ -89,7 +90,7 @@ def parser():
     listed = commands.add_parser('java-versions')
     listed.add_argument('--include', action='append', default=[], choices=('snapshot', 'old_beta', 'old_alpha'))
     loaders = commands.add_parser('java-loader-versions')
-    loaders.add_argument('--loader', required=True, choices=('fabric', 'quilt'))
+    loaders.add_argument('--loader', required=True, choices=tuple(meta.LOADERS))
     loaders.add_argument('--game', required=True)
     addon_list = commands.add_parser('java-addon-versions')
     addon_list.add_argument('--addon', required=True, choices=tuple(addons.ADDONS))
@@ -143,6 +144,21 @@ def parser():
     edit.add_argument('--default-memory', action='store_true', help='use the memory in Java settings')
     edit.add_argument('--account')
     commands.add_parser('java-instance-link').add_argument('--path', required=True)
+    packs = commands.add_parser('java-modpack-search')
+    packs.add_argument('--source', default='modrinth', choices=modpacks.SOURCES)
+    packs.add_argument('--query', default='')
+    packs.add_argument('--game')
+    packs.add_argument('--loader')
+    packs.add_argument('--offset', type=int, default=0)
+    packs.add_argument('--sort', default='relevance', choices=modpacks.SORTS)
+    commands.add_parser('java-modpack-versions').add_argument('--project', required=True)
+    pack_install = commands.add_parser('java-modpack-install')
+    pack_install.add_argument('--project', required=True)
+    pack_install.add_argument('--version', help='the pack version; the newest release when left out')
+    pack_install.add_argument('--name')
+    pack_import = commands.add_parser('java-modpack-import')
+    pack_import.add_argument('--path', required=True, help='a .mrpack or CurseForge modpack .zip')
+    pack_import.add_argument('--name')
     duplicate = commands.add_parser('java-instance-duplicate')
     duplicate.add_argument('--instance', required=True)
     duplicate.add_argument('--name')
@@ -220,6 +236,10 @@ def main(argv):
         return output(content.installed(args.instance, args.kind))
     if command == 'java-instance':
         return output(instance_info(args.instance))
+    if command == 'java-modpack-search':
+        return output(modpacks.search(args.source, args.query, args.game, args.loader, args.offset, args.sort))
+    if command == 'java-modpack-versions':
+        return output({'versions': modpacks.versions(args.project)})
     if command == 'java-stop':
         return output({'stopped': launch.stop()})
 
@@ -254,6 +274,13 @@ def main(argv):
                     current['account'] = None
                 record = instances.summary(instances.write(current))
             return output(record)
+        # (these stream progress; the last event, "installed", names the new installation)
+        if command == 'java-modpack-install':
+            modpacks.install(args.project, args.version, args.name, emit)
+            return None
+        if command == 'java-modpack-import':
+            modpacks.import_pack(args.path, args.name, emit)
+            return None
         if command == 'java-instance-link':
             return output(instances.link(args.path))
         if command == 'java-instance-duplicate':
@@ -265,8 +292,8 @@ def main(argv):
         if command in ('java-install', 'java-repair'):
             record = instances.read(args.instance)
             info = instances.version_info(record, refresh=command == 'java-repair')
-            install.install(info, emit, instances.game_directory(record['id']))
-            runtime.install(meta.java_major(info), emit)
+            java = launch.java_for(info, emit)
+            install.install(info, emit, instances.game_directory(record['id']), java)
             addons.ensure(record.get('addons'), record['game'], record['loader'], instances.game_directory(record['id']), emit,
                           record.get('addonVersions'))
             glue.effective(info, record.get('renderer') or glue.DEFAULT) == 'winemetalgl' and glue.stage(info)

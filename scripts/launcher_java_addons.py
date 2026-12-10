@@ -1,6 +1,6 @@
 """Sodium and Iris for Java Edition installations, from Modrinth.
 
-An installation on Fabric or Quilt can ask for Sodium (a faster renderer) and Iris (shader packs, which needs Sodium).
+An installation on Fabric, Quilt or NeoForge can ask for Sodium (a faster renderer) and Iris (shader packs, which needs Sodium).
 Blockintosh downloads the newest release of each for the installation's game version and loader from Modrinth's API,
 checks Modrinth's SHA-512 and puts it in the game's mods folder, with each one's required mods. The files it put
 there are listed in mods/.blockintosh-addons.json, so an update replaces only those and never a mod the player
@@ -17,25 +17,25 @@ API = 'https://api.modrinth.com/v2'
 # key: (Modrinth project ID, name shown in the launcher)
 ADDONS = {'sodium': ('AANobbMI', 'Sodium'), 'iris': ('YL57xq9U', 'Iris Shaders')}
 ORDER = ('sodium', 'iris')
-LOADERS = ('fabric', 'quilt')
+LOADERS = ('fabric', 'quilt', 'neoforge')
 MANIFEST = '.blockintosh-addons.json'
 VERSION_ID = re.compile(r'^[A-Za-z0-9]{8}$')
 
 
 def checked(addons, loader):
-    """The add-ons an installation may have: known keys, on Fabric or Quilt; Iris brings Sodium."""
+    """The add-ons an installation may have: known keys, on Fabric, Quilt or NeoForge; Iris brings Sodium."""
     addons = list(addons or [])
     if any(addon not in ADDONS for addon in addons):
         raise RuntimeError('Unknown add-on.')
     if addons and loader not in LOADERS:
-        raise RuntimeError('Sodium and Iris need Fabric or Quilt.')
+        raise RuntimeError('Sodium and Iris need Fabric, Quilt or NeoForge.')
     if 'iris' in addons and 'sodium' not in addons:
         addons.append('sodium')
     return [addon for addon in ORDER if addon in addons]
 
 
 def _versions(project, game, loader):
-    loaders = ['fabric', 'quilt'] if loader == 'quilt' else ['fabric']
+    loaders = ['fabric', 'quilt'] if loader == 'quilt' else [loader]
     query = urllib.parse.urlencode({'loaders': json.dumps(loaders), 'game_versions': json.dumps([game])})
     listed = http.fetch_json(API + '/project/' + urllib.parse.quote(project, safe='') + '/version?' + query)
     return [version for version in listed if isinstance(version, dict)] if isinstance(listed, list) else []

@@ -3,6 +3,9 @@
 Files are shared between instances (meta/libraries, meta/assets, meta/versions), as in the Modrinth App, and each is
 checked against the SHA-1 Mojang's metadata gives before it is used. An installed version is recorded in
 meta/versions/<id>/installed.json; a repair downloads anything missing or changed again.
+
+Forge and NeoForge (1.13 and later) also run their installer's steps once the files are here
+(launcher_java_processors.py), which needs the Java the game plays with.
 """
 import json
 import shutil
@@ -11,6 +14,7 @@ from pathlib import Path
 
 import launcher_java_http as http
 import launcher_java_meta as meta
+import launcher_java_processors as processors
 
 RESOURCES = 'https://resources.download.minecraft.net/'
 
@@ -89,8 +93,11 @@ def _legacy_assets(objects, index_id, game_directory=None):
                 shutil.copy2(source, destination)
 
 
-def install(info, emit=None, game_directory=None):
-    """Download everything the version needs. emit gets download-progress events."""
+def install(info, emit=None, game_directory=None, java=None):
+    """Download everything the version needs, and run Forge's or NeoForge's installer steps with java.
+    emit gets download-progress events."""
+    if processors.needed(info) and not java:
+        raise RuntimeError('Installing this mod loader needs Java.')
     emit = emit or (lambda event: None)
     version_id = meta.checked_version_id(info['id'])
     folder = meta.VERSIONS / version_id
@@ -103,7 +110,7 @@ def install(info, emit=None, game_directory=None):
         items.append({'url': client['url'], 'destination': jar, 'sha1': client.get('sha1'), 'size': client.get('size')})
     elif not jar.is_file():
         raise RuntimeError('This Minecraft version has no game download.')
-    items += _library_items(classpath + natives)
+    items += _library_items(classpath + natives + meta.processor_libraries(info))
     logging = ((info.get('logging') or {}).get('client') or {}).get('file') or {}
     if logging.get('url') and logging.get('id'):
         items.append({'url': logging['url'], 'destination': meta.LOG_CONFIGS / meta.checked_version_id(logging['id']),
@@ -129,6 +136,8 @@ def install(info, emit=None, game_directory=None):
             shutil.rmtree(natives_folder)
         _extract_natives(natives, natives_folder)
     _legacy_assets(objects, (info.get('assetIndex') or {}).get('id', ''), game_directory)
+    if processors.needed(info):
+        processors.run(info, java, game_directory or meta.JAVA, emit)
     record = {'id': version_id, 'libraries': len(classpath), 'natives': len(natives), 'assets': len(assets)}
     folder.mkdir(parents=True, exist_ok=True)
     (folder / 'installed.json').write_text(json.dumps(record, indent=2) + '\n')
@@ -151,6 +160,12 @@ def _published_sha1(url):
     return value if len(value) == 40 and all(c in '0123456789abcdef' for c in value) else None
 
 
+# Files Modrinth extracts from Forge's and NeoForge's installers (their binary patches), published beside the
+# metadata with no digest of their own; Forge's patched game is checked against Forge's SHA-1 once they are applied
+META_MAVEN = 'https://launcher-meta.modrinth.com/maven/'
+EXTRACT_PATHS = ('com/modrinth/daedalus/forge-installer-extracts/', 'com/modrinth/daedalus/neoforge-installer-extracts/')
+
+
 def _download_unverified(item):
     """A loader library its metadata lists without a digest: a Maven repository's own SHA-1 is the check."""
     path = item['destination'].relative_to(meta.LIBRARIES).as_posix()
@@ -159,9 +174,35 @@ def _download_unverified(item):
         expected = _published_sha1(candidate)
         if expected:
             break
+    if not expected and item['url'] == META_MAVEN + path and path.startswith(EXTRACT_PATHS):
+        return _download_extract(item)
     if not expected:
         raise RuntimeError('A mod loader library has no checksum Blockintosh can verify: ' + item['destination'].name)
     http.download(item['url'], item['destination'], sha1=expected, limit=item.get('limit'))
+
+
+def _download_extract(item):
+    """An installer extract from Modrinth's metadata host, trusted as the metadata naming it is (over HTTPS)."""
+    destination = item['destination']
+    if destination.is_file():
+        return False
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    partial = destination.with_name('.' + destination.name + '.part')
+    limit = item.get('limit') or 256 * 1024 * 1024
+    try:
+        written = 0
+        with http._open(item['url'], 60) as response, partial.open('wb') as output:
+            while chunk := response.read(1024 * 1024):
+                written += len(chunk)
+                if written > limit:
+                    raise RuntimeError('A mod loader download is larger than expected: ' + destination.name)
+                output.write(chunk)
+        if not written:
+            raise RuntimeError('A mod loader download was empty: ' + destination.name)
+        partial.replace(destination)
+    finally:
+        partial.unlink(missing_ok=True)
+    return True
 
 
 def installed(info):
@@ -173,4 +214,5 @@ def installed(info):
     if not (meta.VERSIONS / jar_id / (jar_id + '.jar')).is_file():
         return False
     classpath, _ = meta.resolve_libraries(info)
-    return all((meta.LIBRARIES / file['path']).is_file() for file in classpath)
+    return (all((meta.LIBRARIES / file['path']).is_file() for file in classpath + meta.processor_libraries(info))
+            and processors.complete(info))

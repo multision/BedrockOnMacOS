@@ -18,7 +18,9 @@ import launcher_java_http as http
 
 META_URL = 'https://launcher-meta.modrinth.com'
 MANIFEST_URL = META_URL + '/minecraft/v0/manifest.json'
-LOADERS = {'fabric': 'fabric/v0', 'quilt': 'quilt/v1'}
+LOADERS = {'fabric': 'fabric/v0', 'quilt': 'quilt/v1', 'forge': 'forge/v0', 'neoforge': 'neo/v0'}
+# Forge's own pick of a version for each game version: '<game>-recommended' and '<game>-latest'
+FORGE_PROMOTIONS = 'https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json'
 GAME_VERSION_PLACEHOLDER = '${modrinth.gameVersion}'
 FIRST_UPDATED = '22w16a'   # the first version whose library rules match the base platform
 MANIFEST_AGE = 3600
@@ -118,8 +120,27 @@ def loader_versions(loader, game):
         # Fabric and Quilt list each supported game version without loaders, and their loaders once, under the
         # placeholder, for all of them
         entry = next((e for e in entries if e.get('id') == GAME_VERSION_PLACEHOLDER), None) or entry
-    return [{'id': loader_entry['id'], 'stable': bool(loader_entry.get('stable')), 'url': loader_entry['url']}
-            for loader_entry in entry.get('loaders') or []]
+    listed = [{'id': loader_entry['id'], 'stable': bool(loader_entry.get('stable')), 'url': loader_entry['url']}
+              for loader_entry in entry.get('loaders') or []]
+    return _stability(loader, game, listed)
+
+
+def _stability(loader, game, listed):
+    """Modrinth lists every Forge and NeoForge build as unstable: Forge's recommended build (from Forge's own
+    promotions) is the stable one, and NeoForge's builds are stable unless they are betas."""
+    if loader == 'neoforge':
+        for item in listed:
+            item['stable'] = '-beta' not in item['id'] and '-alpha' not in item['id']
+    elif loader == 'forge':
+        try:
+            promos = _cached('forge-promotions.json', FORGE_PROMOTIONS).get('promos') or {}
+        except (RuntimeError, AttributeError):
+            promos = {}
+        recommended = promos.get(game + '-recommended')
+        for item in listed:
+            item['stable'] = item['id'] == recommended
+            item['recommended'] = item['id'] == recommended
+    return listed
 
 
 def loader_supports(loader, game):
@@ -205,7 +226,7 @@ def resolve_libraries(info):
             if library.get('natives') and not downloads.get('artifact'):
                 continue
         if library.get('include_in_classpath', True) is False:
-            continue
+            continue  # (a Forge or NeoForge library it loads itself: processor_libraries)
         if not downloads.get('artifact') and library.get('downloadable') is False:
             continue
         file = _download_entry(downloads.get('artifact') or {}, maven_path(name), base_url)
@@ -213,6 +234,39 @@ def resolve_libraries(info):
             seen.add(file['path'])
             classpath.append(file)
     return classpath, natives
+
+
+def processor_libraries(info):
+    """The libraries a version lists off the classpath (include_in_classpath false): Forge's and NeoForge's own jars,
+    which their module launcher finds in the libraries folder, and what their installer steps run
+    (launcher_java_processors.py). Files only the server's installer steps use are left out."""
+    client = set()
+    for processor in info.get('processors') or []:
+        if processor.get('sides') and 'client' not in processor['sides']:
+            continue
+        client.update([processor.get('jar')] + list(processor.get('classpath') or []))
+    server_only = set()
+    for entry in (info.get('data') or {}).values():
+        values = {side: str((entry or {}).get(side) or '') for side in ('client', 'server')}
+        for side, value in values.items():
+            if value.startswith('[') and value.endswith(']'):
+                (client if side == 'client' else server_only).add(value[1:-1])
+    server_only -= client
+    files, seen = [], set()
+    base_match = is_updated(info.get('inheritsFrom') or info['id'])
+    for library in info.get('libraries') or []:
+        if library.get('include_in_classpath', True) is not False or library.get('name') in server_only:
+            continue
+        if not allowed(library.get('rules'), base_match):
+            continue
+        if library.get('downloadable') is False and not (library.get('downloads') or {}).get('artifact'):
+            continue
+        file = _download_entry((library.get('downloads') or {}).get('artifact') or {}, maven_path(library['name']),
+                               library.get('url') or 'https://libraries.minecraft.net/')
+        if file['path'] not in seen:
+            seen.add(file['path'])
+            files.append(file)
+    return files
 
 
 # Version JSON

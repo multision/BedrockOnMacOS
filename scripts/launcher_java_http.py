@@ -22,6 +22,8 @@ HOSTS = (
     'maven.fabricmc.net', 'meta.fabricmc.net', 'maven.quiltmc.org', 'meta.quiltmc.org',
     'maven.neoforged.net', 'repo1.maven.org', 'maven.minecraftforge.net', 'files.minecraftforge.net',
     'github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com',
+    # (with cdn.modrinth.com and github.com, the hosts a Modrinth modpack may download from)
+    'raw.githubusercontent.com', 'gitlab.com',
     'api.azul.com', 'cdn.azul.com', 'api.modrinth.com', 'cdn.modrinth.com',
     'cf-proxy.djkiid-mason.workers.dev', 'edge.forgecdn.net', 'mediafilez.forgecdn.net', 'media.forgecdn.net',
 )

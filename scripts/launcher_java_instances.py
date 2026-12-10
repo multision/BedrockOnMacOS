@@ -18,7 +18,7 @@ import launcher_java_meta as meta
 import launcher_java_settings as settings_
 
 INSTANCES = meta.JAVA / 'instances'
-LOADERS = ('vanilla', 'fabric', 'quilt')
+LOADERS = ('vanilla', 'fabric', 'quilt', 'forge', 'neoforge')
 LIMIT = 64 * 1024
 
 
@@ -114,7 +114,7 @@ def listing():
 
 def summary(record):
     return {key: record.get(key) for key in ('id', 'name', 'game', 'loader', 'loaderVersion', 'created', 'lastPlayed',
-                                             'memory', 'renderer', 'width', 'height', 'jvmArguments', 'account', 'playtime', 'addons', 'addonVersions')} | {
+                                             'memory', 'renderer', 'width', 'height', 'jvmArguments', 'account', 'playtime', 'addons', 'addonVersions', 'modpack')} | {
         'gameDirectory': str(game_directory(record['id'])),
         'linked': {key: (record.get('linked') or {}).get(key) for key in ('source', 'path', 'origin')} if record.get('linked') else None}
 
@@ -256,7 +256,7 @@ def link(path):
 
 
 def unsupported():
-    """Other launchers' instances Blockintosh can't play yet (Forge, NeoForge): [{name, source, loader}]."""
+    """Other launchers' instances on a loader Blockintosh doesn't install: [{name, source, loader}]."""
     try:
         return [{'name': f['name'], 'source': f['source'], 'loader': f['loader']}
                 for f in linked_.discover() if f['loader'] not in LOADERS]
