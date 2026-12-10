@@ -13,12 +13,65 @@
 #include <unistd.h>
 #include <stdatomic.h>
 #include <os/lock.h>
+#include <IOKit/ps/IOPowerSources.h>
+#include <IOKit/ps/IOPSKeys.h>
 
 extern BOOL bom_hang_enabled(void);
 extern void bom_hang_device(id<MTLDevice> device);
 extern void bom_hang_window(NSWindow *window);
 extern void bom_hang_tick(void);
 extern void bom_hang_drawable(id<MTLDrawable> drawable);
+
+/* The launcher's switches, read once: they are set before the game starts, and getenv walks the whole environment,
+ * which the render thread used to do a dozen times a frame. The caps that change while the game runs come from the
+ * game's focus, power source and temperature below, not from the environment. */
+struct bom_config {
+    unsigned long max_fps, background_fps, power_fps, thermal_fps, drawables;
+    int vsync, present_trace;
+    BOOL power_on_battery, opaque, surface_trace, performance_trace, latency_trace, geometry_trace, layer_trace,
+         fullscreen;
+};
+
+static BOOL env_is(const char *name, const char *expected)
+{
+    const char *value = getenv(name);
+    return value && !strcmp(value, expected);
+}
+
+static unsigned long env_fps(const char *name, unsigned long fallback)
+{
+    const char *value = getenv(name);
+    char *end = NULL;
+    unsigned long fps = value ? strtoul(value, &end, 10) : 0;
+    return value && end != value && !*end && fps <= 1000 ? fps : fallback;
+}
+
+static const struct bom_config *config(void)
+{
+    static struct bom_config c;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        c.max_fps = env_fps("BOM_METAL_MAX_FPS", 0);
+        c.background_fps = env_fps("BOM_METAL_BACKGROUND_FPS", 30);
+        /* Battery saver: BOM_METAL_POWER_FPS while on battery, or always with BOM_METAL_POWER_MODE=always */
+        c.power_fps = env_fps("BOM_METAL_POWER_FPS", 0);
+        c.power_on_battery = !env_is("BOM_METAL_POWER_MODE", "always");
+        /* The step-down when the Mac is hot or in Low Power Mode; 0 turns it off */
+        c.thermal_fps = env_fps("BOM_METAL_THERMAL_FPS", 45);
+        /* 2 or 3 fixes the pool; otherwise two, and three once VSync keeps halving the frame rate */
+        c.drawables = env_is("BOM_METAL_DRAWABLE_COUNT", "3") ? 3 : env_is("BOM_METAL_DRAWABLE_COUNT", "2") ? 2 : 0;
+        c.vsync = env_is("BOM_METAL_VSYNC", "0") ? 0 : env_is("BOM_METAL_VSYNC", "1") ? 1 : -1;
+        c.present_trace = env_is("BOM_METAL_PRESENT_TRACE", "2") ? 2 : env_is("BOM_METAL_PRESENT_TRACE", "1") ? 1 : 0;
+        c.opaque = getenv("BOM_METAL_OPAQUE") != NULL;
+        c.surface_trace = getenv("BOM_METAL_SURFACE_TRACE") != NULL;
+        c.performance_trace = bom_hang_enabled() || env_is("BOM_METAL_PERFORMANCE_TRACE", "1");
+        c.latency_trace = env_is("BOM_INPUT_LATENCY_TRACE", "1");
+        c.geometry_trace = getenv("BOM_METAL_GEOMETRY_TRACE") != NULL;
+        c.layer_trace = getenv("BOM_METAL_LAYER_TRACE") != NULL;
+        c.fullscreen = env_is("BOM_METAL_FULLSCREEN", "1");
+    });
+    return &c;
+}
 
 @interface BOMLatencySample : NSObject {
 @public
@@ -31,8 +84,7 @@ extern void bom_hang_drawable(id<MTLDrawable> drawable);
 
 static BOOL latency_trace_enabled(void)
 {
-    const char *value = getenv("BOM_INPUT_LATENCY_TRACE");
-    return value && !strcmp(value, "1");
+    return config()->latency_trace;
 }
 
 static void trace_frame_latency(CAMetalLayer *layer, double entry, double acquire, double finished)
@@ -94,8 +146,7 @@ static void trace_present(double age)
 
 static BOOL performance_trace_enabled(void)
 {
-    const char *value = getenv("BOM_METAL_PERFORMANCE_TRACE");
-    return bom_hang_enabled() || (value && !strcmp(value, "1"));
+    return config()->performance_trace;
 }
 
 /* The Metal device behind the game's layer, so the memory line can separate
@@ -348,7 +399,7 @@ static BOOL is_wine_layer(CAMetalLayer *layer)
     // The renderers also use plain layers backed by their own Metal views.
     id delegate = layer.delegate;
     const char *name = delegate ? class_getName([delegate class]) : "";
-    if (getenv("BOM_METAL_LAYER_TRACE")) {
+    if (config()->layer_trace) {
         static char reportedKey;
         if (!objc_getAssociatedObject(layer, &reportedKey)) {
             objc_setAssociatedObject(layer, &reportedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -409,17 +460,25 @@ static void press_f11(NSWindow *window)
  * Once per process, for the first game window that can go there: a player who leaves full screen stays windowed.
  * Wine refuses while its window is maximized or disabled, so the result is checked on the next tick, and a
  * window that never takes it is left alone after a few tries. Main thread only. */
+static _Atomic int fullscreen_finished;
+
+/* Whether the window observer still has full screen to do (it stops once that is done, unless tracing) */
+static BOOL fullscreen_pending(void)
+{
+    return config()->fullscreen && !atomic_load(&fullscreen_finished);
+}
+
 static void enter_fullscreen_once(NSWindow *window)
 {
     static int state; /* 0 not asked yet, 1 asked, 2 finished, 3 asked the game (F11) */
     static int tries, game_ticks;
-    const char *value;
     if (state == 2) return;
-    if (!(value = getenv("BOM_METAL_FULLSCREEN")) || strcmp(value, "1")) { state = 2; return; }
+    if (!config()->fullscreen) { state = 2; atomic_store(&fullscreen_finished, 1); return; }
     if (state == 3) {
         if (covers_whole_screen(window)) {
             fprintf(stderr, "BOM_METAL_FULLSCREEN game full screen over the whole display\n");
             state = 2;
+            atomic_store(&fullscreen_finished, 1);
         } else if (++game_ticks >= 5) {
             fprintf(stderr, "BOM_METAL_FULLSCREEN the game did not go to its own full screen; using macOS's\n");
             state = 0;
@@ -432,6 +491,7 @@ static void enter_fullscreen_once(NSWindow *window)
         if (covers_whole_screen(window)) {
             fprintf(stderr, "BOM_METAL_FULLSCREEN already in the game's full screen\n");
             state = 2;
+            atomic_store(&fullscreen_finished, 1);
             return;
         }
         /* Windows gives the key to the window with focus: wait until the game's window has it. */
@@ -456,11 +516,13 @@ static void enter_fullscreen_once(NSWindow *window)
         if (state && [window respondsToSelector:@selector(windowDidResize:)])
             [(id<NSWindowDelegate>)window windowDidResize:[NSNotification notificationWithName:NSWindowDidResizeNotification object:window]];
         state = 2;
+        atomic_store(&fullscreen_finished, 1);
         return;
     }
     if (++tries > 15) {
         fprintf(stderr, "BOM_METAL_FULLSCREEN skipped: the window did not go to full screen\n");
         state = 2;
+        atomic_store(&fullscreen_finished, 1);
         return;
     }
     if (!window.visible || window.miniaturized) return;
@@ -482,7 +544,9 @@ static void enter_fullscreen_once(NSWindow *window)
 }
 
 /* Report AppKit state on its main thread, without taking a screen capture.
- * Neither fullscreen geometry nor these flags prove actual Direct scanout. */
+ * Neither fullscreen geometry nor these flags prove actual Direct scanout.
+ * Without BOM_METAL_SURFACE_TRACE or performance tracing it only puts the window in full screen, then stops: the
+ * timer runs on the game's main thread. */
 static void observe_window(CAMetalLayer *layer)
 {
     static char observerKey, stateKey;
@@ -491,11 +555,12 @@ static void observe_window(CAMetalLayer *layer)
         objc_setAssociatedObject(layer, &observerKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     __weak CAMetalLayer *weakLayer = layer;
+    BOOL tracing = config()->surface_trace || performance_trace_enabled();
     dispatch_async(dispatch_get_main_queue(), ^{
         __block double lastMemory = 0;
         [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) {
             CAMetalLayer *current = weakLayer;
-            if (!current) { [timer invalidate]; return; }
+            if (!current || (!tracing && !fullscreen_pending())) { [timer invalidate]; return; }
             id delegate = current.delegate;
             if (![delegate isKindOfClass:[NSView class]])
                 delegate = ((BOMMetalLayerOwner *)objc_getAssociatedObject(current, &wine_view_key)).view;
@@ -512,6 +577,7 @@ static void observe_window(CAMetalLayer *layer)
             });
             bom_hang_window(window);
             enter_fullscreen_once(window);
+            if (!tracing) return;
             NSRect frame = [window convertRectToScreen:[view convertRect:view.bounds toView:nil]];
             NSRect screen = window.screen.frame;
             BOOL coversScreen = fabs(NSMinX(frame) - NSMinX(screen)) < 1 &&
@@ -544,11 +610,7 @@ static _Atomic int bom_in_background = 0;
 
 static unsigned long background_fps(void)
 {
-    const char *value = getenv("BOM_METAL_BACKGROUND_FPS");
-    if (!value) return 30;
-    char *end = NULL;
-    unsigned long fps = strtoul(value, &end, 10);
-    return end != value && !*end && fps <= 1000 ? fps : 30;
+    return config()->background_fps;
 }
 
 static void observe_activation(void)
@@ -567,6 +629,142 @@ static void observe_activation(void)
     }];
 }
 
+/* Power caps, in the foreground too. Battery saver caps the game at BOM_METAL_POWER_FPS on battery power (or always).
+ * When the Mac reports a serious thermal state or Low Power Mode is on, it steps down to BOM_METAL_THERMAL_FPS (45),
+ * and to 30 when critical; it returns to full speed once the Mac is back to nominal or fair. Checked every few
+ * seconds on the main thread, which also notes the display's refresh rate for the pacing below. */
+static _Atomic unsigned long power_cap, thermal_cap;
+static _Atomic unsigned long display_hz; /* 0 while unknown */
+
+static BOOL on_battery(void)
+{
+    CFTypeRef info = IOPSCopyPowerSourcesInfo();
+    if (!info) return NO;
+    CFStringRef source = IOPSGetProvidingPowerSourceType(info);
+    BOOL battery = source && CFStringCompare(source, CFSTR(kIOPMBatteryPowerKey), 0) == kCFCompareEqualTo;
+    CFRelease(info);
+    return battery;
+}
+
+static void update_power_state(void)
+{
+    const struct bom_config *c = config();
+    NSProcessInfoThermalState thermal = NSProcessInfo.processInfo.thermalState;
+    BOOL lowPower = NSProcessInfo.processInfo.lowPowerModeEnabled;
+    unsigned long hot = 0;
+    if (c->thermal_fps && thermal >= NSProcessInfoThermalStateCritical) hot = c->thermal_fps < 30 ? c->thermal_fps : 30;
+    else if (c->thermal_fps && (thermal >= NSProcessInfoThermalStateSerious || lowPower)) hot = c->thermal_fps;
+    if (atomic_exchange(&thermal_cap, hot) != hot) {
+        if (hot)
+            fprintf(stderr, "BOM_METAL_THERMAL capped=%lu thermalState=%s lowPowerMode=%d\n", hot,
+                    thermal >= NSProcessInfoThermalStateCritical ? "critical" :
+                    thermal >= NSProcessInfoThermalStateSerious ? "serious" : "fair-or-nominal", lowPower);
+        else
+            fprintf(stderr, "BOM_METAL_THERMAL restored\n");
+    }
+    unsigned long saver = c->power_fps && (!c->power_on_battery || on_battery()) ? c->power_fps : 0;
+    if (atomic_exchange(&power_cap, saver) != saver) {
+        if (saver) fprintf(stderr, "BOM_METAL_POWER capped=%lu mode=%s\n", saver, c->power_on_battery ? "battery" : "always");
+        else fprintf(stderr, "BOM_METAL_POWER restored\n");
+    }
+    NSWindow *window = NSApp.keyWindow ?: NSApp.mainWindow;
+    NSScreen *screen = window.screen ?: NSScreen.mainScreen;
+    if (screen.maximumFramesPerSecond > 0) atomic_store(&display_hz, (unsigned long)screen.maximumFramesPerSecond);
+}
+
+static void start_power_watch(void)
+{
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        static dispatch_source_t timer;
+        timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+        dispatch_source_set_timer(timer, dispatch_time(DISPATCH_TIME_NOW, 0), 5 * NSEC_PER_SEC, NSEC_PER_SEC);
+        dispatch_source_set_event_handler(timer, ^{ update_power_state(); });
+        dispatch_resume(timer);
+    });
+}
+
+/* With VSync on, a cap that isn't a whole fraction of the refresh rate alternates short and long frames, which looks
+ * like stutter. The automatic step-down rounds down to one that is: 45 is 30 at 60 Hz and 40 at 120 Hz. */
+static unsigned long even_cap(unsigned long fps, BOOL vsync)
+{
+    unsigned long hz = atomic_load(&display_hz);
+    if (!fps || !vsync || !hz || fps >= hz) return fps;
+    return hz / ((hz + fps - 1) / fps);
+}
+
+/* The lowest cap that applies now: the saved limit, the background cap, Battery saver and the step-down. */
+static unsigned long frame_cap(BOOL vsync)
+{
+    const struct bom_config *c = config();
+    unsigned long caps[] = { c->max_fps, atomic_load(&bom_in_background) ? c->background_fps : 0,
+                             atomic_load(&power_cap), even_cap(atomic_load(&thermal_cap), vsync) };
+    unsigned long fps = 0;
+    for (size_t i = 0; i < sizeof(caps) / sizeof(caps[0]); i++)
+        if (caps[i] && (!fps || caps[i] < fps)) fps = caps[i];
+    return fps;
+}
+
+/* Two drawables keep input latency low. But with VSync, a frame that misses its refresh holds the next one back too,
+ * and the game drops to half the refresh rate (60 to 30) until it catches up, which players see as choppiness that
+ * grows as the Mac warms up. When most frames for a few seconds in a row land a refresh late, the layer gets a third
+ * drawable for the rest of the session so the next frame can start meanwhile. */
+@interface BOMBufferingState : NSObject {
+@public
+    double last, windowStart;
+    unsigned frames, late, windows;
+    BOOL third;
+}
+@end
+@implementation BOMBufferingState
+@end
+
+static NSUInteger drawable_count(CAMetalLayer *layer, BOOL vsync, unsigned long fps)
+{
+    const struct bom_config *c = config();
+    if (c->drawables) return c->drawables;
+    static char bufferingKey;
+    BOMBufferingState *state;
+    @synchronized(layer) {
+        state = objc_getAssociatedObject(layer, &bufferingKey);
+        if (!state) {
+            state = [BOMBufferingState new];
+            objc_setAssociatedObject(layer, &bufferingKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
+    if (state->third) return 3;
+    double now = CACurrentMediaTime(), interval = state->last ? now - state->last : 0;
+    unsigned long hz = atomic_load(&display_hz);
+    state->last = now;
+    /* Only uncapped VSync halves this way: a cap below the refresh rate, or the background cap, sets its own pace. */
+    if (!vsync || !hz || fps || atomic_load(&bom_in_background)) {
+        state->windowStart = 0;
+        state->windows = 0;
+        return 2;
+    }
+    if (!state->windowStart) {
+        state->windowStart = now;
+        state->frames = state->late = 0;
+        return 2;
+    }
+    double period = 1.0 / hz;
+    state->frames++;
+    if (interval > 1.5 * period && interval < 2.5 * period) state->late++;
+    if (now - state->windowStart >= 1) {
+        /* At least half of a second's frames each a refresh late: the halving pattern, not a one-off hitch */
+        BOOL halved = state->frames >= hz / 4 && state->late * 2 >= state->frames;
+        state->windows = halved ? state->windows + 1 : 0;
+        state->windowStart = now;
+        state->frames = state->late = 0;
+        if (state->windows >= 3) {
+            state->third = YES;
+            fprintf(stderr, "BOM_METAL_BUFFERING switching to three drawables: VSync kept missing refreshes at %lu Hz\n", hz);
+            return 3;
+        }
+    }
+    return 2;
+}
+
 @interface CAMetalLayer (BlockintoshPacing)
 - (id<CAMetalDrawable>) bom_nextDrawable;
 - (void) bom_setDisplaySyncEnabled:(BOOL)enabled;
@@ -575,7 +773,7 @@ static void observe_activation(void)
 @implementation CAMetalLayer (BlockintoshPacing)
 + (void)load
 {
-    if (getenv("BOM_METAL_SURFACE_TRACE"))
+    if (config()->surface_trace)
         fprintf(stderr, "BOM_METAL_HELPER_LOADED pid=%d architecture=%s\n", getpid(),
 #if defined(__aarch64__)
                 "arm64"
@@ -592,11 +790,7 @@ static void observe_activation(void)
 
 - (void)bom_setDisplaySyncEnabled:(BOOL)enabled
 {
-    if (is_wine_layer(self)) {
-        const char *value = getenv("BOM_METAL_VSYNC");
-        if (value && !strcmp(value, "0")) enabled = NO;
-        else if (value && !strcmp(value, "1")) enabled = YES;
-    }
+    if (config()->vsync >= 0 && is_wine_layer(self)) enabled = config()->vsync;
     [self bom_setDisplaySyncEnabled:enabled];
 }
 
@@ -605,29 +799,41 @@ static void observe_activation(void)
     // Wine rendering threads need not drain Cocoa's temporary objects each
     // frame. Keep our per-frame NSNumber/NSString objects within a local pool.
     @autoreleasepool {
-        BOOL latencyTrace = latency_trace_enabled() && is_wine_layer(self);
+        const struct bom_config *c = config();
+        BOOL wine = is_wine_layer(self);
+        BOOL latencyTrace = latency_trace_enabled() && wine;
         double latencyEntry = latencyTrace ? CACurrentMediaTime() : 0;
-        if (is_wine_layer(self)) {
+        if (wine) {
+            start_power_watch();
+            /* Layer properties are set only when they differ: each set from the render thread opens a Core Animation
+             * transaction. Also apply after construction: Wine need not call the setter itself. */
+            if (c->vsync >= 0 && self.displaySyncEnabled != (BOOL)c->vsync)
+                [self setDisplaySyncEnabled:c->vsync];
+            BOOL vsync = self.displaySyncEnabled;
+            unsigned long fps = frame_cap(vsync), hz = atomic_load(&display_hz);
+            /* At or above the refresh rate VSync already paces the frames; a sleep on top drifts against it and
+             * drops some. */
+            if (fps && vsync && hz && fps >= hz) fps = 0;
             /* Bound the native presentation pool rather than allowing a third
-             * drawable to hold another stale input frame. Apply before the
+             * drawable to hold another stale input frame, unless VSync keeps
+             * halving the frame rate (drawable_count). Apply before the
              * first acquisition and after renderer reconfiguration. Keep a
-             * diagnostic rollback for throughput-sensitive workloads. This
+             * diagnostic override for throughput-sensitive workloads. This
              * does not bound queues inside DXGI, the game, or the GPU. */
-            const char *drawableOverride = getenv("BOM_METAL_DRAWABLE_COUNT");
-            NSUInteger drawableCount = drawableOverride && !strcmp(drawableOverride, "3") ? 3 : 2;
+            NSUInteger drawableCount = drawable_count(self, vsync, fps);
             if (self.maximumDrawableCount != drawableCount) {
                 self.maximumDrawableCount = drawableCount;
                 fprintf(stderr, "BOM_METAL_BUFFERING drawableCount=%lu\n", (unsigned long)drawableCount);
             }
-            if (getenv("BOM_METAL_OPAQUE")) {
+            if (c->opaque && (!self.opaque || self.presentsWithTransaction)) {
                 // WineMetalView declares itself opaque but its plain CAMetalLayer
                 // keeps Core Animation's non-opaque default. Fullscreen scanout
                 // needs the layer's own opacity declaration, too.
                 self.opaque = YES;
                 self.presentsWithTransaction = NO;
             }
-            if (getenv("BOM_METAL_SURFACE_TRACE") || performance_trace_enabled()) {
-                observe_window(self);
+            if (c->surface_trace || c->performance_trace || fullscreen_pending()) observe_window(self);
+            if (c->surface_trace || c->performance_trace) {
                 static char surfaceKey;
                 unsigned long long state = ((unsigned long long)self.pixelFormat << 2) |
                                            (self.opaque ? 1 : 0) | (self.presentsWithTransaction ? 2 : 0);
@@ -637,16 +843,6 @@ static void observe_activation(void)
                             self.opaque, self.presentsWithTransaction, (unsigned long)self.pixelFormat);
                     objc_setAssociatedObject(self, &surfaceKey, @(state), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 }
-            }
-            /* Also apply after construction: Wine need not call the setter itself. */
-            [self setDisplaySyncEnabled:self.displaySyncEnabled];
-            const char *value = getenv("BOM_METAL_MAX_FPS");
-            char *end = NULL;
-            unsigned long fps = value ? strtoul(value, &end, 10) : 0;
-            if (!(value && end != value && !*end && fps <= 1000)) fps = 0;
-            if (atomic_load(&bom_in_background)) {
-                unsigned long cap = background_fps();
-                if (cap && (!fps || cap < fps)) fps = cap;
             }
             if (fps) {
                 static char deadlineKey;
@@ -663,7 +859,7 @@ static void observe_activation(void)
             }
         }
         /* Never hold the timing lock while waiting for the GPU. */
-        BOOL trace = performance_trace_enabled() && is_wine_layer(self);
+        BOOL trace = performance_trace_enabled() && wine;
         double started = trace ? CACurrentMediaTime() : 0;
         if (trace) {
             static char lastAcquireKey;
@@ -677,13 +873,11 @@ static void observe_activation(void)
         }
         if (trace) { remember_device(self.device); start_freeze_watchdog(); }
         double latencyAcquire = latencyTrace ? CACurrentMediaTime() : 0;
-        BOOL wine = is_wine_layer(self);
         bom_spatial_prepare(self, wine);
         id<CAMetalDrawable> drawable = [self bom_nextDrawable];
-        const char *presentTrace = getenv("BOM_METAL_PRESENT_TRACE");
-        /* 1: one summary per second. 2: raw per-frame lines for probe-input-latency.py. */
-        BOOL rawPresent = presentTrace && !strcmp(presentTrace, "2");
-        if (drawable && latencyTrace && presentTrace && (rawPresent || !strcmp(presentTrace, "1"))) {
+        /* BOM_METAL_PRESENT_TRACE 1: one summary per second. 2: raw per-frame lines for probe-input-latency.py. */
+        BOOL rawPresent = c->present_trace == 2;
+        if (drawable && latencyTrace && c->present_trace) {
             double acquired = CACurrentMediaTime();
             [drawable addPresentedHandler:^(id<MTLDrawable> presented) {
                 /* presentedTime is the system's presentation timestamp, not
@@ -715,8 +909,7 @@ static void observe_activation(void)
             if (finished - baselineTime >= 1 && atomic_compare_exchange_strong(&lastBaseline, &baselineTime, finished))
                 record_freeze_baseline();
         }
-        if (getenv("BOM_METAL_GEOMETRY_TRACE") &&
-            is_wine_layer(self)) {
+        if (c->geometry_trace && wine) {
             static char sizeKey;
             CGSize size = CGSizeMake(self.bounds.size.width * self.contentsScale,
                                      self.bounds.size.height * self.contentsScale);

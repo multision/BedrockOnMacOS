@@ -71,6 +71,21 @@ class DungeonsTests(unittest.TestCase):
         with patch.object(dungeons, 'game_running', side_effect=lambda game: game == 'dungeons2'):
             self.assertEqual(dungeons.running_games(), ['dungeons2'])
 
+    def test_the_status_poll_checks_only_games_started_from_here_or_with_its_steam(self):
+        import launcher_steam
+        with patch.object(dungeons, 'game_running', return_value=True) as running, \
+                patch.object(launcher_steam, 'session_running', return_value=False):
+            self.assertEqual(dungeons.running_games(launched_only=True), [])
+            running.assert_not_called()
+            dungeons.launched_marker('legends').parent.mkdir(parents=True)
+            dungeons.launched_marker('legends').touch()
+            self.assertEqual(dungeons.running_games(launched_only=True), ['legends'])
+            self.assertEqual(running.call_count, 1)
+        with patch.object(dungeons, 'game_running', side_effect=lambda game: game == 'dungeons'), \
+                patch.object(launcher_steam, 'session_running', return_value=True):
+            self.assertEqual(dungeons.running_games(launched_only=True), ['dungeons'])
+        self.assertTrue(str(dungeons.launched_marker('legends')).startswith(str(self.folder)))
+
     def test_stop_ends_the_games_prefixes_with_their_own_wineserver(self):
         for lane in ('rosetta', 'fex'):
             for profile in ('default', 'other'):

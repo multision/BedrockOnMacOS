@@ -277,7 +277,7 @@ private struct VideoSettingsView: View {
             }
             LauncherToggle(title: "VSync", detail: isIOS
                 ? "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing."
-                : "Waits for your display’s refresh so frames don’t tear. Off can lower input delay, with more power use and possible tearing.", isOn: $proposedVSync,
+                : "Waits for your display’s refresh so frames don’t tear. Off can lower input delay, but can tear, and with no frame limit uses more power and heat.", isOn: $proposedVSync,
                 more: SettingsHelp.framePacing).disabled(!model.canOperate || !available)
             HStack(alignment: .center, spacing: 20) {
                 Text("Frame limit").font(.system(size: 12, weight: .semibold))
@@ -302,6 +302,8 @@ private struct VideoSettingsView: View {
                 .accessibilityValue("\(model.backgroundFPS) FPS")
                 .disabled(!model.backgroundFrameCap)
             LauncherNote("Frames per second while a game isn’t the active app. Full speed returns when you switch back.")
+            // Minecraft for iOS paces itself (BlockintoshFramePacing.mm)
+            if !isIOS { LauncherDivider(); PowerSettingsRows() }
             LauncherDivider()
             HStack(spacing: 12) {
                 Button("Apply frame pacing") {

@@ -105,7 +105,9 @@ Minecraft crash or establish M2 Pro / M4 Pro gameplay compatibility.
 
 Metal presentation diagnostics include `BOM_METAL_WINDOW`: native macOS
 fullscreen, full display coverage, window/layer opacity and drawable dimensions.
-These fields are read on the AppKit main thread and logged only when changed.
+These fields are read on the AppKit main thread and logged only when changed,
+with `BOM_METAL_SURFACE_TRACE=1` in the launch environment (off by default: its
+timer runs on the game's main thread for the whole session).
 They describe configuration, not the compositor’s actual Direct/Composited choice.
 
 ## A Windows environment that cannot start (exit 53)
