@@ -53,6 +53,7 @@ import launcher_uwp as uwp
 import launcher_ios as ios
 import launcher_transition as transition
 import launcher_treatment_cache as treatment_cache
+import launcher_caches as caches
 import launcher_friends
 import launcher_notifications
 import launcher_runtime_compat as runtime_compat
@@ -627,6 +628,10 @@ def main():
     cache_setting.add_argument('--enabled', choices=('on', 'off'), required=True)
     cache_clear = commands.add_parser('clear-treatment-cache')
     cache_clear.add_argument('--edition', choices=PRODUCTS, required=True)
+    # Settings → App & storage: what each cache takes, and clearing one (launcher_caches)
+    commands.add_parser('cache-status')
+    clear_caches = commands.add_parser('cache-clear')
+    clear_caches.add_argument('--kind', choices=caches.KINDS, required=True)
     compatibility = commands.add_parser('runtime-compatibility', aliases=['preview-compatibility'])
     compatibility.add_argument('--enabled', choices=('on', 'off'), required=True)
     commands.add_parser('discord-presence', help='Launcher-owned local Discord IPC worker')
@@ -931,6 +936,9 @@ def main():
         print(json.dumps(nexus.validate()))
     elif args.command == 'nexus-forget':
         print(json.dumps(nexus.forget()))
+    elif args.command == 'cache-status':
+        # only reads; clearing takes the lock and the running-game gate below
+        print(json.dumps(caches.status()))
     else:
         DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
         with (DATA / 'operation.lock').open('a') as lock:
@@ -1122,6 +1130,10 @@ def main():
             elif args.command == 'clear-treatment-cache':
                 treatment_cache.clear(prefix, args.edition, args.profile,
                                       emit=lambda message: print(message, flush=True))
+            elif args.command == 'cache-clear':
+                if dungeons.running_games():
+                    raise RuntimeError('Close Minecraft Dungeons, Dungeons II and Legends first.')
+                caches.clear(args.kind, emit=lambda message: print(message, flush=True))
             elif args.command == 'graphics-backend':
                 if args.backend.startswith('fex-') != (engine == metalsharp.ENGINE):
                     raise RuntimeError('Select graphics for the active CPU runtime.')

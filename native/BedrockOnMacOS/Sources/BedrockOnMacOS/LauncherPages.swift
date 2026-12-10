@@ -198,6 +198,8 @@ struct SettingsPage: View {
                         LauncherAction(title: "Open content folder", symbol: "folder") { if let path = model.contentPath { model.reveal(path) } }
                             .disabled(model.contentPath == nil)
                         LauncherDivider()
+                        StorageCachesView()
+                        LauncherDivider()
                         LauncherDetails(title: "Reset launcher") {
                             LauncherAction(title: "Reset settings & sign-out", symbol: "arrow.counterclockwise", role: .destructive) { model.resetLauncher() }
                                 .disabled(!model.canOperate)
