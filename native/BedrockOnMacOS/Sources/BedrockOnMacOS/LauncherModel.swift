@@ -540,7 +540,7 @@ final class LauncherModel: ObservableObject {
     @Published var error: String? {
         didSet {
             guard let error else { errorAdvice = nil; return }
-            errorAdvice = FailureAdvice.recognise(error) ?? seenAdvice
+            errorAdvice = FailureAdvice.recognise(error) ?? FailureAdvice.remembered(for: error) ?? seenAdvice
             seenAdvice = nil
         }
     }
@@ -713,6 +713,7 @@ final class LauncherModel: ObservableObject {
             let errorData = errors.fileHandleForReading.readDataToEndOfFile()
             task.waitUntilExit()
             guard task.terminationStatus == 0 else {
+                FailureAdvice.remember(OperationFailure.last(in: data))   // the alert's advice for this error
                 throw NSError(domain: "Backend", code: Int(task.terminationStatus), userInfo: [NSLocalizedDescriptionKey: String(decoding: errorData, as: UTF8.self)])
             }
             return data
@@ -1089,9 +1090,11 @@ final class LauncherModel: ObservableObject {
                 return
             }
             let activityOutput = LauncherLogBuffer()
+            let failures = OperationFailureCapture()
             pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
                 let data = handle.availableData
                 guard !data.isEmpty else { handle.readabilityHandler = nil; return }
+                failures.append(data)
                 guard activityOutput.append(data) else { return }
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(100))
@@ -1111,7 +1114,11 @@ final class LauncherModel: ObservableObject {
                     if self.cancelledLaunch === completed { self.updateDiscordPresence(); return }
                     self.busy = false
                     self.status = completed.terminationStatus == 0 ? "Completed" : "Operation failed (exit \(completed.terminationStatus))"
-                    if completed.terminationStatus != 0 { self.error = "The operation failed (exit \(completed.terminationStatus)). See Activity for details." }
+                    if completed.terminationStatus != 0 {
+                        // why, in the backend's words (its failure line), once the reader has the last of the output
+                        try? await Task.sleep(for: .milliseconds(200))
+                        self.error = failures.message(status: completed.terminationStatus)
+                    }
                     await self.refresh()
                     self.updateDiscordPresence()
                 }
@@ -1208,6 +1215,7 @@ final class LauncherModel: ObservableObject {
     }
 
     private func readBuildDownload(_ task: Process, pipe: Pipe) {
+        let failures = OperationFailureCapture()
         Task {
             // Read off the main actor, delivering records in order. EOF is drained
             // before resetting state so late progress cannot revive a finished UI.
@@ -1215,6 +1223,7 @@ final class LauncherModel: ObservableObject {
                 var output = BuildDownloadOutput()
                 while true {
                     let data = pipe.fileHandleForReading.availableData
+                    failures.append(data)
                     let records = output.append(data, final: data.isEmpty)
                     for (event, text) in records {
                         await self.receiveBuildDownload(event, text: text)
@@ -1234,9 +1243,15 @@ final class LauncherModel: ObservableObject {
             status = succeeded ? "Completed" : failureStatus
             if !succeeded {
                 appendLog(failureStatus + ". See the output above for details.\n")
-                error = runtimeFailed
-                    ? "Minecraft was downloaded, but runtime preparation failed. Retry installation or use Prepare runtime in Settings. See Activity for details."
-                    : "The installation failed. See Activity for details."
+                // the backend's own reason, when it gave one
+                if let failure = failures.reported() {
+                    FailureAdvice.remember(failure)
+                    error = failure.message
+                } else {
+                    error = runtimeFailed
+                        ? "Minecraft was downloaded, but runtime preparation failed. Retry installation or use Prepare runtime in Settings. See Activity for details."
+                        : "The installation failed. See Activity for details."
+                }
             }
             // Commit the backend's verified result before status polling can
             // choose a fallback build or the user starts another operation.
