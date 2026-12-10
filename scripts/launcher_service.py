@@ -1301,7 +1301,7 @@ def main():
                                  dll_injection.directx11(prefix, args.game_dir.resolve()))
                     if directx11 and selected_backend not in dll_injection.DIRECTX11_BACKENDS:
                         print('DLL injection: this renderer has no DirectX 11 mode, so Minecraft starts with DirectX 12. '
-                              'Choose GPTK in Settings → Graphics for DirectX 11.', flush=True)
+                              'Choose GPTK in Settings → Runtime for DirectX 11.', flush=True)
                         directx11 = False
                     if directx11:
                         command.append('--disable-d3d12')

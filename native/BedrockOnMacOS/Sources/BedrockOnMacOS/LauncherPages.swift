@@ -166,8 +166,9 @@ struct SettingsPage: View {
                         RuntimeSettingsView()
                         LauncherPanel(title: "MINECRAFT STARTUP") {
                             LauncherDetail(title: "Applies to", value: model.selectedProfileName + " · " + model.treatmentCacheEditionName)
-                            LauncherToggle(title: "Treatment cache workaround", detail: "For a menu freeze after the first successful launch. Backs up and clears Minecraft’s Flighting and treatments folders before every launch of this profile and edition. Minecraft downloads these caches again.",
-                                           isOn: Binding(get: { model.treatmentCacheWorkaroundEnabled }, set: model.setTreatmentCacheWorkaround))
+                            LauncherToggle(title: "Treatment cache workaround", detail: "Only if Minecraft freezes on its menu after the first launch that worked. Backs up and clears two of Minecraft’s download caches before every launch of this profile and edition; Minecraft downloads them again.",
+                                           isOn: Binding(get: { model.treatmentCacheWorkaroundEnabled }, set: model.setTreatmentCacheWorkaround),
+                                           more: SettingsHelp.treatmentCache)
                                 .disabled(!model.canOperate || !model.supportedRuntime || model.selectedProfile == nil)
                             LauncherAction(title: "Back up & clear caches now", symbol: "arrow.clockwise") { model.clearTreatmentCache() }
                                 .disabled(!model.canOperate || !model.supportedRuntime || model.selectedProfile == nil)
@@ -251,14 +252,15 @@ private struct VideoSettingsView: View {
         LauncherPanel(title: "DISPLAY & PERFORMANCE") {
             // HiDPI is the Wine renderer's resolution: Minecraft for iOS renders at the display's own scale.
             if !isIOS {
-                LauncherToggle(title: "HiDPI resolution", detail: model.automaticMetalFXInput ? "MetalFX manages the rendering resolution automatically and preserves native output." : "Render at Retina resolution. Higher resolution may reduce performance.",
+                LauncherToggle(title: "HiDPI resolution", detail: model.automaticMetalFXInput ? "Set for you while MetalFX spatial upscaling is on (Runtime): it picks the render size and still shows a full-resolution picture." : "Renders at your display’s full Retina resolution: sharper, but harder on the GPU. For this profile, from the next launch.",
                                isOn: Binding(get: { model.highDPI }, set: model.setHighDPI))
                     .disabled(!model.supportedRuntime || model.automaticMetalFXInput)
                 LauncherDivider()
             }
             LauncherToggle(title: "VSync", detail: isIOS
                 ? "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing."
-                : "Match presentation to your display’s refresh rate.", isOn: $proposedVSync).disabled(!available)
+                : "Waits for your display’s refresh so frames don’t tear. Off can lower input delay, with more power use and possible tearing.", isOn: $proposedVSync,
+                more: SettingsHelp.framePacing).disabled(!available)
             HStack(alignment: .center, spacing: 20) {
                 Text("Frame limit").font(.system(size: 12, weight: .semibold))
                 Spacer(minLength: 0)
@@ -268,8 +270,11 @@ private struct VideoSettingsView: View {
                 }.fixedSize().frame(width: 150, alignment: .trailing)
                     .accessibilityLabel("Frame limit")
             }.disabled(!available)
+            LauncherNote(isIOS ? "The most frames per second Minecraft for iOS draws. Saved with Apply frame pacing."
+                               : "The most frames per second Minecraft draws. Blockintosh sets Minecraft’s own frame limit to Unlimited and paces frames itself. Saved with Apply frame pacing.")
             LauncherDivider()
-            LauncherToggle(title: "Lower FPS in background", detail: "Caps games when you switch away, to save battery and reduce heat.", isOn: $model.backgroundFrameCap)
+            LauncherToggle(title: "Lower FPS in background", detail: "Runs games at the background limit while you use another app, to save battery and heat. For every profile, from the next launch.", isOn: $model.backgroundFrameCap,
+                           more: SettingsHelp.backgroundCap)
             HStack(spacing: 14) {
                 Text("Background limit").font(.system(size: 12, weight: .semibold))
                 Slider(value: Binding(get: { Double(model.backgroundFPS) }, set: { model.backgroundFPS = Int($0) }),
@@ -278,6 +283,7 @@ private struct VideoSettingsView: View {
             }.accessibilityElement(children: .combine).accessibilityLabel("Background limit")
                 .accessibilityValue("\(model.backgroundFPS) FPS")
                 .disabled(!model.backgroundFrameCap)
+            LauncherNote("Frames per second while a game isn’t the active app. Full speed returns when you switch back.")
             LauncherDivider()
             HStack(spacing: 12) {
                 Button("Apply frame pacing") {
@@ -296,8 +302,8 @@ private struct VideoSettingsView: View {
                     LauncherNote("Minecraft for iOS’s own VSync option stays locked on its settings screen; these apply to it instead, on the next launch. With VSync off it runs as fast as this Mac allows, or at the frame limit.")
                     LauncherNote("A frame limit is a ceiling; performance depends on the scene and graphics settings.")
                 } else {
-                    LauncherNote("Settings stay with this profile. HiDPI and Metal 3 apply on the next launch; frame pacing is saved separately for Release and Preview.")
-                    LauncherNote("Close Minecraft before applying. Original options are backed up. A frame limit is a ceiling; performance depends on the scene and graphics settings.")
+                    LauncherNote("HiDPI stays with this profile and applies on the next launch. VSync and the frame limit are saved when you press Apply frame pacing, separately for Release and Preview, and apply on the next launch. Lower FPS in background is for every profile.")
+                    LauncherNote("Close Minecraft before applying. Minecraft’s options file is backed up first. A frame limit is a ceiling; performance depends on the scene and graphics settings.")
                 }
             }
         }.disabled(!model.canOperate)
@@ -400,7 +406,7 @@ struct ExperimentalSettingsView: View {
                     ? "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta (GPTK 4, GPTK 3 or Mullion) or FEX (Mullion) and sign in with the profile’s Xbox account."
                     : "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta and sign in with the profile’s Xbox account.")
                 : "This Blockintosh build doesn’t include the Windows 10 Edition components.",
-                isOn: Binding(get: { model.uwpExperimental }, set: model.setUWPExperimental))
+                isOn: Binding(get: { model.uwpExperimental }, set: model.setUWPExperimental), more: SettingsHelp.uwp)
                 .disabled(!model.canOperate || !model.uwpAvailable)
             LauncherDivider()
             // Minecraft for iOS is arm64: Blockintosh Intel can't run it.

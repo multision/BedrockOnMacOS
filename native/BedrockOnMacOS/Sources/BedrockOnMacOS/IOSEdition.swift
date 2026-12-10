@@ -486,6 +486,7 @@ struct IOSEditionPanel: View {
                 }.fixedSize().disabled(ios.busy)
                     .accessibilityLabel("App Store country")
             }
+            LauncherNote("The App Store country your Apple Account uses. Minecraft is downloaded from that country’s store.")
             if ios.busy, ios.stage != nil {
                 progress
             } else {
@@ -564,7 +565,7 @@ struct IOSEditionToggle: View {
     var body: some View {
         LauncherToggle(title: "iOS edition (Blockintosh Native)",
                        detail: "Offer your own Minecraft for iOS under Install a build (iOS). It runs natively with Metal, needs ipsw from Homebrew, and keeps its worlds apart from your Windows builds.",
-                       isOn: Binding(get: { ios.enabled }, set: ios.setEnabled))
+                       isOn: Binding(get: { ios.enabled }, set: ios.setEnabled), more: SettingsHelp.ios)
             .disabled(ios.busy || ios.status == nil)
             .task { await ios.refresh() }
     }

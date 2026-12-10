@@ -77,6 +77,7 @@ struct ProfilesPage: View {
                             LauncherMenuOption("Offline", selected: model.profileAccountChoice == "offline") { model.assignAccount("offline") }
                             ForEach(model.accounts) { account in LauncherMenuOption(account.name, selected: model.profileAccountChoice == account.id) { model.assignAccount(account.id) } }
                         }.disabled(!model.canOperate)
+                        LauncherNote("The Xbox account this profile plays with. Use global selection follows the account chosen in Accounts; Offline plays without Xbox sign-in, so online features are off.")
                         LauncherNote(model.store.label)
                         LauncherAction(title: "Microsoft Store sign-in", symbol: "bag") { model.run(["login"], label: "Signing in for " + (model.selectedProfile?.name ?? "profile")) }.disabled(!model.canOperate)
                     }
