@@ -321,6 +321,15 @@ for. Expect these limits:
   to install them; Minecraft for Windows 10 is native C++.
 - **HTTP is real** (`IXMLHTTPRequest2`, patches/uwp 0004, and `Windows.Web.Http`, wine-uwp 0130), and so are WinRT
   WebSockets (`MessageWebSocket`, patches/uwp 0008).
+- **Typing goes to the focused text field** (patches/uwp 0012). wine-uwp's `CoreTextEditContext` never raised its
+  events, so typing into the world name, seed and chat fields did nothing. While an edit context has focus, a typed
+  character now reaches it as `TextUpdating`, as Windows' text services deliver it, and not as `CharacterReceived`;
+  Backspace, Enter and the other control keys stay key events. There is no touch keyboard (`TryShowPrimaryView` is
+  false) and the interaction mode is Mouse.
+- **The HUD in a window** (patches/uwp 0013). `ApplicationView.VisibleBounds` was the whole screen, so in a window
+  smaller than the screen a HUD laid out in it ran off the window (the likely cause of 1.16.200's missing HUD). It is
+  now the window's client area, `VisibleBoundsChanged` comes with each resize, and `DiagonalSizeInInches` has a value.
+  0012 and 0013 were checked with a test program on Rosetta, not yet with the game.
 - **Each lane's DLL set comes from its runtime's own Wine source.** The set replaces system DLLs (`ws2_32`,
   `kernelbase`, `combase`), so `scripts/uwp_cache.py` refuses a set built from another Wine commit than the pinned
   runtime's. Rosetta's set was once left on an earlier Wine: on Blockintosh Wine 8.0 its `ws2_32` failed every
