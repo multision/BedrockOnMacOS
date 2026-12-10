@@ -622,6 +622,13 @@ a.feature-card{
   font-size:19px;
   margin:25px 0 10px}
 
+.prose h4{
+  font-size:16px;
+  margin:22px 0 8px}
+
+.prose h3[id],.prose h4[id]{
+  scroll-margin-top:120px}
+
 .prose p,.prose li{
   font-size:16px;
   line-height:1.85;
