@@ -27,6 +27,26 @@ struct CatalogueBuild: Codable, Identifiable {
     let version: String
     var id: String { version }
 }
+/// the community index's builds (catalogue --details): when it was fetched, and whether the saved copy stands in
+private struct CatalogueStatus: Decodable {
+    let builds: [CatalogueBuild]
+    let fetchedAt: Double?
+    let stale: Bool
+}
+/// After Builds installs a newer build of the edition the profile plays: ask before moving the profile to it.
+struct BuildSwitchOffer: Identifiable {
+    let profileID: String
+    let profileName: String
+    let build: InstalledBuild
+    let current: String
+    /// Latest found nothing newer: Microsoft still offers this build, which was already installed
+    let alreadyLatest: Bool
+    var id: String { profileID + ":" + build.path }
+    var message: String {
+        (alreadyLatest ? "Microsoft is still offering Minecraft \(build.version) to this account, and it was already installed. " : "")
+            + "\(profileName) still uses \(current). Worlds and settings stay with the profile."
+    }
+}
 struct DeletedBuild: Decodable {
     let path: String
     let version: String
@@ -36,6 +56,10 @@ struct DeletedBuild: Decodable {
 private struct InstalledBuildResult: Decodable {
     let type: String
     let build: InstalledBuild
+}
+private struct AlreadyLatestResult: Decodable {
+    let type: String
+    let version: String
 }
 struct VideoSettings: Codable {
     let available: Bool
@@ -242,6 +266,14 @@ final class LauncherModel: ObservableObject {
     @Published var versionPickerPresented = false
     private var versionChangeContext: (profile: String, previousPath: String, edition: String)?
     private var versionChangeBuild: InstalledBuild?
+    /// Builds' own install (not a profile update): the profile to offer the new build to, and what the backend reported
+    private var buildInstallProfile: String?
+    private var buildInstallResult: InstalledBuild?
+    private var buildInstallAlreadyLatest: String?
+    @Published var buildSwitchOffer: BuildSwitchOffer?
+    @Published var catalogueFetchedAt: Date?
+    @Published var catalogueStale = false
+    private var catalogueLoaded: (edition: String, at: Date)?
     @Published var selectedPath = "" {
         didSet {
             if !preview && !directLaunch {
@@ -1007,10 +1039,22 @@ final class LauncherModel: ObservableObject {
         Task {
             defer { loadingCatalogue = false }
             do {
-                let builds = try await request(["catalogue", "--edition", channel], as: [CatalogueBuild].self)
-                if channel == edition { catalogue = builds }
+                let result = try await request(["catalogue", "--edition", channel, "--details"], as: CatalogueStatus.self)
+                if channel == edition {
+                    catalogue = result.builds
+                    catalogueFetchedAt = result.fetchedAt.map { Date(timeIntervalSince1970: $0) }
+                    catalogueStale = result.stale
+                    catalogueLoaded = (channel, Date())
+                }
             } catch { self.error = error.localizedDescription }
         }
+    }
+
+    /// The Builds page and app activation: a new release reaches the community index hours after it ships, so a list
+    /// loaded at launch goes out of date while the launcher stays open.
+    func refreshCatalogueIfOld() {
+        if catalogue.isEmpty || catalogueLoaded?.edition != edition
+            || Date().timeIntervalSince(catalogueLoaded?.at ?? .distantPast) >= 600 { refreshCatalogue() }
     }
 
     func versions(for edition: String) async throws -> [CatalogueBuild] {
@@ -1257,8 +1301,32 @@ final class LauncherModel: ObservableObject {
                 status = "Minecraft \(changedBuild.version) ready for \(selectedProfileName)"
             }
             if !succeeded { status = failureStatus }
+            if succeeded { offerInstalledBuild(profileUpdate: changingContext != nil) }
+            buildInstallProfile = nil; buildInstallResult = nil; buildInstallAlreadyLatest = nil
             updateDiscordPresence()
         }
+    }
+
+    /// Builds installs beside what the profile uses. When the new build is newer than the profile's build of the
+    /// same edition, ask whether to use it: Realms and multiplayer refuse the older one after a release.
+    /// A profile update selects its build itself; it only needs telling when Latest found nothing newer.
+    private func offerInstalledBuild(profileUpdate: Bool) {
+        let already = buildInstallAlreadyLatest
+        if !profileUpdate, let profile = buildInstallProfile, profile == selectedProfileID, let build = buildInstallResult,
+           let current = selectedBuild, current.edition == build.edition, current.path != build.path,
+           build.version.compare(current.version, options: .numeric) == .orderedDescending,
+           installed.contains(where: { $0.path == build.path }) {
+            buildSwitchOffer = BuildSwitchOffer(profileID: profile, profileName: selectedProfileName, build: build,
+                                                current: current.version, alreadyLatest: already != nil)
+        } else if let already {
+            error = "Microsoft is still offering Minecraft \(already) to this account, and it is already installed. "
+                + "A new release can take a few hours to reach every account. Try Latest from Microsoft Store again later."
+        }
+    }
+    func acceptBuildSwitch(_ offer: BuildSwitchOffer) {
+        buildSwitchOffer = nil
+        guard selectedProfileID == offer.profileID, let build = installed.first(where: { $0.path == offer.build.path }) else { return }
+        changeVersion(to: build)
     }
 
     private func receiveBuildDownload(_ event: BuildDownloadProgress?, text: String) {
@@ -1274,6 +1342,9 @@ final class LauncherModel: ObservableObject {
             }
         } else if let result = try? JSONDecoder().decode(InstalledBuildResult.self, from: Data(text.utf8)), result.type == "installed-build" {
             if versionChangeContext != nil { versionChangeBuild = result.build }
+            buildInstallResult = result.build
+        } else if let result = try? JSONDecoder().decode(AlreadyLatestResult.self, from: Data(text.utf8)), result.type == "already-latest" {
+            buildInstallAlreadyLatest = result.version
         } else {
             appendLog(text)
         }
@@ -1479,6 +1550,7 @@ final class LauncherModel: ObservableObject {
     /// never replaces one a profile uses
     func install() {
         guard canOperate else { return }
+        buildInstallProfile = selectedProfileID; buildInstallResult = nil; buildInstallAlreadyLatest = nil
         run(downloadArguments(edition: edition, version: downloadVersion) + ["--side-by-side"],
             label: downloadVersion == "latest" ? "Installing the latest Minecraft" : "Installing Minecraft " + downloadVersion)
     }

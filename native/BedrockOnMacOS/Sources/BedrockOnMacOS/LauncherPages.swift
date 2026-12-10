@@ -4,7 +4,10 @@ struct BuildsPage: View {
     @EnvironmentObject private var model: LauncherModel
     let navigate: (LauncherPage) -> Void
     var body: some View {
-        page.task { if model.catalogue.isEmpty { model.refreshCatalogue() } }
+        page.task { model.refreshCatalogueIfOld() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                if !model.catalogue.isEmpty { model.refreshCatalogueIfOld() }
+            }
     }
     private var page: some View {
         LauncherPageShell(title: "Minecraft builds", subtitle: "\(model.installed.count) installed · shared by all profiles") {
@@ -83,10 +86,13 @@ struct BuildsPage: View {
             }
             ScrollView {
                 VStack(spacing: 3) {
-                    versionRow("latest", title: "Latest from Microsoft Store", tag: nil)
-                    ForEach(Array(model.catalogue.enumerated()), id: \.element.id) { index, build in
+                    // Microsoft's own newest; the numbered list below can be hours behind a release
+                    versionRow("latest", title: "Latest from Microsoft Store", tag: model.edition == "uwp" ? nil : "NEWEST")
+                    ForEach(model.catalogue) { build in
                         let installed = model.installed.contains { $0.edition == model.edition && $0.version == build.version }
-                        versionRow(build.version, title: build.version, tag: installed ? "INSTALLED" : index == 0 ? "NEWEST" : nil)
+                        // Windows 10 Edition's list comes from Windows Update itself, so its top entry is the newest
+                        let newest = model.edition == "uwp" && build.id == model.catalogue.first?.id
+                        versionRow(build.version, title: build.version, tag: installed ? "INSTALLED" : newest ? "NEWEST" : nil)
                     }
                     if model.catalogue.isEmpty && !model.loadingCatalogue {
                         Text("Versions couldn’t be loaded. Refresh to try again.").font(.system(size: 10))
@@ -95,7 +101,13 @@ struct BuildsPage: View {
                 }.padding(4)
             }.frame(height: 196)
                 .background(LauncherTheme.text.opacity(0.03), in: RoundedRectangle(cornerRadius: LauncherLook.radius(12, 4)))
+            if model.edition != "uwp" { LauncherNote(catalogueNote) }
         }
+    }
+    private var catalogueNote: String {
+        let note = "Numbered versions come from a community index and can be a few hours behind a new release. Latest from Microsoft Store comes straight from Microsoft."
+        guard model.catalogueStale, let fetched = model.catalogueFetchedAt else { return note }
+        return "The index couldn’t be reached. This list was saved " + fetched.formatted(date: .abbreviated, time: .shortened) + ". " + note
     }
     private func versionRow(_ value: String, title: String, tag: String?) -> some View {
         let selected = model.downloadVersion == value

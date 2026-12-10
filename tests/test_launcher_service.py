@@ -266,6 +266,34 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(destination, existing)
         self.assertEqual(list(existing.parent.iterdir()), [existing])
 
+    def test_latest_that_is_already_installed_says_microsoft_still_offers_it(self):
+        existing = self.path.parent / 'games/release/existing'
+        existing.mkdir(parents=True)
+        record = {'path': str(existing), 'version': '1.26.63.1', 'edition': 'release'}
+        for version, expected in (('latest', [{'type': 'already-latest', 'version': '1.26.63.1'}]), ('1.26.63.1', [])):
+            with self.subTest(version=version), \
+                    patch.object(service, 'ARTIFACTS', self.path.parent), \
+                    patch.object(service, 'catalogue', return_value=[{'version': version, 'urls': ['https://example.test/build.msixvc']}]), \
+                    patch.object(service, 'run_streamed', return_value=0), \
+                    patch.object(service, 'game_record', return_value=record), \
+                    patch.object(service, 'installed_games', return_value=[record]), \
+                    contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(service.download_build('release', version, {}, side_by_side=True), existing)
+            events = [json.loads(line) for line in output.getvalue().splitlines() if line.startswith('{')]
+            self.assertEqual([event for event in events if event['type'] == 'already-latest'], expected)
+
+    def test_rejected_latest_lookup_does_not_send_players_to_the_community_list_first(self):
+        def download(command, *, on_line, **kwargs):
+            on_line('Failed to authenticate Xbox user: reqwest::Error { kind: Status(400, None) }\n')
+            return 0
+        with patch.object(service, 'ARTIFACTS', self.path.parent), \
+                patch.object(service, 'run_streamed', side_effect=download), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(RuntimeError) as raised:
+                service.download_build('release', 'latest', {})
+        self.assertIn('community index', str(raised.exception))
+        self.assertNotIn('Choose a numbered version', str(raised.exception))
+
     def test_profile_update_reports_exact_manifest_build_only_after_runtime_success(self):
         destination = self.path.parent / 'games/release/build-fixture'
         record = {'path': str(destination), 'version': '1.26.6001.0', 'edition': 'release'}
@@ -458,6 +486,22 @@ class LauncherTests(unittest.TestCase):
                       valid.replace('http:', 'file:')]
         builds = service.indexed_versions({'release': {'1.26.1.0': candidates, '../escape': [valid]}}, 'release')
         self.assertEqual(builds, [{'version': '1.26.1.0', 'urls': [valid]}])
+
+    def test_catalogue_says_when_it_was_fetched_and_when_the_saved_copy_stands_in(self):
+        valid = f'http://assets1.xboxlive.com/path/{service.PRODUCTS["release"][1]}/build.msixvc'
+        index = json.dumps({'release': {'1.26.70.3': [valid]}}).encode()
+        cache = self.path.parent / 'launcher/catalogue.json'
+        with patch.object(service, 'ARTIFACTS', self.path.parent), \
+                patch.object(service.urllib.request, 'urlopen', return_value=contextlib.nullcontext(io.BytesIO(index))):
+            fresh = service.catalogue_status('release')
+        self.assertEqual((fresh['builds'][0]['version'], fresh['stale']), ('1.26.70.3', False))
+        self.assertEqual(fresh['fetchedAt'], cache.stat().st_mtime)
+        os.utime(cache, (1_700_000_000, 1_700_000_000))
+        with patch.object(service, 'ARTIFACTS', self.path.parent), \
+                patch.object(service.urllib.request, 'urlopen', side_effect=OSError('offline')):
+            saved = service.catalogue_status('release')
+            self.assertEqual(service.catalogue('release'), saved['builds'])
+        self.assertEqual((saved['builds'], saved['fetchedAt'], saved['stale']), (fresh['builds'], 1_700_000_000, True))
 
     def test_incomplete_or_cacheless_game_is_not_playable(self):
         folder = self.path.parent

@@ -113,6 +113,12 @@ struct LauncherView: View {
             Button("Sign in to Microsoft Store") { model.signInForLaunch(prompt) }
             Button("Cancel", role: .cancel) {}
         } message: { prompt in Text(prompt.message) }
+        .alert(model.buildSwitchOffer.map { "Use Minecraft \($0.build.version) for \($0.profileName)?" } ?? "",
+               isPresented: Binding(get: { model.buildSwitchOffer != nil }, set: { if !$0 { model.buildSwitchOffer = nil } }),
+               presenting: model.buildSwitchOffer) { offer in
+            Button("Use \(offer.build.version)") { model.acceptBuildSwitch(offer) }
+            Button("Not now", role: .cancel) {}
+        } message: { offer in Text(offer.message) }
         .sheet(isPresented: $model.arkeSettingsWarningPresented) {
             ArkeSettingsWarningSheet(profileName: model.selectedProfileName,
                                      finish: model.completeArkeSettingsChange)

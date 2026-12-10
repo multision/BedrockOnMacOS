@@ -193,8 +193,9 @@ def acquire_build(source, destination, env):
     if authentication_failed:
         if code:
             raise store_session_rejected(env, 'the download')
-        lookup = ('Microsoft rejected the Xbox package lookup for Latest from Microsoft. '
-                  'Choose a numbered version in Builds and retry. You can also refresh Store sign-in. '
+        lookup = ('Microsoft rejected the Xbox package lookup for Latest from Microsoft Store. '
+                  'Numbered versions in Builds come from a community index that can be hours behind a new release, '
+                  'so sign in again first. '
                   if source in {product[0] for product in PRODUCTS.values()} else '')
         raise RuntimeError(lookup + 'Microsoft Store sign-in could not be authenticated. Open Microsoft Store sign-in '
                            'in Accounts or Profiles, sign in again with the account that owns Minecraft, '
@@ -243,6 +244,10 @@ def download_build(edition, version, env, *, side_by_side=False):
                         launcher_installation.verify(Path(existing['path']))
                     except RuntimeError:
                         continue
+                    if version == 'latest':
+                        # Microsoft rolls a release out over hours: until it reaches this account, Latest is the
+                        # build already installed. Say so instead of looking like a fresh install.
+                        print(json.dumps({'type': 'already-latest', 'version': existing['version']}), flush=True)
                     return Path(existing['path'])
             # The staging suffix makes publication collision-free. The manifest
             # version, rather than the catalogue label, identifies the build.
@@ -403,7 +408,13 @@ def indexed_versions(payload, edition):
 
 
 def catalogue(edition):
+    return catalogue_status(edition)['builds']
+
+
+def catalogue_status(edition):
+    """The community index's builds, with when it was fetched; stale when the saved copy stands in for it."""
     cache = ARTIFACTS / 'launcher/catalogue.json'
+    stale = False
     try:
         request = urllib.request.Request(INDEX, headers={'User-Agent': 'BedrockOnMacOS-dev'})
         with urllib.request.urlopen(request, timeout=20) as response:
@@ -414,7 +425,12 @@ def catalogue(edition):
         if not cache.is_file():
             raise RuntimeError('Could not load the build catalogue; check your network connection.')
         payload = json.loads(cache.read_text())
-    return indexed_versions(payload, edition)
+        stale = True
+    try:
+        fetched = cache.stat().st_mtime
+    except OSError:
+        fetched = time.time()
+    return {'builds': indexed_versions(payload, edition), 'fetchedAt': fetched, 'stale': stale}
 
 
 def main():
@@ -561,6 +577,7 @@ def main():
     delete_game.add_argument('--game-dir', type=Path, required=True)
     versions = commands.add_parser('catalogue')
     versions.add_argument('--edition', choices=(*PRODUCTS, uwp.EDITION) if uwp.enabled() else PRODUCTS, default='release')
+    versions.add_argument('--details', action='store_true', help='Also say when the index was fetched and whether it is a saved copy')
     download = commands.add_parser('download')
     download.add_argument('--edition', choices=(*PRODUCTS, uwp.EDITION) if uwp.enabled() else PRODUCTS, default='release')
     download.add_argument('--version', default='latest')
@@ -884,8 +901,13 @@ def main():
         payload = xbox.preauth._load_online_preauth(folder / 'winegdk-preauth/device.json')
         print(json.dumps({'available': pictures.fetch_gamerpic(folder, payload or {}, force=args.force)}))
     elif args.command == 'catalogue':
-        print(json.dumps([{'version': build['version']} for build in uwp.catalogue()] if args.edition == uwp.EDITION
-                         else catalogue(args.edition)))
+        if args.details:
+            print(json.dumps({'builds': [{'version': build['version']} for build in uwp.catalogue()],
+                              'fetchedAt': None, 'stale': False} if args.edition == uwp.EDITION
+                             else catalogue_status(args.edition)))
+        else:
+            print(json.dumps([{'version': build['version']} for build in uwp.catalogue()] if args.edition == uwp.EDITION
+                             else catalogue(args.edition)))
     elif args.command == 'worlds':
         print(json.dumps(worlds(prefix)))
     elif args.command == 'dungeons-status':
