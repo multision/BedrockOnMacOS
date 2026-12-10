@@ -97,6 +97,54 @@ class DefaultsTests(unittest.TestCase):
         graphics.save_settings(identifier, {'highDPI': False})
         self.assertNotIn(defaults.AUTOMATIC, graphics.read_settings(identifier))
 
+    def played(self, identifier):
+        record = profiles.find_profile(identifier)
+        folder = graphics.settings_path(identifier).parent / 'prefixes/mcsoda-x64'
+        folder.mkdir(parents=True)
+        (folder / 'system.reg').write_text('WINE REGISTRY Version 2\n')
+        return record
+
+    def test_profiles_played_before_this_launcher_keep_the_defaults_they_had(self):
+        self.mac(3, 26)
+        played = self.profile()
+        unplayed = profiles.create_profile('Not played yet')['id']
+        chosen = profiles.create_profile('Saved a setting')['id']
+        self.played(played)
+        self.played(chosen)
+        profiles.atomic_json(graphics.settings_path(chosen), {defaults.AUTOMATIC: True, 'highDPI': True})
+        # the Default profile, played, in the data folder's own prefixes
+        default = profiles.DATA / 'default/prefixes/mcsoda-x64'
+        default.mkdir(parents=True)
+        (default / 'system.reg').write_text('WINE REGISTRY Version 2\n')
+        self.assertTrue(gptk.enabled(played))
+        self.assertEqual(sorted(defaults.keep_existing_defaults(profiles.DATA)), sorted(['default', played]))
+        # played without a saved setting: the defaults it always had, and a first save keeps them
+        self.assertFalse(gptk.enabled(played))
+        self.assertFalse(gptk.ray_tracing(played, 'd3dmetal'))
+        self.assertEqual(graphics.read_fex_backend(played), 'fex-vkd3d')
+        self.assertFalse(fex.enabled(played, 'dlss'))
+        graphics.save_settings(played, {'highDPI': True})
+        self.assertFalse(gptk.enabled(played))
+        self.assertFalse(gptk.enabled('default'))
+        # not played yet, or already following them: the automatic defaults
+        self.assertTrue(gptk.enabled(unplayed))
+        self.assertTrue(gptk.enabled(chosen))
+        # once only: a profile played from now on, without a saved setting, keeps following them
+        self.played(unplayed)
+        self.assertEqual(defaults.keep_existing_defaults(profiles.DATA), [])
+        self.assertFalse(graphics.settings_path(unplayed).exists())
+        self.assertTrue(gptk.enabled(unplayed))
+
+    def test_reset_launcher_keeps_the_record_that_profiles_were_settled(self):
+        import launcher_profile_lifecycle as lifecycle
+        self.assertIn(defaults.SETTLED, lifecycle.RESET_KEEP)
+
+    def test_a_development_checkout_leaves_its_data_alone(self):
+        self.profile()
+        with patch('launcher_paths.USER_STORAGE', False):
+            self.assertEqual(defaults.settle_on_start(profiles.DATA), [])
+        self.assertFalse((profiles.DATA / defaults.SETTLED).exists())
+
     def test_blockintosh_intel_has_none(self):
         identifier = self.profile(); self.mac(None, 15)
         with patch.object(defaults, 'INTEL', True):

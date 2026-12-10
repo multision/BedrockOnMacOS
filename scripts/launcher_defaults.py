@@ -9,9 +9,12 @@ before macOS 28 gets Mullion, ray tracing on and DLSS at Ultra Performance. The 
 
 They are defaults only: a setting the player saved always wins. And they are for new players: a profile follows them
 while its launch settings carry AUTOMATIC, which launcher_graphics.save_settings writes into a profile's first
-settings file. A profile whose settings file is older than this keeps the defaults it had.
+settings file. A profile whose settings file is older than this keeps the defaults it had, and so does a profile that
+had been played before this launcher first ran without ever saving a setting (keep_existing_defaults).
 """
 from functools import lru_cache
+import json
+from pathlib import Path
 import platform
 import re
 import subprocess
@@ -25,6 +28,8 @@ FEX_FIRST_MACOS = 28
 GPTK4_MACOS = 27
 # DLSS at Performance from this generation of Apple silicon; Ultra Performance below it
 PERFORMANCE_GENERATION = 5
+# In the data folder once keep_existing_defaults has run; Reset launcher keeps it (launcher_profile_lifecycle)
+SETTLED = 'automatic-defaults-settled.json'
 
 
 @lru_cache(maxsize=None)
@@ -82,3 +87,34 @@ def value(identifier, key, legacy):
     if automatic(settings, graphics.settings_path(identifier).exists()):
         return recommended().get(key, legacy)
     return legacy
+
+
+def keep_existing_defaults(data):
+    """Once per data folder: every profile that has been played (it has a Wine prefix) but has no settings file keeps
+    the defaults it always had. Build 85 gave the automatic ones to any profile without a settings file, so players
+    who had never changed a setting found ray tracing and DLSS on after updating (DLSS's NVIDIA identity on Rosetta,
+    Mullion with both on FEX), with the heat that comes with them. A profile that has not been played yet, and every
+    profile made from now on, follows the automatic defaults as before. Returns the profiles it settled."""
+    data = Path(data)
+    marker = data / SETTLED
+    if marker.exists() or not data.is_dir():
+        return []
+    import launcher_profiles as profiles
+    folders = [data / 'default'] + sorted(path.parent for path in (data / 'profiles').glob('*/profile.json'))
+    settled = []
+    for folder in folders:
+        path = folder / 'launch-settings.json'
+        if folder.is_symlink() or path.exists() or path.is_symlink():
+            continue
+        if any((folder / 'prefixes').glob('*/system.reg')):
+            profiles.atomic_json(path, {AUTOMATIC: False})
+            settled.append(folder.name)
+    profiles.atomic_json(marker, {'settledProfiles': settled})
+    return settled
+
+
+def settle_on_start(data):
+    """keep_existing_defaults for the player's own data, as launcher_transition.check: a development checkout's data
+    belongs to its developer, and tests run without it."""
+    from launcher_paths import USER_STORAGE
+    return keep_existing_defaults(data) if USER_STORAGE else []

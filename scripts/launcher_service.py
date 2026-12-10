@@ -715,6 +715,12 @@ def main():
                   '. Restore them in Settings if this build misbehaves.', file=sys.stderr, flush=True)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print('Could not save the previous build\'s launcher state: ' + str(error), file=sys.stderr, flush=True)
+    # Before anything reads a profile's settings: profiles played before automatic defaults keep the ones they had
+    try:
+        import launcher_defaults
+        launcher_defaults.settle_on_start(DATA)
+    except OSError as error:
+        print('Could not keep existing profiles\' graphics settings: ' + str(error), file=sys.stderr, flush=True)
     if getattr(args, 'metalfx_nvidia', False) and not getattr(args, 'metalfx', False):
         parser.error('--metalfx-nvidia requires --metalfx')
     if args.command == 'discord-presence':
