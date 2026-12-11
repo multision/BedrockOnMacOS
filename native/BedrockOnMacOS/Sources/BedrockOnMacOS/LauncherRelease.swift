@@ -18,7 +18,7 @@ enum LauncherRelease {
     static var channel: String { Bundle.main.object(forInfoDictionaryKey: "BlockintoshReleaseChannel") as? String ?? "development" }
     static var label: String {
         if isFeatureDebug { return version + "-debug · build " + build }
-        return version + "-" + channel + (isDiagnostic ? " · Freeze3 build " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") : "") }
+        return version + "-" + channel + (isDiagnostic ? " · Freeze3 build " : " · build ") + build }
     static var backend: URL? { Bundle.main.resourceURL?.appendingPathComponent("backend").standardizedFileURL }
     static var isPackaged: Bool {
         if channel == "beta" || channel == "release" { return true }
