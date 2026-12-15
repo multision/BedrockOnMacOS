@@ -29,7 +29,7 @@ backend, the native helpers, the runtime patches and the project website.
 > Microsoft or Apple. You need your own Minecraft for Windows license.
 > Minecraft is not included.
 
-<img width="1539" height="1002" alt="Screenshot 2026-11-30 at 8 31 28 PM" src="https://github.com/user-attachments/assets/b25663d2-8a19-44ce-9989-953a808c501a" />
+<img width="1408" height="881" alt="Screenshot 2026-12-15 at 12 54 17 PM" src="https://github.com/user-attachments/assets/862b6397-e848-4bc5-b66f-6ee3e4b9f91f" />
 
 ## Overview
 
