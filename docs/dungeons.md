@@ -44,8 +44,14 @@ Prefixes live in `dungeons/prefixes/<lane>/<game>/<profile>`. Xbox sign-out scru
     - `XUserAddByIdWithUiAsync` returns the signed-in account when its Xbox ID matches the one the game's PlayFab link
       names, and refuses another (error 0020 while it was a stub).
 
-  The game then requests Xbox tokens for its PlayFab title (`b980a380.minecraft.playfabapi.com`) and Xbox Live,
-  signs in with the profile's account and reaches its menu (tested on Rosetta with GPTK 4, November 2026).
+  - `patches/gdk/0020`: under `WINEGDK_QUEUE_EVENTS=1`, `XUserAddAsync` with `XUserAddOptions_None` (0) loads the
+    signed-in default user instead of returning `E_ABORT` (which caused in-game error 0073 when linking a Microsoft
+    account on the Steam edition).
+
+  Dungeons II launches with its own Xbox title (`00000000497C1B94` / `6B9DE498`) and sets both
+  `WINEGDK_MINECRAFT_SERVICES_RP` (`rp://api.minecraftservices.com/`) and `WINEGDK_PLAYFAB_RP`
+  (`http://playfab.xboxlive.com/`) on both Steam and Xbox PC builds. Tested live on the Steam edition (Rosetta with
+  GPTK 4, December 2026): Microsoft account linking, Xbox friends, RTA and cross-save sync succeed.
   mcd2-crossover (Wanzho, MIT) documents errors seen further on under CrossOver: PlayFab request bodies (0063/0064,
   fixed there in an `XCurl.dll` shim) and 0060.
 

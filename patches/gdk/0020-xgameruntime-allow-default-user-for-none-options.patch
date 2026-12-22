@@ -1,0 +1,23 @@
+From: Blockintosh contributors
+Subject: [PATCH] xgameruntime: accept XUserAddOptions_None under WINEGDK_QUEUE_EVENTS
+
+When linking a Microsoft account in Minecraft Dungeons II (Steam edition), the
+game calls XUserAddAsync with XUserAddOptions_None (0). XUserAddProvider only
+accepted AddDefaultUserAllowingUI (4) and AddDefaultUserSilently (1), returning
+E_ABORT (0x80004004) and triggering in-game error 0073 ("Linking Account
+Failed"). Under WINEGDK_QUEUE_EVENTS=1 (set only for titles that need queued
+user events, such as Dungeons II), load the signed-in default user for
+XUserAddOptions_None as well; Minecraft Bedrock is unchanged.
+
+diff --git a/dlls/xgameruntime/GDKComponent/System/User/XUser.c b/dlls/xgameruntime/GDKComponent/System/User/XUser.c
+--- a/dlls/xgameruntime/GDKComponent/System/User/XUser.c
++++ b/dlls/xgameruntime/GDKComponent/System/User/XUser.c
+@@ -838,6 +838,8 @@ static HRESULT CALLBACK XUserAddProvider( XAsyncOp operation, const XAsyncProvid
+             if (context->options & XUserAddOptions_AddDefaultUserAllowingUI)
+                 hr = LoadDefaultUser( &context->user, context->client_id );
+             else if (context->options & XUserAddOptions_AddDefaultUserSilently)
++                hr = LoadDefaultUser( &context->user, context->client_id );
++            else if (queue_events_enabled() && context->options == XUserAddOptions_None)
+                 hr = LoadDefaultUser( &context->user, context->client_id );
+             else hr = E_ABORT;
+ 

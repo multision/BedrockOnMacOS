@@ -924,9 +924,9 @@ def play(game, profile, engine, backend=None, *, metal_hud=False):
             # it waits to hear about the signed-in user before its online sign-in (patches/gdk/0011)
             env['WINEGDK_QUEUE_EVENTS'] = '1'
         # the profile's Xbox account, as Windows 10 Edition signs in (a Windows-title session in a pre-auth file)
-        # the Xbox PC build signs in as its own title, or Minecraft's services refuse its login (0064); the Steam
-        # build signs in to PlayFab through Steam and keeps Minecraft for Windows' title, as tested
-        title = 'dungeons2' if game == 'dungeons2' and not record['steam'] else 'minecraft'
+        # Dungeons II signs in as its own title (00000000497C1B94 / 6B9DE498) on both Steam and Xbox PC builds so
+        # Microsoft account linking (api.minecraftservices.com, playfabapi.com) and Xbox PC login accept its tokens
+        title = 'dungeons2' if game == 'dungeons2' else 'minecraft'
         if game == 'legends' and not record['steam']:
             # Minecraft Legends signs in as its own title (its MicrosoftGame.config names it)
             import launcher_auth
@@ -942,8 +942,10 @@ def play(game, profile, engine, backend=None, *, metal_hud=False):
                                           defer_title=bool(record['steam']) and not skip_steam)
         if title == 'dungeons2':
             import launcher_auth
-            # its login at vex.minecraftservices.com takes this relying party's token (patches/gdk/0012)
+            # its login/link at api.minecraftservices.com and vex.minecraftservices.com takes this RP (patches/gdk/0012)
             env['WINEGDK_MINECRAFT_SERVICES_RP'] = launcher_auth.MINECRAFT_SERVICES_RP
+            # its PlayFab login/link at playfabapi.com takes Xbox's default PlayFab relying party (patches/gdk/0018)
+            env['WINEGDK_PLAYFAB_RP'] = launcher_auth.PLAYFAB_RP
         if not online:
             env.pop('WINEGDK_PREAUTH_DEVICE', None)
     folder, replaced = mirror(game, record, plan)
