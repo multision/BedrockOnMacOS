@@ -178,6 +178,24 @@ rebuilds its graphics.
   so UIKit's automatic effect snapped the cursor onto them; the module gives its view
   controller `pointerInteraction:styleForRegion:` returning the system pointer.
   `BOM_QUIET_KEYS=0`, `BOM_POINTER_LOCK=0` and `BOM_SYSTEM_POINTER=0` turn the parts off.
+- **Scroll wheel.** The game's scroll handler reads only the x value of `GCMouse`'s scroll
+  input (above 0 is one notch up, below 0 one down) and drops y, where a Mac's vertical
+  scrolling is, so the wheel did nothing. `BlockintoshInput.mm` keeps that handler and
+  calls it with whole notches from AppKit's scroll events: one per wheel event, one per
+  30 points on a trackpad, none for a trackpad's glide. `BOM_SCROLL=0` turns it off.
+- **Chat focus.** The chat and command keys open the chat screen without the game ever
+  asking for the keyboard (`becomeFirstResponder` isn't called), as on an iPad, but the
+  text box is selected and Enter starts typing in it. When one of the player's own chat
+  or command keys (`keyboard_type_0_key.chat` and `.command` in `options.txt`) takes the
+  game out of play, the same module sends the game's key handler an Enter once the key is
+  up. `BOM_CHAT_FOCUS=0` turns it off.
+- **Chat history.** The game recalls sent messages with Up and Down only while the chat's
+  text box is selected, and ignores them while the player types in it. In the chat, the
+  same module turns an arrow into Esc (which only leaves typing), the arrow and, when
+  there was nothing to recall, Enter. `BOM_CHAT_FOCUS=0` turns this off too.
+- **Text caret.** The game draws the caret of a `UITextView` without a size, in which UIKit
+  doesn't act on Left and Right. The same module moves it, in every text box of the game.
+  `BOM_CHAT_FOCUS=0` turns this off too.
 - **No mouse-to-touch.** PearRuntime's `PEAR_MOUSE_TOUCH` fallback synthesizes a finger
   when a click's own touch is late; one such finger put the game in touch mode on a
   full screen change, which hides the cursor and asks for the pointer lock on the menus
