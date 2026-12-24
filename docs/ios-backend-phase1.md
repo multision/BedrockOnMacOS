@@ -196,6 +196,13 @@ rebuilds its graphics.
 - **Text caret.** The game draws the caret of a `UITextView` without a size, in which UIKit
   doesn't act on Left and Right. The same module moves it, in every text box of the game.
   `BOM_CHAT_FOCUS=0` turns this off too.
+- **Quitting.** UIKit ends its own background tasks through the public method that
+  PearRuntime replaces with an empty one, so a quit waited UIKit's full 35 seconds with
+  the window gone. `BlockintoshCleanExit.mm` puts UIKit's methods back.
+  `BOM_BACKGROUND_TASKS=0` leaves PearRuntime's.
+- **Crash logging.** Settings → Runtime, with an iOS build selected, launches the game with
+  `BOM_DIAGNOSTICS=1`: `pearruntime.log` records how the game ends, and macOS writes its
+  crash reports, which the game's own handlers otherwise prevent.
 - **No mouse-to-touch.** PearRuntime's `PEAR_MOUSE_TOUCH` fallback synthesizes a finger
   when a click's own touch is late; one such finger put the game in touch mode on a
   full screen change, which hides the cursor and asks for the pointer lock on the menus

@@ -7,13 +7,21 @@
 // delegate's termination, its saves), so this replaces exit() with flushing standard I/O and _exit(): the process
 // ends with the same status and skips only those destructors.
 //
-// On by default; BOM_CLEAN_EXIT=0 keeps the system exit() for comparison.
+// Before that, UIKit waits for the app's background tasks to end, for up to 35 seconds. PearRuntime replaces the public
+// methods that begin and end them with ones that do nothing, but UIKit begins its own through a private method and ends
+// them through the public one: they never ended, and every quit took the 35 seconds with the window already gone. This
+// puts UIKit's own methods back, so a quit waits for the game's real tasks (its saves) and no longer.
+//
+// On by default; BOM_CLEAN_EXIT=0 keeps the system exit() and BOM_BACKGROUND_TASKS=0 PearRuntime's methods, for comparison.
 //
 // With BOM_DIAGNOSTICS=1 it first logs the status and who called exit(), and the game's own crash handlers (Sentry's
 // Mach exception ports and signal handlers) aren't installed: they end the process without a trace, and without them
 // macOS writes its usual crash report to ~/Library/Logs/DiagnosticReports. It also logs _exit(), and the signals that end
 // a process without a crash report (SIGPIPE and the like), with the stack they arrived on, before they end it.
 #import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+#import <objc/runtime.h>
+#include <dlfcn.h>
 #include <execinfo.h>
 #include <fcntl.h>
 #include <mach/mach.h>
@@ -113,3 +121,41 @@ __attribute__((used)) static struct {
     {(const void *)(uintptr_t)&BOMSigaction, (const void *)(uintptr_t)&sigaction},
     {(const void *)(uintptr_t)&BOMSetExceptionPorts, (const void *)(uintptr_t)&task_set_exception_ports},
 };
+
+#pragma mark Background tasks
+
+static const int kTaskMethods = 3;
+static SEL gTaskSelectors[kTaskMethods];
+static IMP gTaskMethods[kTaskMethods];
+
+static void BOMRestoreBackgroundTasks(void) {
+    for (int index = 0; index < kTaskMethods; index++) {
+        Method method = class_getInstanceMethod(UIApplication.class, gTaskSelectors[index]);
+        if (method && gTaskMethods[index]) method_setImplementation(method, gTaskMethods[index]);
+    }
+}
+
+/// Runs before PearRuntime's own constructors: this library's objects are linked in name order, blockintosh first.
+__attribute__((constructor)) static void BOMKeepBackgroundTasks(void) {
+    const char *setting = getenv("BOM_BACKGROUND_TASKS");
+    if (setting && strcmp(setting, "0") == 0) return;
+    gTaskSelectors[0] = @selector(beginBackgroundTaskWithExpirationHandler:);
+    gTaskSelectors[1] = @selector(beginBackgroundTaskWithName:expirationHandler:);
+    gTaskSelectors[2] = @selector(endBackgroundTask:);
+    for (int index = 0; index < kTaskMethods; index++) {
+        gTaskMethods[index] = class_getMethodImplementation(UIApplication.class, gTaskSelectors[index]);
+        // A method from anywhere but UIKit is already a replacement: leave them all as they are.
+        Dl_info image;
+        if (!dladdr((const void *)gTaskMethods[index], &image) || !strstr(image.dli_fname, "/UIKitCore")) {
+            PearLog(@"[Blockintosh][exit] UIKit's background tasks were already replaced");
+            return;
+        }
+    }
+    // PearRuntime replaces them as it loads, and again 2, 4 and 6 seconds later.
+    dispatch_async(dispatch_get_main_queue(), ^{ BOMRestoreBackgroundTasks(); });
+    for (int again = 1; again <= 3; again++)
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (again * 2000 + 100) * NSEC_PER_MSEC), dispatch_get_main_queue(),
+                       ^{ BOMRestoreBackgroundTasks(); });
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:nil
+                                                usingBlock:^(__unused NSNotification *note) { BOMRestoreBackgroundTasks(); }];
+}

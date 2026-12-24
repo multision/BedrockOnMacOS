@@ -25,6 +25,9 @@ struct IOSStatus: Decodable, Equatable {
     /// Display & performance for the game (BlockintoshFramePacing.mm): VSync (on when absent) and the frame limit
     var vsync: Bool? = nil
     var frameLimit: Int? = nil
+    /// Settings → Runtime's Crash logging (off when absent), and the folder with the game's logs
+    var crashLogging: Bool? = nil
+    var logs: String? = nil
 }
 
 private struct IOSEvent: Decodable {
@@ -120,6 +123,11 @@ final class IOSEditionModel: ObservableObject {
     /// Settings → Display & performance's VSync and Frame limit, for an iOS edition build
     func setFramePacing(vsync: Bool, fps: Int) {
         run(["frame-pacing", "--vsync", vsync ? "on" : "off", "--fps", String(fps)], label: "Saving frame pacing for Minecraft for iOS")
+    }
+
+    /// Settings → Runtime's Crash logging, for an iOS edition build
+    func setCrashLogging(_ on: Bool) {
+        run(["crash-logging", "--enabled", on ? "on" : "off"], label: "Saving crash logging for Minecraft for iOS")
     }
 
     // Setup
@@ -556,6 +564,22 @@ private struct IOSButtonLabel: View {
             if let symbol { Image(systemName: symbol) }
             Text(title).lineLimit(1).minimumScaleFactor(0.85)
         }.frame(maxHeight: .infinity)
+    }
+}
+
+/// Settings → Runtime, for an iOS edition build: logs how the game ends.
+struct IOSCrashLoggingRow: View {
+    @ObservedObject var ios: IOSEditionModel
+    var body: some View {
+        LauncherToggle(title: "Crash logging",
+                       detail: "Records how Minecraft for iOS closes, and lets macOS write a crash report if it crashes. Turn it on if the game closes by itself. Logs stay on this Mac. Applies on the next launch.",
+                       isOn: Binding(get: { ios.status?.crashLogging ?? false }, set: ios.setCrashLogging))
+            .disabled(ios.busy || ios.status == nil)
+            .task { await ios.refresh() }
+        if let logs = ios.status?.logs {
+            Button { NSWorkspace.shared.open(URL(fileURLWithPath: logs)) } label: { Label("Open game logs", systemImage: "folder") }
+                .buttonStyle(MintButtonStyle())
+        }
     }
 }
 

@@ -71,6 +71,8 @@ struct RuntimeSettingsView: View {
                 LauncherDetail(title: "Runs on", value: "Apple silicon, natively · Metal")
                 LauncherNote("Minecraft for iOS runs natively on this Mac, so the Wine runtimes, graphics pipelines and Windows options here don't apply to it. Select a Windows build to change them.")
                 LauncherDivider()
+                IOSCrashLoggingRow(ios: model.ios)
+                LauncherDivider()
                 LauncherDetails(title: "Advanced compatibility") {
                     IOSEditionToggle(ios: model.ios)
                 }

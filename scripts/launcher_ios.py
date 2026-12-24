@@ -14,6 +14,7 @@ Swift launcher runs this the same way (IOSEdition.swift), one command per proces
   import --file IPA            keep a decrypted Minecraft IPA the player already has
   delete --version V           remove a kept IPA and its prepared app (the game's own data stays)
   frame-pacing --vsync on|off --fps N   VSync and the frame limit (0: unlimited); applies on the next launch
+  crash-logging --enabled on|off   log how the game ends; applies on the next launch
   play [--version V]           prepare (first time) and start the game
   stop [--force]               end the game (the launcher first asks it to quit like Cmd+Q)
 
@@ -98,6 +99,18 @@ def frame_limit():
     """The frame limit (launcher-settings.json iosFrameLimit), frames a second; 0 for unlimited."""
     value = _settings().get('iosFrameLimit', 0)
     return value if isinstance(value, int) and value in FRAME_LIMITS else 0
+
+
+def crash_logging():
+    """Crash logging (launcher-settings.json iosCrashLogging), from Settings → Runtime: off unless the player turned it
+    on. On logs how the game ends and lets macOS write its crash reports (native/ios_runtime/BlockintoshCleanExit.mm)."""
+    return _settings().get('iosCrashLogging') is True
+
+
+def set_crash_logging(value):
+    settings = _settings()
+    settings['iosCrashLogging'] = bool(value)
+    _save_settings(settings)
 
 
 def set_frame_pacing(vsync_on, fps):
@@ -214,6 +227,8 @@ def status():
         'storeFront': _settings().get('iosStoreFront', acquire.DEFAULT_STORE_FRONT),
         'vsync': vsync(),
         'frameLimit': frame_limit(),
+        'crashLogging': crash_logging(),
+        'logs': str(native.HOMES / 'poc'),
     }
 
 
@@ -537,7 +552,8 @@ def play(version=None):
     emit('ios-stage', stage='launch')
     result = native.launch(app, wait=5, extra=[('BOM_VSYNC', 'on' if vsync() else 'off'),
                                                ('BOM_FRAME_LIMIT', str(frame_limit())),
-                                               ('BOM_BACKGROUND_FPS', os.environ.get('BOM_BACKGROUND_FPS', '30'))])
+                                               ('BOM_BACKGROUND_FPS', os.environ.get('BOM_BACKGROUND_FPS', '30')),
+                                               *([('BOM_DIAGNOSTICS', '1')] if crash_logging() else [])])
     if not result['running']:
         raise RuntimeError('Minecraft for iOS closed while starting (exit %s). The launch log is %s.'
                            % (result['returncode'], result['log']))
@@ -587,6 +603,8 @@ def main(argv=None):
     frames = commands.add_parser('frame-pacing')
     frames.add_argument('--vsync', choices=('on', 'off'), required=True)
     frames.add_argument('--fps', type=int, choices=FRAME_LIMITS, required=True)
+    crashes = commands.add_parser('crash-logging')
+    crashes.add_argument('--enabled', choices=('on', 'off'), required=True)
     end = commands.add_parser('stop')
     end.add_argument('--force', action='store_true')
     arguments = parser.parse_args(argv)
@@ -631,6 +649,9 @@ def main(argv=None):
             print('Minecraft for iOS: VSync ' + arguments.vsync + ', frame limit ' +
                   (str(arguments.fps) + ' FPS' if arguments.fps else 'unlimited') + '. Applies on the next launch.',
                   flush=True)
+        elif arguments.command == 'crash-logging':
+            set_crash_logging(arguments.enabled == 'on')
+            print('Minecraft for iOS: crash logging ' + arguments.enabled + '. Applies on the next launch.', flush=True)
         elif arguments.command == 'stop':
             stop(arguments.force)
     except StepError as error:

@@ -75,6 +75,13 @@ class IOSServiceTests(unittest.TestCase):
             ios.set_frame_pacing(True, 0)
             ios.play('1.26.62')
             self.assertEqual(launched, {'BOM_VSYNC': 'on', 'BOM_FRAME_LIMIT': '0', 'BOM_BACKGROUND_FPS': '45'})
+            # crash logging: off until the player turns it on
+            self.assertEqual(ios.main(['crash-logging', '--enabled', 'on']), 0)
+            ios.play('1.26.62')
+            self.assertEqual(launched.get('BOM_DIAGNOSTICS'), '1')
+            self.assertEqual(ios.main(['crash-logging', '--enabled', 'off']), 0)
+            ios.play('1.26.62')
+            self.assertNotIn('BOM_DIAGNOSTICS', launched)
 
     def test_kept_copies_are_library_builds_newest_first(self):
         for version in ('1.26.62', '1.26.100', '1.21.0'):
