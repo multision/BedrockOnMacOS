@@ -8,23 +8,108 @@
 // ends with the same status and skips only those destructors.
 //
 // On by default; BOM_CLEAN_EXIT=0 keeps the system exit() for comparison.
+//
+// With BOM_DIAGNOSTICS=1 it first logs the status and who called exit(), and the game's own crash handlers (Sentry's
+// Mach exception ports and signal handlers) aren't installed: they end the process without a trace, and without them
+// macOS writes its usual crash report to ~/Library/Logs/DiagnosticReports. It also logs _exit(), and the signals that end
+// a process without a crash report (SIGPIPE and the like), with the stack they arrived on, before they end it.
+#import <Foundation/Foundation.h>
+#include <execinfo.h>
+#include <fcntl.h>
+#include <mach/mach.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#import "PearRuntime.h"
+
+static bool BOMDiagnosing(void) {
+    const char *setting = getenv("BOM_DIAGNOSTICS");
+    return setting && strcmp(setting, "0") != 0;
+}
+
+static bool BOMCrashSignal(int number) {
+    return number == SIGSEGV || number == SIGBUS || number == SIGILL || number == SIGTRAP || number == SIGABRT ||
+           number == SIGFPE || number == SIGSYS;
+}
+
+static int BOMSigaction(int number, const struct sigaction *action, struct sigaction *old) {
+    // Reading the current handler, and putting the default back, stay as they are.
+    if (action && BOMCrashSignal(number) && action->sa_handler != SIG_DFL && BOMDiagnosing()) {
+        PearLog(@"[Blockintosh][diag] left signal %d to macOS", number);
+        return sigaction(number, NULL, old);
+    }
+    return sigaction(number, action, old);
+}
+
+static kern_return_t BOMSetExceptionPorts(task_t task, exception_mask_t mask, mach_port_t port, exception_behavior_t behavior,
+                                          thread_state_flavor_t flavor) {
+    if (task == mach_task_self() && port != MACH_PORT_NULL && BOMDiagnosing()) {
+        PearLog(@"[Blockintosh][diag] left exceptions 0x%x to macOS", mask);
+        return KERN_SUCCESS;
+    }
+    return task_set_exception_ports(task, mask, port, behavior, flavor);
+}
 
 __attribute__((noreturn)) static void BOMCleanExit(int status) {
     const char *setting = getenv("BOM_CLEAN_EXIT");
     // exit() called from inside this library is the system's own: interposing does not apply to the interposer.
     if (setting && strcmp(setting, "0") == 0) exit(status);
+    if (BOMDiagnosing()) PearLog(@"[Blockintosh][diag] exit(%d) called from:\n%@", status,
+                                 [NSThread.callStackSymbols componentsJoinedByString:@"\n"]);
     fflush(NULL);
     _exit(status);
+}
+
+__attribute__((noreturn)) static void BOMDirectExit(int status) {
+    if (BOMDiagnosing()) PearLog(@"[Blockintosh][diag] _exit(%d) called from:\n%@", status,
+                                 [NSThread.callStackSymbols componentsJoinedByString:@"\n"]);
+    _exit(status);
+}
+
+static int gSignalLog = -1;
+static const int kQuietSignals[] = {SIGHUP, SIGINT, SIGPIPE, SIGALRM, SIGTERM, SIGXCPU, SIGXFSZ, SIGVTALRM, SIGPROF, SIGUSR1, SIGUSR2};
+
+/// Only async-signal-safe calls here. Then the signal does what it would have done.
+static void BOMQuietSignal(int number, siginfo_t *info, __unused void *context) {
+    char line[96];
+    int length = snprintf(line, sizeof line, "[Blockintosh][diag] signal %d from pid %d, on this stack:\n", number, info ? info->si_pid : 0);
+    write(gSignalLog, line, (size_t)length);
+    void *frames[64];
+    backtrace_symbols_fd(frames, backtrace(frames, 64), gSignalLog);
+    signal(number, SIG_DFL);
+    raise(number);
+}
+
+__attribute__((constructor)) static void BOMWatchSignals(void) {
+    if (!BOMDiagnosing()) return;
+    void *warm[4];
+    backtrace(warm, 4);   // its first call loads a library, which a signal handler can't
+    // After the game has set its own: only signals nothing handles are watched.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        const char *path = getenv("PEAR_LOG_FILE");
+        gSignalLog = path ? open(path, O_WRONLY | O_APPEND | O_CREAT, 0644) : STDERR_FILENO;
+        NSMutableArray *watched = [NSMutableArray array];
+        for (size_t index = 0; index < sizeof kQuietSignals / sizeof *kQuietSignals; index++) {
+            struct sigaction current;
+            if (sigaction(kQuietSignals[index], NULL, &current) || current.sa_handler != SIG_DFL) continue;
+            struct sigaction action = {};
+            action.sa_sigaction = BOMQuietSignal;
+            action.sa_flags = SA_SIGINFO;
+            sigaction(kQuietSignals[index], &action, NULL);
+            [watched addObject:@(kQuietSignals[index])];
+        }
+        PearLog(@"[Blockintosh][diag] signals that would end the game silently: %@", [watched componentsJoinedByString:@" "]);
+    });
 }
 
 __attribute__((used)) static struct {
     const void *replacement;
     const void *replacee;
-} kBOMInterposeExit __attribute__((section("__DATA,__interpose"))) = {
-    (const void *)(uintptr_t)&BOMCleanExit,
-    (const void *)(uintptr_t)&exit,
+} kBOMInterposeExit[] __attribute__((section("__DATA,__interpose"))) = {
+    {(const void *)(uintptr_t)&BOMCleanExit, (const void *)(uintptr_t)&exit},
+    {(const void *)(uintptr_t)&BOMDirectExit, (const void *)(uintptr_t)&_exit},
+    {(const void *)(uintptr_t)&BOMSigaction, (const void *)(uintptr_t)&sigaction},
+    {(const void *)(uintptr_t)&BOMSetExceptionPorts, (const void *)(uintptr_t)&task_set_exception_ports},
 };

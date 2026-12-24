@@ -11,10 +11,14 @@
 //   fullscreen      toggles the main window's full screen
 //   cycle           the app delegate's resign-active then become-active
 //   layers          logs the game's Metal layers and whether they wait for VSync
+//   scroll:<lines>  a wheel event of that many lines (negative is down), posted to the app
+//   key:<code>,<c>  a key press by macOS virtual key code and its character, posted to the app
 //   mark:<text>     writes a marker line to the log
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <dlfcn.h>
 #import <objc/message.h>
+#import <objc/runtime.h>
 #import <os/proc.h>
 #import "PearRuntime.h"
 
@@ -72,6 +76,33 @@ static void BOMRun(NSString *action) {
                             objc_msgSend)(event, make, type, point, 0, NSProcessInfo.processInfo.systemUptime, number, nil, 0,
                                           type == 5 ? 0 : 1, type == 1 ? 1.0f : 0.0f);
                 ((void (*)(id, SEL, id, BOOL))objc_msgSend)(app, post, mouse, NO);
+            });
+        }
+    } else if ([verb isEqualToString:@"scroll"] || [verb isEqualToString:@"key"]) {
+        id app = BOMApplication();
+        Class event = NSClassFromString(@"NSEvent");
+        SEL post = NSSelectorFromString(@"postEvent:atStart:");
+        if ([verb isEqualToString:@"scroll"]) {
+            CGEventRef (*make)(CGEventSourceRef, uint32_t, uint32_t, int32_t, ...) =
+                (CGEventRef (*)(CGEventSourceRef, uint32_t, uint32_t, int32_t, ...))dlsym(RTLD_DEFAULT, "CGEventCreateScrollWheelEvent");
+            CGEventRef wheel = make ? make(NULL, 1 /* lines */, 1, argument.intValue) : NULL;
+            if (!wheel) return;
+            id scrolled = ((id (*)(id, SEL, CGEventRef))objc_msgSend)(event, NSSelectorFromString(@"eventWithCGEvent:"), wheel);
+            ((void (*)(id, SEL, id, BOOL))objc_msgSend)(app, post, scrolled, NO);
+            CFRelease(wheel);
+            return;
+        }
+        NSArray<NSString *> *key = [argument componentsSeparatedByString:@","];
+        id window = ((id (*)(id, SEL))objc_msgSend)(app, NSSelectorFromString(@"keyWindow"));
+        if (key.count != 2 || !window) { PearLog(@"[Blockintosh][diag] key: no key window"); return; }
+        NSInteger number = ((NSInteger (*)(id, SEL))objc_msgSend)(window, NSSelectorFromString(@"windowNumber"));
+        SEL make = NSSelectorFromString(@"keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:");
+        for (int index = 0; index < 2; index++) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)index * 80 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+                id press = ((id (*)(id, SEL, NSUInteger, CGPoint, NSUInteger, NSTimeInterval, NSInteger, id, NSString *, NSString *, BOOL, unsigned short))
+                            objc_msgSend)(event, make, index ? 11 : 10, CGPointZero, 0, NSProcessInfo.processInfo.systemUptime, number, nil,
+                                          key[1], key[1], NO, (unsigned short)key[0].intValue);
+                ((void (*)(id, SEL, id, BOOL))objc_msgSend)(app, post, press, NO);
             });
         }
     } else if ([verb isEqualToString:@"resize"]) {
@@ -145,6 +176,33 @@ static void BOMRun(NSString *action) {
     }
 }
 
+/// Logs the game's text box gaining and losing the keyboard, and AppKit's own first responder at the time.
+static void BOMLogTextFocus(void) {
+    Class text = NSClassFromString(@"GameTextView");
+    for (NSString *name in @[ @"becomeFirstResponder", @"resignFirstResponder" ]) {
+        SEL selector = NSSelectorFromString(name);
+        Method method = class_getInstanceMethod(text, selector);
+        if (!method) continue;
+        IMP original = method_getImplementation(method);
+        IMP replacement = imp_implementationWithBlock(^BOOL(UIView *self) {
+            BOOL result = ((BOOL (*)(id, SEL))original)(self, selector);
+            void (^state)(NSString *) = ^(NSString *when) {
+                id window = ((id (*)(id, SEL))objc_msgSend)(BOMApplication(), NSSelectorFromString(@"keyWindow"));
+                id responder = window ? ((id (*)(id, SEL))objc_msgSend)(window, NSSelectorFromString(@"firstResponder")) : nil;
+                PearLog(@"[Blockintosh][diag] text %@ %@: returned=%d first=%d uikitKey=%d frame=%@ hidden=%d appkit=%@", name, when,
+                        result, self.isFirstResponder, self.window.isKeyWindow, NSStringFromCGRect(self.frame), self.hidden,
+                        NSStringFromClass([responder class]));
+            };
+            state(@"now");
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ state(@"+0.5s"); });
+            return result;
+        });
+        if (!class_addMethod(text, selector, replacement, method_getTypeEncoding(method))) method_setImplementation(method, replacement);
+    }
+    [NSNotificationCenter.defaultCenter addObserverForName:UITextViewTextDidChangeNotification object:nil queue:NSOperationQueue.mainQueue
+        usingBlock:^(NSNotification *note) { PearLog(@"[Blockintosh][diag] text changed: %lu characters", (unsigned long)[[note.object text] length]); }];
+}
+
 __attribute__((constructor)) static void BOMDiagnosticsInit(void) {
     if (getenv("BOM_DIAGNOSTICS")) {
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -158,6 +216,7 @@ __attribute__((constructor)) static void BOMDiagnosticsInit(void) {
                 [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue
                     usingBlock:^(NSNotification *note) { BOMLogState(note.name); }];
             }
+            BOMLogTextFocus();
             PearLog(@"[Blockintosh][diag] lifecycle logging on");
         });
     }
