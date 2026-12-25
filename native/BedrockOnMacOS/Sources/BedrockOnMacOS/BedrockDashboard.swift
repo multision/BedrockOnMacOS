@@ -80,7 +80,7 @@ struct BedrockDashboard: View {
             InstallationPicker(navigate: navigate).frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
                 if let progress = model.buildDownload {
-                    BuildDownloadIndicator(progress: progress)
+                    BuildDownloadIndicator(progress: progress, onCancel: model.cancelDownload)
                         .frame(width: 236, height: 52).background(LauncherTheme.header, in: RoundedRectangle(cornerRadius: 3))
                 } else if model.running {
                     // The game is open: Play becomes Stop (Cmd+Opt+Q), red whatever the theme

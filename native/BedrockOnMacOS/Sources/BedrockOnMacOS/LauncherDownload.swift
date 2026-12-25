@@ -38,6 +38,7 @@ struct BuildDownloadOptions: View {
 
 struct BuildDownloadIndicator: View {
     let progress: BuildDownloadProgress
+    var onCancel: (() -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -48,6 +49,14 @@ struct BuildDownloadIndicator: View {
                 Text(progress.title).font(.system(size: 9, weight: .heavy)).monospacedDigit()
                 Text(progress.detail).font(.system(size: 8)).monospacedDigit().foregroundStyle(LauncherTheme.muted)
             }.lineLimit(1)
+            if let onCancel, progress.phase != "complete" {
+                Button(action: onCancel) {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(LauncherTheme.muted)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Cancel download")
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Minecraft build download")

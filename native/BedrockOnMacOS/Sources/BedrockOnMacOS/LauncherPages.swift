@@ -46,7 +46,7 @@ struct BuildsPage: View {
                         versionList.disabled(!model.canOperate)
                         BuildDownloadOptions(edition: model.edition, latest: model.downloadVersion == "latest")
                         if let progress = model.buildDownload {
-                            BuildDownloadIndicator(progress: progress)
+                            BuildDownloadIndicator(progress: progress, onCancel: model.cancelDownload)
                             ProgressView(value: progress.fraction).progressViewStyle(.linear).tint(LauncherTheme.mint)
                                 .accessibilityLabel("Minecraft download progress")
                         } else {

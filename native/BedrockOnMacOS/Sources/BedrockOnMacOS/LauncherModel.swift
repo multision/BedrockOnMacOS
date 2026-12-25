@@ -517,6 +517,15 @@ final class LauncherModel: ObservableObject {
     /// process runs it's interrupted, and what it started is stopped as Stop would (stop-game or dungeons-stop, which
     /// end the Wine session of the game's prefixes, and the launch then finishes as a quit), again until everything
     /// the launch started has exited: a step that was still preparing doesn't start the game afterwards.
+    func cancelDownload() {
+        guard busy, buildDownload != nil else { return }
+        process?.interrupt()
+        buildDownload = nil
+        busy = false
+        status = "Download cancelled"
+        appendLog("Download cancelled.\n")
+    }
+
     func cancelLaunch() {
         guard launchPending, busy, !running, !cancellingLaunch else { return }
         let game = launchGame

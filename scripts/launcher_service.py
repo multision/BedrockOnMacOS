@@ -5,6 +5,7 @@ from datetime import datetime
 import os
 import fcntl
 import json
+import shutil
 from pathlib import Path
 import re
 import subprocess
@@ -191,9 +192,15 @@ def acquire_build(source, destination, env):
     if not 1 <= connections <= 16:
         raise RuntimeError('Choose between 1 and 16 download connections.')
     print('Downloading with up to ' + str(connections) + ' concurrent transfers.', flush=True)
-    code = run_streamed([str(XODUS), 'streaming', source, str(destination), '--parallel', str(connections)],
-                        env={**env, 'BOM_XODUS_PROGRESS': '1'}, on_line=observe)
+    try:
+        code = run_streamed([str(XODUS), 'streaming', source, str(destination), '--parallel', str(connections)],
+                            env={**env, 'BOM_XODUS_PROGRESS': '1'}, on_line=observe)
+    except (KeyboardInterrupt, SystemExit):
+        shutil.rmtree(destination, ignore_errors=True)
+        raise
     diagnostics.record_exit('minecraft-download', code, env)
+    if space_failed or devices_full or not_entitled or authentication_failed or code:
+        shutil.rmtree(destination, ignore_errors=True)
     if space_failed:
         raise RuntimeError('Minecraft download stopped because there is not enough free space in '
                            + str(destination) + '. Free space on that volume and retry. See the download output for the required size.')

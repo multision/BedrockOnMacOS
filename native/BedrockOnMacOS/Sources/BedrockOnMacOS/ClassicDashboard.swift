@@ -89,7 +89,7 @@ struct ClassicDashboard: View {
                 .shadow(color: LauncherTheme.textShadow, radius: 3, y: 1)
             HStack(spacing: 18) {
                 if let progress = model.buildDownload {
-                    BuildDownloadIndicator(progress: progress)
+                    BuildDownloadIndicator(progress: progress, onCancel: model.cancelDownload)
                 } else if model.canCancelLaunch(nil) || model.cancellingLaunch(nil) {
                     // waiting on the launch: Play becomes a red Cancel
                     LaunchCancelButton(cancelling: model.cancellingLaunch(nil), status: model.status, action: model.cancelLaunch)

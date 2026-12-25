@@ -1,0 +1,64 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:BedrockOnMacOS-release-0.7.1-b86}/native/BedrockOnMacOS",
+            "name": "Debug BedrockOnMacOS (native/BedrockOnMacOS)",
+            "target": "BedrockOnMacOS",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug BedrockOnMacOS (native/BedrockOnMacOS)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:BedrockOnMacOS-release-0.7.1-b86}/native/BedrockOnMacOS",
+            "name": "Release BedrockOnMacOS (native/BedrockOnMacOS)",
+            "target": "BedrockOnMacOS",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release BedrockOnMacOS (native/BedrockOnMacOS)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:BedrockOnMacOS-release-0.7.1-b86}/native/BedrockOnMacOS",
+            "name": "Debug BlockintoshFilePicker (native/BedrockOnMacOS)",
+            "target": "BlockintoshFilePicker",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug BlockintoshFilePicker (native/BedrockOnMacOS)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:BedrockOnMacOS-release-0.7.1-b86}/native/BedrockOnMacOS",
+            "name": "Release BlockintoshFilePicker (native/BedrockOnMacOS)",
+            "target": "BlockintoshFilePicker",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release BlockintoshFilePicker (native/BedrockOnMacOS)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:BedrockOnMacOS-release-0.7.1-b86}/native/BedrockOnMacOS",
+            "name": "Debug BedrockCredentials (native/BedrockOnMacOS)",
+            "target": "BedrockCredentials",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug BedrockCredentials (native/BedrockOnMacOS)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:BedrockOnMacOS-release-0.7.1-b86}/native/BedrockOnMacOS",
+            "name": "Release BedrockCredentials (native/BedrockOnMacOS)",
+            "target": "BedrockCredentials",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release BedrockCredentials (native/BedrockOnMacOS)"
+        }
+    ]
+}

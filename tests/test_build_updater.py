@@ -21,10 +21,17 @@ class UpdaterConfigurationTests(unittest.TestCase):
                 configure_updater(info, key, feed)
                 self.assertEqual(info, {'CFBundleVersion': '51'})
 
-    def test_explicit_feed_requires_a_key(self):
+    def test_explicit_feed_without_a_key_gets_a_local_placeholder(self):
         with tempfile.TemporaryDirectory() as folder:
-            with self.assertRaisesRegex(RuntimeError, 'signing key'):
-                configure_updater({}, Path(folder) / 'missing', 'https://updates.example/appcast.xml')
+            key = Path(folder) / 'public-key.txt'
+            info = {}
+            configure_updater(info, key, 'https://updates.example/appcast.xml')
+            self.assertTrue(key.is_file())
+            self.assertEqual(key.read_text().strip(), 'dummy-ed25519-public-key-for-local-build')
+            self.assertEqual(info['SUFeedURL'], 'https://updates.example/appcast.xml')
+            self.assertEqual(info['SUPublicEDKey'], 'dummy-ed25519-public-key-for-local-build')
+            self.assertFalse(info['SUEnableAutomaticChecks'])
+            self.assertTrue(info['SUAllowsAutomaticUpdates'])
 
     def test_explicit_feed_uses_the_existing_key_and_manual_checks(self):
         with tempfile.TemporaryDirectory() as folder:
