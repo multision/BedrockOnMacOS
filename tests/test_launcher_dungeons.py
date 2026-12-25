@@ -335,6 +335,63 @@ class DungeonsTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 dungeons.inspect('dungeons2', game)
 
+    def test_steam_dungeons2_signs_in_with_dungeons2_title_and_relying_parties(self):
+        from contextlib import ExitStack
+        import launcher_auth
+        import launcher_controllers
+        import launcher_dungeons_store as store
+        import launcher_process
+        import launcher_quit
+        import launcher_xbox as xbox
+
+        root = installation(self.folder / 'Minecraft Dungeons II', 'Microsoft.MinecraftDungeons2', steam=True, agility=True)
+        dungeons.locate('dungeons2', root)
+        captured = {}
+
+        def fake_prepare(profile, prefix, engine, env, title='minecraft', defer_title=False):
+            captured['title'] = title
+            captured['defer_title'] = defer_title
+            return dict(env), True
+
+        def fake_run(command, env=None, cwd=None):
+            captured['env'] = dict(env or {})
+            return 0
+
+        patches = (
+            patch.object(dungeons, 'resolve_backend', return_value='d3dmetal'),
+            patch.object(dungeons, 'environment', return_value=({}, {'backend': 'd3dmetal'})),
+            patch.object(launcher_controllers, 'environment'),
+            patch.object(dungeons, 'prepare_prefix'),
+            patch.object(launcher_controllers, 'apply'),
+            patch.object(dungeons, 'quiet_crash_dialogs'),
+            patch.object(dungeons, 'display_settings'),
+            patch.object(dungeons, 'install_gdk_runtime'),
+            patch.object(dungeons, 'register_gdk_classes'),
+            patch.object(xbox, 'prepare_launch', side_effect=fake_prepare),
+            patch.object(xbox, 'finish_title'),
+            patch.object(xbox, 'title_renewal', return_value=None),
+            patch.object(xbox, 'clear_registry'),
+            patch.object(store, 'store_broker', return_value=None),
+            patch.object(dungeons, 'mirror', return_value=(root, ['xgameruntime.dll'])),
+            patch.object(dungeons, 'renderer_settings'),
+            patch.object(dungeons, 'fit_saved_resolution'),
+            patch.object(dungeons, 'hosted', return_value=['wine', 'Dungeons-Win64-Shipping.exe']),
+            patch.object(dungeons, 'start_steam', return_value=None),
+            patch.object(launcher_quit, 'consume', return_value=False),
+            patch.object(launcher_process, 'run_streamed', side_effect=fake_run),
+            patch('builtins.print'),
+        )
+        with ExitStack() as stack:
+            for item in patches:
+                stack.enter_context(item)
+            self.assertEqual(dungeons.play('dungeons2', 'default', 'mcsoda-x64', 'd3dmetal'), 0)
+
+        self.assertEqual(captured['title'], 'dungeons2')
+        self.assertTrue(captured['defer_title'])
+        self.assertEqual(captured['env'].get('WINEGDK_QUEUE_EVENTS'), '1')
+        self.assertEqual(captured['env'].get('WINEGDK_MINECRAFT_SERVICES_RP'), launcher_auth.MINECRAFT_SERVICES_RP)
+        self.assertEqual(captured['env'].get('WINEGDK_PLAYFAB_RP'), launcher_auth.PLAYFAB_RP)
+
 
 if __name__ == '__main__':
     unittest.main()
