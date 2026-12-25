@@ -19,6 +19,12 @@ enum LauncherRelease {
     static var label: String {
         if isFeatureDebug { return version + "-debug · build " + build }
         return version + "-" + channel + (isDiagnostic ? " · Freeze3 build " : " · build ") + build }
+    /// Version and build as one name, 0.7.1-b87: most updates change only the build.
+    static func name(version: String, build: String) -> String {
+        // A feed entry without a short version repeats its build there.
+        version.isEmpty || version == build ? "build " + build : version + "-b" + build
+    }
+    static var name: String { name(version: version, build: build) }
     static var backend: URL? { Bundle.main.resourceURL?.appendingPathComponent("backend").standardizedFileURL }
     static var isPackaged: Bool {
         if channel == "beta" || channel == "release" { return true }

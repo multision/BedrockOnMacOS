@@ -56,7 +56,7 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
                 LauncherUpdater.shared.isIdle = { [weak model] in
                     guard let model else { return false }
                     let java = JavaEditionModel.shared
-                    return !model.busy && !model.running && !model.dungeonsGameRunning.values.contains(true)
+                    return !model.busy && !model.running && !model.onboardingPresented && !model.dungeonsGameRunning.values.contains(true)
                         && !java.busy && !java.running
                 }
             }

@@ -173,8 +173,8 @@ struct SettingsPage: View {
                     LauncherPanel(title: "APP & STORAGE") {
                         LauncherDetail(title: "Version", value: LauncherRelease.label)
                         LauncherToggle(title: "Install updates automatically",
-                                       detail: updater.downloadedVersion.map { "Blockintosh " + $0 + " is downloaded. It installs when no game is running and the launcher is in the background, or when you quit." }
-                                           ?? "Downloads new versions of Blockintosh in the background and installs them when no game is running, or when you quit. Off, the bell tells you about new versions and you choose when to update.",
+                                       detail: updater.downloadedVersion.map { "Blockintosh " + $0 + " is downloaded. " + (updater.waitsForQuit ? "It installs when you quit." : "It installs when no game is running, or when you quit.") }
+                                           ?? "Downloads new versions of Blockintosh in the background, tells you, and restarts to install them when no game is running, or when you quit. Off, the bell tells you about new versions and you choose when to update.",
                                        isOn: $updater.automaticUpdates)
                         if LauncherRelease.hasUnifiedAuthEngine {
                             LauncherDivider()

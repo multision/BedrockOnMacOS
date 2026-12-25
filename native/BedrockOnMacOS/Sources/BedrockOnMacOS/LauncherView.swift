@@ -78,6 +78,7 @@ struct LauncherView: View {
         .ignoresSafeArea()
         // a page's panel over the whole window: the rails and header dim with the page (LauncherWindowModalKey)
         .launcherWindowModalHost()
+        .overlay { UpdateNoticeOverlay(updater: updater) }
         // the Minecraft Launcher's look is a dark one; the classic look follows the system's appearance
         .preferredColorScheme(classic ? nil : .dark)
         .tint(accent)

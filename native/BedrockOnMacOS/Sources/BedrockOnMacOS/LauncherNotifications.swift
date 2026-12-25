@@ -167,15 +167,15 @@ struct AccountNotificationButton: View {
     @State private var seenUpdate: String?
 
     /// An update counts as one more unread notification.
-    private var badgeCount: Int { inbox.unreadCount + (updater.availableVersion == nil ? 0 : 1) }
+    private var badgeCount: Int { inbox.unreadCount + (updater.announcedVersion == nil ? 0 : 1) }
 
     var body: some View {
         Button {
             showingInbox.toggle()
-            if showingInbox { seenUpdate = updater.availableVersion }
+            if showingInbox { seenUpdate = updater.announcedVersion }
         } label: {
             // A bell, not the player's picture: the account is already shown at the top of the sidebar.
-            NotificationBell(size: 44, ringing: updater.availableVersion != nil && updater.availableVersion != seenUpdate)
+            NotificationBell(size: 44, ringing: updater.announcedVersion != nil && updater.announcedVersion != seenUpdate)
                 .overlay(alignment: .bottomTrailing) {
                     TimelineView(.periodic(from: .now, by: 30)) { _ in
                         if badgeCount > 0 {
@@ -189,15 +189,15 @@ struct AccountNotificationButton: View {
                     }.allowsHitTesting(false)
                 }
         }.buttonStyle(RailButtonStyle())
-            .help(updater.availableVersion.map { "Blockintosh " + $0 + " is available" } ?? "Notifications · " + model.effectiveAccountName)
-            .accessibilityLabel("Notifications, \(inbox.unreadCount) unread" + (updater.availableVersion == nil ? "" : ", update available"))
+            .help(updater.announcedVersion.map { "Blockintosh " + $0 + " is available" } ?? "Notifications · " + model.effectiveAccountName)
+            .accessibilityLabel("Notifications, \(inbox.unreadCount) unread" + (updater.announcedVersion == nil ? "" : ", update available"))
             .popover(isPresented: $showingInbox, arrowEdge: .leading) {
                 NotificationPopover(inbox: inbox, accountName: model.effectiveAccountName, manageAccounts: {
                     showingInbox = false
                     manageAccounts()
                 }, update: {
                     showingInbox = false
-                    updater.check()
+                    updater.check(installing: true)
                 }).environmentObject(model)
             }
     }
@@ -254,7 +254,7 @@ private struct NotificationPopover: View {
     @ObservedObject private var updater = LauncherUpdater.shared
     let accountName: String
     let manageAccounts: () -> Void
-    /// Closes the panel and starts the update, whose notes and progress the launcher shows in its update sheet.
+    /// Closes the panel and starts the update, whose progress the launcher shows in its update sheet.
     let update: () -> Void
 
     var body: some View {
@@ -270,9 +270,9 @@ private struct NotificationPopover: View {
                         .buttonStyle(.plain).foregroundStyle(LauncherTheme.mint)
                 }
             }
-            if let version = updater.availableVersion { updateRow(version) }
+            if let version = updater.announcedVersion { updateRow(version) }
             TimelineView(.periodic(from: .now, by: 30)) { _ in
-                if inbox.items.isEmpty && updater.availableVersion != nil {
+                if inbox.items.isEmpty && updater.announcedVersion != nil {
                     // the update is the notification: no "nothing yet" beneath it
                     EmptyView()
                 } else if inbox.items.isEmpty {
@@ -314,13 +314,13 @@ private struct NotificationPopover: View {
                 .frame(width: 28, height: 28).background(LauncherTheme.mint.opacity(0.08), in: RoundedRectangle(cornerRadius: LauncherLook.radius(8, 4)))
             VStack(alignment: .leading, spacing: 5) {
                 Text("Blockintosh " + version + " is available").font(.system(size: 11, weight: .bold)).foregroundStyle(LauncherTheme.text)
-                Text("You have " + LauncherRelease.label + ". Updating restarts Blockintosh.")
+                Text("You have " + LauncherRelease.name + ". Updating restarts Blockintosh.")
                     .font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 6)
             Button("Update", action: update).buttonStyle(MintButtonStyle())
                 .disabled(!updater.canCheck || model.busy)
-                .help(model.busy ? "Wait for the current task to finish" : "See what's new and install it")
+                .help(model.busy ? "Wait for the current task to finish" : "Download it and restart Blockintosh")
         }.padding(12).background(LauncherTheme.surface, in: RoundedRectangle(cornerRadius: LauncherLook.radius(13, 4)))
             .overlay(RoundedRectangle(cornerRadius: LauncherLook.radius(13, 4)).strokeBorder(LauncherTheme.mint.opacity(0.45)))
             .accessibilityElement(children: .contain)

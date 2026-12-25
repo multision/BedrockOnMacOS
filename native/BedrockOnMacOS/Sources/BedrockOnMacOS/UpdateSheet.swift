@@ -40,7 +40,7 @@ struct UpdateSheet: View {
             progress(value: value, detail: nil)
         case .checking:
             progress(value: nil, detail: nil)
-        case .idle, .readyToInstall, .message:
+        case .idle, .message:
             EmptyView()
         }
     }
@@ -59,7 +59,7 @@ struct UpdateSheet: View {
                         }.padding(.top, block.kind == "heading" ? 8 : 0)
                     }
                 } else {
-                    LauncherNote("Release notes for " + (item.displayVersionString) + " are not available.")
+                    LauncherNote("Release notes for " + item.releaseName + " are not available.")
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(20).textSelection(.enabled)
         }.scrollIndicators(.automatic)
@@ -78,11 +78,6 @@ struct UpdateSheet: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            if case let .found(item, _, reply) = updater.stage {
-                Button("SKIP THIS VERSION") { reply(.skip) }
-                    .buttonStyle(LauncherButtonStyle())
-                    .help("Stop offering " + item.displayVersionString)
-            }
             Spacer(minLength: 0)
             ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
                 if action.primary {
@@ -103,15 +98,12 @@ struct UpdateSheet: View {
     private var actions: [Action] {
         switch updater.stage {
         case let .found(_, _, reply):
-            [Action(title: "REMIND ME LATER") { reply(.dismiss) },
+            [Action(title: "LATER") { reply(.dismiss) },
              Action(title: "INSTALL UPDATE", primary: true) { reply(.install) }]
         case let .checking(cancel):
             [Action(title: "CANCEL", perform: cancel)]
         case let .downloading(_, _, cancel):
             [Action(title: "CANCEL", perform: cancel)]
-        case let .readyToInstall(reply):
-            [Action(title: "LATER") { reply(.dismiss) },
-             Action(title: "RELAUNCH NOW", primary: true) { updater.installAndRelaunch(reply: reply) }]
         case let .message(_, _, acknowledge):
             [Action(title: "OK", primary: true, perform: acknowledge)]
         case .extracting, .idle:
@@ -122,10 +114,9 @@ struct UpdateSheet: View {
     private var title: String {
         switch updater.stage {
         case .checking: "Looking for a newer version…"
-        case let .found(item, _, _): "Blockintosh " + item.displayVersionString + " is available"
+        case let .found(item, _, _): "Blockintosh " + item.releaseName + " is available"
         case .downloading: "Downloading the update"
         case .extracting: "Unpacking the update"
-        case .readyToInstall: "The update is ready"
         case let .message(title, _, _): title
         case .idle: ""
         }
@@ -133,9 +124,7 @@ struct UpdateSheet: View {
 
     private var subtitle: String? {
         switch updater.stage {
-        case let .found(item, _, _):
-            "Build " + item.versionString + ". You have " + LauncherRelease.version + " build " + LauncherRelease.build + "."
-        case .readyToInstall: "Blockintosh quits and relaunches to finish."
+        case .found: "You have " + LauncherRelease.name + "."
         case let .message(_, detail, _): detail
         case .checking, .downloading, .extracting, .idle: nil
         }
