@@ -358,6 +358,7 @@ final class LauncherModel: ObservableObject {
     /// The running game is the iOS edition's: Play, the quit key and Stop go to its backend.
     @Published private(set) var iosRunning = false
     lazy var ios = IOSEditionModel(model: self)
+    private var iosGamesClosed = 0
     @Published var downloadVersion = "latest"
     @Published var downloadProduct = "standard"
     @Published var customDownloadProductID = ""
@@ -845,6 +846,7 @@ final class LauncherModel: ObservableObject {
             if profiles.isEmpty || selectedProfile == nil {
                 guard try await discoverProfiles(for: requestedProfile) else { return }
             }
+            let closed = iosGamesClosed
             let result = try await request(["status"], as: BackendStatus.self)
             guard requestedProfile == selectedProfileID, requestedEngine == engine, !busy else { return }
             profiles = result.profiles
@@ -871,7 +873,9 @@ final class LauncherModel: ObservableObject {
             skinPath = result.skinPath
             installed = result.installed
             running = result.running
-            iosRunning = result.iosRunning ?? false
+            // A status read from before the game closed still says it runs.
+            iosRunning = (result.iosRunning ?? false) && closed == iosGamesClosed
+            if iosRunning { ios.watchGame() }
             dungeonsRunning = Set(result.dungeonsRunning ?? [])
             updateGameSession(result.gameSession)
             graphicsByEdition = result.graphicsByEdition
@@ -956,6 +960,13 @@ final class LauncherModel: ObservableObject {
         videoAvailable = settings?.available ?? false
         vsync = settings?.vsync ?? true
         fps = settings?.fps ?? 0
+    }
+
+    /// The iOS edition's game ended: shown before the next full status, which reads the library too.
+    func iosGameClosed() {
+        iosGamesClosed += 1
+        iosRunning = false
+        running = gameSession?.running ?? false
     }
 
     private func updateGameSession(_ next: GameSessionStatus) {

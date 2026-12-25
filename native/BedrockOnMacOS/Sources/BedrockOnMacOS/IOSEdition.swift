@@ -21,6 +21,8 @@ struct IOSStatus: Decodable, Equatable {
     let setupStep: String?
     let runtimeReady: Bool
     let running: Bool
+    /// The running game's process
+    var pid: Int32? = nil
     let storeFront: String
     /// Display & performance for the game (BlockintoshFramePacing.mm): VSync (on when absent) and the frame limit
     var vsync: Bool? = nil
@@ -59,6 +61,7 @@ final class IOSEditionModel: ObservableObject {
     private var input: FileHandle?
     private var activation: NSObjectProtocol?
     private var watching: Task<Void, Never>?
+    private var exitWatch: (pid: Int32, source: DispatchSourceProcess)?
 
     static let storeFronts = ["US", "GB", "CA", "AU", "NZ", "IE", "DE", "AT", "CH", "FR", "BE", "NL", "IT", "ES", "PT",
                               "SE", "NO", "DK", "FI", "PL", "CZ", "BR", "MX", "JP", "KR", "TR", "IN"]
@@ -101,8 +104,34 @@ final class IOSEditionModel: ObservableObject {
         }
     }
 
-    /// While the game runs, notice when it closes.
+    /// The launcher's own status found the game running, which may be before this model has looked.
+    func watchGame() {
+        guard exitWatch == nil else { return }
+        Task { await refresh() }
+    }
+
+    /// macOS says when the game's process ends, so Play is back at once.
+    private func watchForExit(of pid: Int32) {
+        guard exitWatch?.pid != pid else { return }
+        exitWatch?.source.cancel()
+        let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
+        source.setEventHandler { [weak self] in
+            source.cancel()
+            Task { @MainActor in
+                guard let self, self.exitWatch?.pid == pid else { return }
+                self.exitWatch = nil
+                self.model?.iosGameClosed()
+                await self.refresh()
+                await self.model?.refresh()
+            }
+        }
+        exitWatch = (pid, source)
+        source.resume()
+    }
+
+    /// While the game runs, notice when it closes. The regular look is for an exit that wasn't reported.
     private func watchWhileRunning() {
+        if status?.running == true, let pid = status?.pid { watchForExit(of: pid) }
         guard status?.running == true, watching == nil else { return }
         watching = Task { [weak self] in
             while !Task.isCancelled {
