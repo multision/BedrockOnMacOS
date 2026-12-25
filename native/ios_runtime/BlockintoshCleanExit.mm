@@ -12,7 +12,12 @@
 // them through the public one: they never ended, and every quit took the 35 seconds with the window already gone. This
 // puts UIKit's own methods back, so a quit waits for the game's real tasks (its saves) and no longer.
 //
-// On by default; BOM_CLEAN_EXIT=0 keeps the system exit() and BOM_BACKGROUND_TASKS=0 PearRuntime's methods, for comparison.
+// From inside a world the game then waits for itself. In the background it saves the world and pauses its server's
+// thread; its -applicationWillTerminate: waits for that thread to end, which a paused one doesn't, until UIKit's watchdog
+// calls exit() 4.9 seconds later. This ends the process as the watchdog would, once the server's and the database's
+// threads have been idle and no file of the worlds has changed for a second. When it can't tell, the watchdog does it.
+//
+// On by default; BOM_STUCK_QUIT=0 leaves that to the watchdog, BOM_CLEAN_EXIT=0 keeps the system exit() and BOM_BACKGROUND_TASKS=0 PearRuntime's methods, for comparison.
 //
 // With BOM_DIAGNOSTICS=1 it first logs the status and who called exit(), and the game's own crash handlers (Sentry's
 // Mach exception ports and signal handlers) aren't installed: they end the process without a trace, and without them
@@ -24,11 +29,17 @@
 #include <dlfcn.h>
 #include <execinfo.h>
 #include <fcntl.h>
+#include <fts.h>
 #include <mach/mach.h>
+#include <mach/mach_time.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <atomic>
+#include <string>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #import "PearRuntime.h"
 
@@ -158,4 +169,101 @@ __attribute__((constructor)) static void BOMKeepBackgroundTasks(void) {
                        ^{ BOMRestoreBackgroundTasks(); });
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:nil
                                                 usingBlock:^(__unused NSNotification *note) { BOMRestoreBackgroundTasks(); }];
+}
+
+#pragma mark A quit that waits for the paused server
+
+static const int kQuietTenths = 10;   // how long nothing may happen, in tenths of a second
+
+/// The processor time the threads that save worlds have used, in nanoseconds; -1 without a server's thread.
+static int64_t BOMSavingTime(void) {
+    thread_act_array_t threads = NULL;
+    mach_msg_type_number_t count = 0;
+    if (task_threads(mach_task_self(), &threads, &count) != KERN_SUCCESS) return -1;
+    int64_t time = 0;
+    BOOL server = NO, known = YES;
+    for (mach_msg_type_number_t index = 0; index < count; index++) {
+        thread_extended_info_data_t info;
+        mach_msg_type_number_t size = THREAD_EXTENDED_INFO_COUNT;
+        if (thread_info(threads[index], THREAD_EXTENDED_INFO, (thread_info_t)&info, &size) == KERN_SUCCESS) {
+            BOOL isServer = strncmp(info.pth_name, "MC_SERVER", 9) == 0;
+            if (isServer || strncmp(info.pth_name, "LevelDB", 7) == 0 || strncmp(info.pth_name, "IO Thread", 9) == 0) {
+                time += info.pth_user_time + info.pth_system_time;
+                if (info.pth_run_state != TH_STATE_WAITING) known = NO;   // at work, or in a disk write
+            }
+            server = server || isServer;
+        }
+        mach_port_deallocate(mach_task_self(), threads[index]);
+    }
+    vm_deallocate(mach_task_self(), (vm_address_t)threads, count * sizeof *threads);
+    return server ? (known ? time : -2) : -1;
+}
+
+/// A number that changes when any file in a folder is written, made, renamed or removed; 0 when it can't be read.
+static uint64_t BOMFolderState(const char *folder) {
+    char *paths[] = {(char *)folder, NULL};
+    FTS *walk = fts_open(paths, FTS_PHYSICAL | FTS_NOCHDIR, NULL);
+    if (!walk) return 0;
+    uint64_t state = 1469598103934665603ULL;
+    BOOL read = NO;
+    auto mix = [&](uint64_t value) { state = (state ^ value) * 1099511628211ULL; };
+    while (FTSENT *entry = fts_read(walk)) {
+        if (entry->fts_info == FTS_ERR || entry->fts_info == FTS_DNR || entry->fts_info == FTS_NS) { read = NO; break; }
+        if (entry->fts_info == FTS_DP) continue;
+        read = YES;
+        mix(entry->fts_statp->st_ino);
+        mix((uint64_t)entry->fts_statp->st_size);
+        mix((uint64_t)entry->fts_statp->st_mtimespec.tv_sec * 1000000000ULL + (uint64_t)entry->fts_statp->st_mtimespec.tv_nsec);
+    }
+    fts_close(walk);
+    return read ? state : 0;
+}
+
+/// Follows a termination until nothing has happened for long enough. False when it can't tell.
+static BOOL BOMWaitUntilSaved(const char *worlds, std::atomic<bool> *ended) {
+    uint64_t files = BOMFolderState(worlds);
+    int64_t time = BOMSavingTime();
+    for (int quiet = 0; quiet < kQuietTenths;) {
+        usleep(100000);
+        if (*ended) return NO;
+        uint64_t newFiles = BOMFolderState(worlds);
+        int64_t newTime = BOMSavingTime();
+        if (!newFiles || newTime == -1) return NO;   // no worlds folder, or a version without such a thread
+        // A thread that waits with a timeout uses a little time to look.
+        BOOL idle = newFiles == files && time >= 0 && newTime >= 0 && newTime - time < 2000000;
+        quiet = idle ? quiet + 1 : 0;
+        files = newFiles; time = newTime;
+    }
+    return !*ended;
+}
+
+static std::atomic<bool> gTerminated;   // the game's own termination has ended
+
+__attribute__((constructor)) static void BOMEndStuckQuits(void) {
+    const char *setting = getenv("BOM_STUCK_QUIT");
+    if (setting && strcmp(setting, "0") == 0) return;
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidFinishLaunchingNotification object:nil queue:nil
+                                                usingBlock:^(__unused NSNotification *note) {
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            Class cls = [UIApplication.sharedApplication.delegate class];
+            SEL terminate = @selector(applicationWillTerminate:);
+            Method method = cls ? class_getInstanceMethod(cls, terminate) : NULL;
+            if (!method) return;
+            IMP original = method_getImplementation(method);
+            method_setImplementation(method, imp_implementationWithBlock(^(id self, UIApplication *application) {
+                static std::string worlds;
+                worlds = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/games/com.mojang/minecraftWorlds"].fileSystemRepresentation;
+                // A thread of its own: the main one is what waits.
+                pthread_t thread;
+                pthread_create(&thread, NULL, [](void *) -> void * {
+                    if (!BOMWaitUntilSaved(worlds.c_str(), &gTerminated)) return NULL;
+                    PearLog(@"[Blockintosh][exit] the game saved and then waited for its paused server: ending it");
+                    BOMCleanExit(0);
+                }, NULL);
+                ((void (*)(id, SEL, UIApplication *))original)(self, terminate, application);
+                gTerminated = true;
+            }));
+        });
+    }];
 }

@@ -29,6 +29,10 @@
 // Left and Right do nothing in the game's text boxes: the game draws the caret of a UITextView it keeps without a size,
 // where UIKit doesn't move it for an arrow. This moves it, and the game follows.
 //
+// A newer Minecraft may do any of this differently. Scrolls are given on x and y, so a game that reads y scrolls too.
+// The chat's parts check that each key they send did what they need, and after a few misses in a row turn themselves
+// off until the next launch and say so in the log: the game is then as it would be without them.
+//
 // On by default; BOM_QUIET_KEYS=0, BOM_POINTER_LOCK=0, BOM_SYSTEM_POINTER=0, BOM_SCROLL=0 and BOM_CHAT_FOCUS=0 turn the
 // five parts off.
 #import <Foundation/Foundation.h>
@@ -38,10 +42,11 @@
 #import <dlfcn.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import "BlockintoshGame.h"
 #import "PearRuntime.h"
 
 static BOOL BOMIsGameWindow(UIWindow *window) {
-    Class controller = NSClassFromString(@"minecraftpeViewControllerBase");
+    Class controller = BOMGameControllerClass();
     return controller && [window.rootViewController isKindOfClass:controller];
 }
 
@@ -123,9 +128,16 @@ static UIViewController *BOMGameController(void) {
     return nil;
 }
 
-/// Whether the game asks to lock the pointer: it does in play, and not on any screen or menu.
+static BOOL gQuitting;
+
+/// Whether the game asks to lock the pointer: it does in play, and not on any screen or menu. Never asked once the game
+/// quits: its answer reads its platform object, which its own termination has destroyed while UIKit still waits for its
+/// background tasks, and the crash left the game hanging without a window.
 static BOOL BOMGameAsksForPointer(void) {
     UIViewController *controller = BOMGameController();
+    if (gQuitting) return NO;
+    SEL platform = NSSelectorFromString(@"platform");
+    if ([controller respondsToSelector:platform] && !((void *(*)(id, SEL))objc_msgSend)(controller, platform)) return NO;
     return [controller respondsToSelector:@selector(prefersPointerLocked)] && controller.prefersPointerLocked;
 }
 
@@ -161,7 +173,7 @@ static void BOMStartPointerLock(void) {
 
 /// The plain system pointer for the game's pointer regions: no snapping onto its buttons.
 static BOOL BOMSystemPointer(void) {
-    Class controller = NSClassFromString(@"minecraftpeViewControllerBase");
+    Class controller = BOMGameControllerClass();
     SEL style = @selector(pointerInteraction:styleForRegion:);
     if (!controller || !UIPointerStyle.class || ![UIPointerStyle respondsToSelector:@selector(systemPointerStyle)]) return NO;
     if (class_getInstanceMethod(controller, style)) return NO;   // the game chooses its own style
@@ -182,7 +194,12 @@ static const CGFloat BOMPointsPerNotch = 30;
 
 /// One AppKit scroll event as notches for the game: up is positive, as on a Windows wheel.
 static void BOMScroll(id event) {
-    if (!gGameScroll) return;
+    if (!gGameScroll) {
+        static BOOL said;
+        if (!said) PearLog(@"[Blockintosh][input] a scroll, but the game set no scroll handler this module knows");
+        said = YES;
+        return;
+    }
     CGFloat delta = ((CGFloat (*)(id, SEL))objc_msgSend)(event, NSSelectorFromString(@"scrollingDeltaY"));
     BOOL precise = ((BOOL (*)(id, SEL))objc_msgSend)(event, NSSelectorFromString(@"hasPreciseScrollingDeltas"));
     if (delta == 0) return;
@@ -199,7 +216,9 @@ static void BOMScroll(id event) {
         notches = delta > 0 ? 1 : -1;
     }
     GCControllerDirectionPad *pad = gScrollPad;
-    for (int index = 0; index < abs(notches); index++) gGameScroll(pad, notches > 0 ? 1 : -1, 0);
+    float notch = notches > 0 ? 1 : -1;
+    // The game reads x and ignores y (1.26.71); y is where a version that reads a Mac's scrolling itself would look.
+    for (int index = 0; index < abs(notches); index++) gGameScroll(pad, notch, notch);
 }
 
 static BOOL BOMStartScroll(void) {
@@ -235,46 +254,108 @@ static BOOL gInChat;         // the chat key has left play for the chat screen
 static BOMKeyHandler gGameKeys;                           // the game's own handler
 static __weak GCKeyboardInput *gKeyboard;
 
-/// The key code for a Windows virtual key, as the game's options name keys. 0 for one that isn't a plain typing key.
-static GCKeyCode BOMKeyCode(int key) {
-    if (key >= 'A' && key <= 'Z') return GCKeyCodeKeyA + (key - 'A');
-    if (key >= '1' && key <= '9') return GCKeyCodeOne + (key - '1');
-    switch (key) {
-        case '0': return GCKeyCodeZero;
-        case 0x0D: return GCKeyCodeReturnOrEnter;
-        case 0xBA: return GCKeyCodeSemicolon;
-        case 0xBC: return GCKeyCodeComma;
-        case 0xBE: return GCKeyCodePeriod;
-        case 0xBF: return GCKeyCodeSlash;
-        case 0xC0: return GCKeyCodeGraveAccentAndTilde;
-        case 0xDC: return GCKeyCodeBackslash;
-        case 0xDE: return GCKeyCodeQuote;
+/// Counts a part's misses in a row: when a key it sends no longer does what it needs, it stops sending it.
+struct BOMSelfCheck {
+    const char *part;
+    int misses;
+    BOOL off;
+    void worked() { misses = 0; }
+    void missed(const char *what) {
+        if (off) return;
+        off = ++misses >= 3;
+        PearLog(@"[Blockintosh][input] %s: %s (%d in a row)%s", part, what, misses,
+                off ? "; off until the next launch, this Minecraft may work differently" : "");
     }
-    return 0;
+};
+static BOMSelfCheck gFocusCheck = { "chat focus" }, gRecallCheck = { "chat history" };
+static NSUInteger gPlayerPresses;   // the player's own key presses, which explain a chat that closed
+
+/// The key codes for a Windows virtual key, as the game's options name keys: the table the game itself uses (its key
+/// handler in 1.26.71), all of it. It goes by a key's place on the keyboard and not by what is printed on it, so it is
+/// the same for every keyboard layout. The game doesn't tell left and right modifiers or the two Enters apart.
+static NSArray<NSNumber *> *BOMKeyCodes(int key) {
+    if (key >= 'A' && key <= 'Z') return @[ @(GCKeyCodeKeyA + (key - 'A')) ];
+    if (key >= '1' && key <= '9') return @[ @(GCKeyCodeOne + (key - '1')) ];
+    if (key >= 0x61 && key <= 0x69) return @[ @(GCKeyCodeKeypad1 + (key - 0x61)) ];
+    if (key >= 0x70 && key <= 0x7B) return @[ @(GCKeyCodeF1 + (key - 0x70)) ];
+    switch (key) {
+        case '0': return @[ @(GCKeyCodeZero) ];
+        case 0x08: return @[ @(GCKeyCodeDeleteOrBackspace) ];
+        case 0x09: return @[ @(GCKeyCodeTab) ];
+        case 0x0D: return @[ @(GCKeyCodeReturnOrEnter), @(GCKeyCodeKeypadEnter) ];
+        case 0x10: return @[ @(GCKeyCodeLeftShift), @(GCKeyCodeRightShift) ];
+        case 0x11: return @[ @(GCKeyCodeLeftControl), @(GCKeyCodeRightControl) ];
+        case 0x12: return @[ @(GCKeyCodeLeftAlt), @(GCKeyCodeRightAlt) ];
+        case 0x13: return @[ @(GCKeyCodePause) ];
+        case 0x14: return @[ @(GCKeyCodeCapsLock) ];
+        case 0x1B: return @[ @(GCKeyCodeEscape) ];
+        case 0x20: return @[ @(GCKeyCodeSpacebar) ];
+        case 0x21: return @[ @(GCKeyCodePageUp) ];
+        case 0x22: return @[ @(GCKeyCodePageDown) ];
+        case 0x23: return @[ @(GCKeyCodeEnd) ];
+        case 0x24: return @[ @(GCKeyCodeHome) ];
+        case 0x25: return @[ @(GCKeyCodeLeftArrow) ];
+        case 0x26: return @[ @(GCKeyCodeUpArrow) ];
+        case 0x27: return @[ @(GCKeyCodeRightArrow) ];
+        case 0x28: return @[ @(GCKeyCodeDownArrow) ];
+        case 0x2D: return @[ @(GCKeyCodeInsert) ];
+        case 0x2E: return @[ @(GCKeyCodeDeleteForward) ];
+        case 0x60: return @[ @(GCKeyCodeKeypad0) ];
+        case 0x6A: return @[ @(GCKeyCodeKeypadAsterisk) ];
+        case 0x6B: return @[ @(GCKeyCodeKeypadPlus) ];
+        case 0x6D: return @[ @(GCKeyCodeKeypadHyphen) ];
+        case 0x6E: return @[ @(GCKeyCodeKeypadPeriod) ];
+        case 0x6F: return @[ @(GCKeyCodeKeypadSlash) ];
+        case 0x90: return @[ @(GCKeyCodeKeypadNumLock) ];
+        case 0x91: return @[ @(GCKeyCodeScrollLock) ];
+        case 0xBA: return @[ @(GCKeyCodeSemicolon) ];
+        case 0xBB: return @[ @(GCKeyCodeEqualSign) ];
+        case 0xBC: return @[ @(GCKeyCodeComma) ];
+        case 0xBD: return @[ @(GCKeyCodeHyphen) ];
+        case 0xBE: return @[ @(GCKeyCodePeriod) ];
+        case 0xBF: return @[ @(GCKeyCodeSlash) ];
+        case 0xC0: return @[ @(GCKeyCodeGraveAccentAndTilde) ];
+        case 0xDB: return @[ @(GCKeyCodeOpenBracket) ];
+        case 0xDC: return @[ @(GCKeyCodeBackslash) ];
+        case 0xDD: return @[ @(GCKeyCodeCloseBracket) ];
+        case 0xDE: return @[ @(GCKeyCodeQuote) ];
+    }
+    return @[];
 }
 
-/// The player's chat and command keys, from the game's options; T, Enter and / as the game starts with.
+/// The chat and command keys in the game's options, of the set of keys in use: the game keeps a second one for its Full
+/// Keyboard Gameplay setting. T, Enter and /, as the game starts with, when the options don't list them readably.
+static NSSet<NSNumber *> *BOMChatKeysIn(NSString *options) {
+    NSArray<NSString *> *lines = [options componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
+    NSString *set = [lines containsObject:@"ctrl_fullkeyboardgameplay:1"] ? @"keyboard_type_1_key." : @"keyboard_type_0_key.";
+    NSMutableSet<NSNumber *> *found = [NSMutableSet set];
+    BOOL listed = NO;
+    for (NSString *line in lines) {
+        for (NSString *action in @[ @"chat:", @"command:" ]) {
+            NSString *name = [set stringByAppendingString:action];
+            if (![line hasPrefix:name]) continue;
+            for (NSString *key in [[line substringFromIndex:name.length] componentsSeparatedByString:@","]) {
+                NSScanner *scanner = [NSScanner scannerWithString:key];
+                int number;
+                if (![scanner scanInt:&number] || !scanner.atEnd) continue;
+                listed = YES;   // 0, no key, too
+                [found addObjectsFromArray:BOMKeyCodes(number)];
+            }
+        }
+    }
+    if (listed) return found;
+    if (options) PearLog(@"[Blockintosh][input] no chat keys found in the game's options: using T, Enter and /");
+    return [NSSet setWithArray:@[ @(GCKeyCodeKeyT), @(GCKeyCodeReturnOrEnter), @(GCKeyCodeKeypadEnter), @(GCKeyCodeSlash) ]];
+}
+
+/// The player's chat and command keys, read again when the game saves its options.
 static NSSet<NSNumber *> *BOMChatKeys(void) {
     static NSSet<NSNumber *> *keys;
     static NSDate *read;
     NSString *path = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/games/com.mojang/minecraftpe/options.txt"];
     NSDate *changed = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil].fileModificationDate;
     if (keys && (changed == read || [changed isEqualToDate:read])) return keys;
-    NSMutableSet<NSNumber *> *found = [NSMutableSet set];
-    NSString *options = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
-    BOOL listed = NO;
-    for (NSString *line in [options componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
-        for (NSString *name in @[ @"keyboard_type_0_key.chat:", @"keyboard_type_0_key.command:" ]) {
-            if (![line hasPrefix:name]) continue;
-            listed = YES;
-            for (NSString *key in [[line substringFromIndex:name.length] componentsSeparatedByString:@","]) {
-                GCKeyCode code = BOMKeyCode(key.intValue);
-                if (code) [found addObject:@(code)];
-            }
-        }
-    }
-    if (!listed) [found addObjectsFromArray:@[ @(GCKeyCodeKeyT), @(GCKeyCodeReturnOrEnter), @(GCKeyCodeSlash) ]];
-    keys = found;
+    keys = BOMChatKeysIn([NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil]);
     read = changed;
     return keys;
 }
@@ -306,6 +387,16 @@ static void BOMPressKey(GCKeyCode code, dispatch_block_t then) {
     });
 }
 
+/// Whether the Enter sent to the chat started typing. A chat it closed instead, without a key from the player, is a miss
+/// as well; one the player closed says nothing.
+static void BOMCheckFocus(NSUInteger presses, int tries) {
+    if (BOMTyping(BOMGameController().view)) { gFocusCheck.worked(); return; }
+    if (gPlayerPresses != presses) return;
+    if (BOMGameAsksForPointer()) { gFocusCheck.missed("Enter closed the chat"); return; }
+    if (tries > 0) { BOMAfter(50, ^{ BOMCheckFocus(presses, tries - 1); }); return; }
+    gFocusCheck.missed("Enter didn't start typing");
+}
+
 /// Waits for the game to leave play for the chat screen, then starts typing in its text box.
 static void BOMFocusChat(BOMKeyHandler handler, GCKeyboardInput *keyboard, int tries) {
     BOOL open = !BOMGameAsksForPointer();
@@ -319,10 +410,12 @@ static void BOMFocusChat(BOMKeyHandler handler, GCKeyboardInput *keyboard, int t
         gInChat = YES;
         if (BOMTyping(BOMGameController().view)) return;
         GCControllerButtonInput *enter = [keyboard buttonForKeyCode:GCKeyCodeReturnOrEnter];
-        if (!enter || enter.isPressed) return;
+        if (!enter || enter.isPressed || gFocusCheck.off) return;
+        NSUInteger presses = gPlayerPresses;
         handler(keyboard, enter, GCKeyCodeReturnOrEnter, YES);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
             handler(keyboard, enter, GCKeyCodeReturnOrEnter, NO);
+            BOMCheckFocus(presses, 20);
         });
     });
 }
@@ -346,23 +439,31 @@ static void BOMResumeTyping(int tries) {
 }
 
 /// Once the game has left typing, gives it the arrow.
-static void BOMSendRecall(int tries) {
+static void BOMSendRecall(NSUInteger presses, int tries) {
     if (BOMTyping(BOMGameController().view)) {
-        if (tries > 0) BOMAfter(25, ^{ BOMSendRecall(tries - 1); });
-        else BOMRecallDone();
+        if (tries > 0) { BOMAfter(25, ^{ BOMSendRecall(presses, tries - 1); }); return; }
+        if (gPlayerPresses == presses) gRecallCheck.missed("Esc didn't leave typing");
+        BOMRecallDone();
         return;
     }
     BOMAfter(50, ^{
-        if (BOMGameAsksForPointer()) { BOMRecallDone(); return; }
+        if (BOMGameAsksForPointer()) {
+            if (gPlayerPresses == presses) gRecallCheck.missed("Esc closed the chat");
+            BOMRecallDone();
+            return;
+        }
+        gRecallCheck.worked();
         BOMPressKey(gRecalls.firstObject.integerValue, ^{ BOMResumeTyping(12); });
     });
 }
 
 static void BOMNextRecall(void) {
+    if (gRecallCheck.off) [gRecalls removeAllObjects];
     if (!gRecalls.count) return;
     // Esc only ever while typing: otherwise it would close the chat.
     if (!BOMTyping(BOMGameController().view)) { [gRecalls removeAllObjects]; return; }
-    BOMPressKey(GCKeyCodeEscape, ^{ BOMSendRecall(20); });
+    NSUInteger presses = gPlayerPresses;
+    BOMPressKey(GCKeyCodeEscape, ^{ BOMSendRecall(presses, 20); });
 }
 
 /// Whether the player is typing in the chat, and not in another text box or in the middle of an input method's word.
@@ -401,7 +502,7 @@ static void BOMStartTextArrows(void) {
             BOMMoveCaret(text, code == 124);
             return nil;
         }
-        if (!BOMKeyGameWindow() || (!gRecalls.count && !BOMTypingInChat())) return pressed;
+        if (gRecallCheck.off || !BOMKeyGameWindow() || (!gRecalls.count && !BOMTypingInChat())) return pressed;
         BOOL repeated = ((BOOL (*)(id, SEL))objc_msgSend)(pressed, NSSelectorFromString(@"isARepeat"));
         if (gRecalls.count >= (repeated ? 1 : 4)) return nil;
         [gRecalls addObject:@(code == 126 ? GCKeyCodeUpArrow : GCKeyCodeDownArrow)];
@@ -422,6 +523,7 @@ static BOOL BOMStartChatFocus(void) {
         BOMKeyHandler wrapped = ^(GCKeyboardInput *keyboard, GCControllerButtonInput *key, GCKeyCode code, BOOL pressed) {
             // The player's own arrow would recall a second message while one is being recalled.
             if (pressed && (code == GCKeyCodeUpArrow || code == GCKeyCodeDownArrow) && gRecalls.count) return;
+            if (pressed) gPlayerPresses++;
             // Before the game sees the press: it may leave play while handling it.
             if (pressed && !gChatKey && BOMGameAsksForPointer() && [BOMChatKeys() containsObject:@(code)]) gChatKey = code;
             handler(keyboard, key, code, pressed);
@@ -441,12 +543,19 @@ __attribute__((constructor)) static void BOMInputInit(void) {
                *scroll = getenv("BOM_SCROLL"), *chat = getenv("BOM_CHAT_FOCUS");
     BOOL quietKeys = !(keys && strcmp(keys, "0") == 0), lockPointer = !(pointer && strcmp(pointer, "0") == 0);
     BOOL systemPointer = !(style && strcmp(style, "0") == 0);
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillTerminateNotification object:nil queue:nil
+        usingBlock:^(__unused NSNotification *note) {
+            gQuitting = YES;
+            if (gAssociate && gWarp) BOMSetLocked(NO, nil);
+        }];
     dispatch_async(dispatch_get_main_queue(), ^{
         if (quietKeys) BOMQuietKeys();
         if (lockPointer) BOMStartPointerLock();
         BOOL plain = systemPointer && BOMSystemPointer();
         BOOL wheel = !(scroll && strcmp(scroll, "0") == 0) && BOMStartScroll();
         BOOL typing = !(chat && strcmp(chat, "0") == 0) && BOMStartChatFocus();
+        PearLog(@"[Blockintosh][input] Minecraft %@, view controller %@", [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"],
+                BOMGameControllerClass() ?: @"not found: its keys, pointer and chat are left as they are");
         PearLog(@"[Blockintosh][input] quiet keys %@, pointer lock %@, system pointer %@, scroll %@, chat focus %@", quietKeys ? @"on" : @"off",
                 lockPointer && gAssociate ? @"on" : @"off", plain ? @"on" : @"off", wheel ? @"on" : @"off", typing ? @"on" : @"off");
     });

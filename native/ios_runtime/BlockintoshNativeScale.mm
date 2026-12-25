@@ -8,10 +8,14 @@
 // resolution, so the layout looks the same. At the menu in full screen on a 1920x1080 display: 2494x1403 became
 // 1920x1080, Metal memory 652 MB became 488 MB, GPU time 7.5 ms became 4.8 ms a frame.
 //
+// A version of the game that can't be told its new size (BlockintoshEngineResize.mm) keeps Catalyst's 77%: this comes after
+// the game has read its size, and its pointer would be off by the difference.
+//
 // On by default; BOM_NATIVE_SCALE=0 keeps Catalyst's 77%.
 #import <Foundation/Foundation.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import "BlockintoshGame.h"
 #import "PearRuntime.h"
 
 static SEL gGetFactor, gSetFactor, gSetNeedsLayout;
@@ -43,6 +47,10 @@ __attribute__((constructor)) static void BOMNativeScaleInit(void) {
     const char *setting = getenv("BOM_NATIVE_SCALE");
     if (setting && strcmp(setting, "0") == 0) return;
     dispatch_async(dispatch_get_main_queue(), ^{
+        if (BOMGameKeepsItsLaunchSize) {
+            PearLog(@"[Blockintosh][scale] keeping Catalyst's scale for this Minecraft");
+            return;
+        }
         Class sceneClass = objc_getClass("UINSSceneView");
         gGetFactor = NSSelectorFromString(@"fixedSceneToSceneViewScaleFactor");
         gSetFactor = NSSelectorFromString(@"setFixedSceneToSceneViewScaleFactor:");

@@ -94,10 +94,17 @@ Its renderer (bgfx, in RenderDragon) is created at that size and never reset: ca
 bgfx's `Context::reset` with the new size fixed the frame but not the engine's views.
 
 **`native/ios_runtime/BlockintoshEngineResize.mm`** calls those two methods with the
-view controller's `width`/`height` whenever the game's view lays out at a new size (once
+view's size in pixels whenever the game's view lays out at a new size (once
 per run-loop pass while dragging); the engine then resets bgfx and lays its UI out again.
-It finds the methods in `-initView`'s own code (its last two vtable calls, which must be
-adjacent slots) rather than hard-coding them, and turns itself off if they aren't found.
+It finds the methods in `-initView`'s own code, by the width and height they are given,
+rather than hard-coding them, and turns itself off if there are none (see "Other Minecraft
+versions" below). 1.26.71 has the same slots.
+After a normal quit macOS restores the window, and `-initView` then runs at Catalyst's 77%
+scale: the engine was told 4676x2762 for a 3600x2126 window, and in Fancy the pointer was 1.3
+times off. The size `-initView` gave is therefore kept and corrected at the first layout.
+The game's `width`/`height` (and `nativeWidth`/`nativeHeight`), which the engine also asks for
+itself, read `UIScreen`, which lags behind a layout, and give its longer and shorter side, so a
+window taller than wide was drawn sideways. The module makes them give the view's own size.
 Checked on 1.26.62 in Fancy and Vibrant Visuals with drags (growing and shrinking) and
 full screen in and out: the drawable matches the window each time (Metal HUD).
 `BOM_ENGINE_RESIZE=0` turns it off.
@@ -182,13 +189,35 @@ rebuilds its graphics.
   input (above 0 is one notch up, below 0 one down) and drops y, where a Mac's vertical
   scrolling is, so the wheel did nothing. `BlockintoshInput.mm` keeps that handler and
   calls it with whole notches from AppKit's scroll events: one per wheel event, one per
-  30 points on a trackpad, none for a trackpad's glide. `BOM_SCROLL=0` turns it off.
+  30 points on a trackpad, none for a trackpad's glide. Each notch is given on x and y, so
+  a version that reads y instead still scrolls. `BOM_SCROLL=0` turns it off.
 - **Chat focus.** The chat and command keys open the chat screen without the game ever
   asking for the keyboard (`becomeFirstResponder` isn't called), as on an iPad, but the
   text box is selected and Enter starts typing in it. When one of the player's own chat
   or command keys (`keyboard_type_0_key.chat` and `.command` in `options.txt`) takes the
   game out of play, the same module sends the game's key handler an Enter once the key is
-  up. `BOM_CHAT_FOCUS=0` turns it off.
+  up. With Full Keyboard Gameplay on (`ctrl_fullkeyboardgameplay:1`) the game's keys are the
+  `keyboard_type_1_key` ones. `BOM_CHAT_FOCUS=0` turns it off.
+- **Keyboard layouts.** The game turns a `GCKeyCode` into the number in `options.txt` with a
+  fixed table of 100 keys (`-[KeyboardAndMouseHandler_apple onConnectKeyboard:]`'s block, read
+  in 1.26.71) and never looks at the layout, so a key is its place on the keyboard on every
+  layout. The module has the whole table. Typed text comes from UIKit and follows the layout.
+- **Other Minecraft versions, older or newer.** Nothing here goes by a version number or a
+  fixed address; each part looks for what it needs in the game and otherwise leaves the
+  game as it is, with a line in `pearruntime.log`, which also names the version and the
+  view controller found.
+  - The view controller is found by its name or, renamed, as the only view controller class
+    of the game's that brings in `-initView` and `-width` (`BlockintoshGame.h`).
+  - The size setters are found by following `-initView`'s registers: only a call on
+    `_minecraftGame` through its vtable, given what `-width` and `-height` returned, counts.
+    Without one the game keeps the size it starts with and Catalyst's 77% scale (setting 1:1
+    then would put the pointer off): it is a little softer, and in Fancy a resize leaves bars
+    or stretches until the next launch.
+  - The chat parts check that Enter started typing and that Esc only left typing. Three
+    misses in a row turn that part off until the next launch.
+  - Checked in 1.26.71 and in altered copies of it: the class renamed, the setters' code in
+    another order, and the setters made unrecognizable. No other real version was at hand:
+    the App Store only gives the newest, and an older one has to be imported.
 - **Chat history.** The game recalls sent messages with Up and Down only while the chat's
   text box is selected, and ignores them while the player types in it. In the chat, the
   same module turns an arrow into Esc (which only leaves typing), the arrow and, when
@@ -200,6 +229,15 @@ rebuilds its graphics.
   PearRuntime replaces with an empty one, so a quit waited UIKit's full 35 seconds with
   the window gone. `BlockintoshCleanExit.mm` puts UIKit's methods back.
   `BOM_BACKGROUND_TASKS=0` leaves PearRuntime's.
+  From inside a world the game saves it and pauses its server's thread as it goes to the
+  background, then its `applicationWillTerminate:` waits for that paused thread, which never
+  ends, until UIKit's watchdog calls `exit()` 4.9 seconds later: 9.3 seconds in all. The same
+  module ends the process, as the watchdog would, once the server's and the database's threads
+  (`MC_SERVER`, `LevelDB…`, `IO Thread…`) have been idle and no file of the worlds has changed
+  for a second. Without such a thread, or a readable worlds folder, it leaves the quit to the
+  watchdog. Checked on copies of a world: nothing was written in the 4.9 seconds without it, and
+  what was changed right before each quit was there again (single blocks and scores, and
+  98,304 blocks in new terrain). `BOM_STUCK_QUIT=0` turns it off.
 - **Crash logging.** Settings → Runtime, with an iOS build selected, launches the game with
   `BOM_DIAGNOSTICS=1`: `pearruntime.log` records how the game ends, and macOS writes its
   crash reports, which the game's own handlers otherwise prevent.
