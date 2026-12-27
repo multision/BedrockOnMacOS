@@ -414,6 +414,11 @@ game and profile.
 
 ### App & storage
 
+- **Install updates automatically.** On, new versions of Blockintosh download in
+  the background and install when no game is running, or when you quit. Off, the
+  bell tells you about new versions and you choose when to update.
+- **Check for updates** looks for a new version now. Once one is downloaded, the
+  button says **Restart to update** and installs it.
 - **One sign-in for Store + Xbox.** On, one Microsoft account is used both for
   Store licensing (owning and downloading Minecraft) and for Xbox online play.
   Off, you sign in to each separately and set Store licensing per profile.

@@ -176,8 +176,12 @@ struct SettingsPage: View {
                                        detail: updater.downloadedVersion.map { "Blockintosh " + $0 + " is downloaded. " + (updater.waitsForQuit ? "It installs when you quit." : "It installs when no game is running, or when you quit.") }
                                            ?? "Downloads new versions of Blockintosh in the background, tells you, and restarts to install them when no game is running, or when you quit. Off, the bell tells you about new versions and you choose when to update.",
                                        isOn: $updater.automaticUpdates)
+                        // A downloaded update is installed by the same action (LauncherUpdater.check).
+                        LauncherAction(title: updater.downloadedVersion == nil ? "Check for updates" : "Restart to update",
+                                       symbol: "arrow.triangle.2.circlepath") { updater.check() }
+                            .disabled(!updater.canCheck)
+                        LauncherDivider()
                         if LauncherRelease.hasUnifiedAuthEngine {
-                            LauncherDivider()
                             LauncherToggle(title: "One sign-in for Store + Xbox",
                                            detail: model.unifiedSignInEnabled
                                                ? "Use the same Microsoft account for Store licensing and Xbox online play. Applies to your next sign-in."
