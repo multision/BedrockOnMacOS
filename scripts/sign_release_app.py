@@ -44,6 +44,8 @@ WINE = ['com.apple.security.cs.allow-jit', 'com.apple.security.cs.allow-unsigned
 # ctypes/cffi need writable executable memory; the launcher scripts set DYLD_* for the Wine processes they start.
 PYTHON = ['com.apple.security.cs.allow-unsigned-executable-memory', 'com.apple.security.cs.disable-library-validation',
           'com.apple.security.cs.allow-dyld-environment-variables']
+# The Blood backend starts Wine too, and gets the service's DYLD_* for it.
+BLOOD = ['com.apple.security.cs.disable-library-validation', 'com.apple.security.cs.allow-dyld-environment-variables']
 
 
 FEX_UWP_HOST = re.compile(r'/artifacts/Minecraft(UWP|Dungeons2?|Legends)FEXGameHost\.app$')
@@ -58,6 +60,8 @@ def entitlements_for(relative):
         return WINE
     if re.search(r'/Python\.framework/Versions/[^/]+/(bin/python3[.0-9]*|Resources/Python\.app)$', relative):
         return PYTHON
+    if relative.endswith('/backend/bin/blockintosh-backend'):
+        return BLOOD
     return []
 
 

@@ -6,9 +6,11 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
+import time
 import unittest
 
 import test_blood_backend as backend
@@ -381,6 +383,19 @@ class BloodLaunchTests(unittest.TestCase):
         self.plan(fail={'regsvr32': 2})
         shutil.rmtree(self.data / 'default')
         self.same('dxmt', status=1)
+
+    def test_a_cancelled_launch_does_not_start_over(self):
+        """The app interrupts the service and stops Wine: the step that fails then must not begin the launch again."""
+        self.plan(fail={'wineboot': 4})
+        said = self.top / 'said'
+        command = ' '.join(map(shlex.quote, [str(BINARY), 'launch', *self.arguments('dxmt')]))
+        self.run_with(['/bin/sh', '-c', f'(sleep 0.5; exec {command}) > {shlex.quote(str(said))} 2>&1 &'], [])
+        for _ in range(100):
+            if 'Launch interrupted.' in (said.read_text() if said.exists() else ''):
+                break
+            time.sleep(0.1)
+        self.assertTrue(said.read_text().endswith('Launch interrupted.\n'), said.read_text()[-500:])
+        self.assertEqual(len([call for call in self.started(str) if call[1][:1] == ['wineboot']]), 1)
 
     def test_a_changed_runtime_is_refused(self):
         self.same('fex-mullion')
