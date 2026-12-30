@@ -67,9 +67,6 @@ validated before distributing a release built from these changes.
 (`GRAPHICS_BACKEND=d3dmetal`, `D3DMETAL_RUNTIME_DIR`). It uses the GPTK preferences: `gptk4RayTracing`, `gptkDLSS`,
 `gptkDLSSQuality`, `gptkMetalFXScale` and the Metal 3 fallback.
 
-- **CrossArchitecture:** the game's x86_64 code runs in Apple's emulator, which comes with beta 4, in place of FEX
-  (`METALSHARP_CROSSARCHITECTURE=1`, macOS 27 and later). The launcher sets it for this renderer and clears it for
-  every other one. Wine goes back to FEX by itself where the emulator can't be loaded.
 - **DLSS:** beta 4 turns DLSS on only when `nvngx_dlss.dll` is beside the program, on Rosetta too; without it NGX
   answers `0xBAD00004` (feature not found). Earlier betas and GPTK 3 didn't look. Minecraft ships none, so the launcher
   puts an empty one in the launch's temporary folder (`launcher_metalfx.stage_feature_module`).

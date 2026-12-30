@@ -283,8 +283,6 @@ class BloodLaunchTests(unittest.TestCase):
         self.same('d3dmetal', '--editor', env={
             'BOM_EDITOR_URI': 'x', 'BOM_STARTUP_TRACE': 'x', 'BOM_WINE_DEBUGGER': 'x', 'BOM_GAME_HOST_CHAIN': 'x', 'GRAPHICS_BACKEND': 'x', 'D3DM_MAX_FPS': '3', 'VKD3D_CONFIG': 'x',
             'DYLD_INSERT_LIBRARIES': '', 'DYLD_FALLBACK_LIBRARY_PATH': '/a:/b', 'SDL_JOYSTICK_MFI': '1', 'SDL_JOYSTICK_HIDAPI': '0', 'BOM_HIDPI': '1', 'WINEDLLPATH': '/x', 'UNRELATED': 'a = b\nc'})
-        for graphics in ('fex-mullion', 'fex-vkd3d', 'fex-d3dmetal'):
-            self.same(graphics, env={'METALSHARP_CROSSARCHITECTURE': 'x'})
         self.same('dxmt', env={'BOM_FULLSCREEN_AT_LAUNCH': '0', 'SDL_GAMECONTROLLERCONFIG_FILE': '/my/db.txt', 'SDL_GAMECONTROLLER_USE_BUTTON_LABELS': '1'})
         write(self.data / 'controllers/gamecontrollerdb.txt', b'\xff\r\n030000004c050000e60c000000000000,Mine,a:b1,\r\n')
         self.same('dxmt')

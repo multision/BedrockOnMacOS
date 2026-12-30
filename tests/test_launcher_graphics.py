@@ -84,12 +84,9 @@ class GraphicsTests(unittest.TestCase):
                    'WINE_SONAME_LIBVULKAN': 'old-vulkan', 'VK_ICD_FILENAMES': 'inherited-driver', 'KEEP': 'yes',
                    'D3DM_ENABLE_METALFX': '1', 'BOM_PROBE_METALFX': '1', 'BOM_METALFX_TRACE': '1',
                    'BOM_METALFX_PRIVATE_OUTPUT': '1', 'D3DM_VENDOR_ID': '0x10de',
-                   'D3DM_DEVICE_ID': '0x2684', 'BOM_PROBE_NVIDIA_IDENTITY': '1',
-                   'METALSHARP_CROSSARCHITECTURE': 'inherited'}
+                   'D3DM_DEVICE_ID': '0x2684', 'BOM_PROBE_NVIDIA_IDENTITY': '1'}
             configured = graphics.apply_environment(backend, env, self.data)
             self.assertEqual(env['KEEP'], 'yes')
-            # Apple's x86_64 emulator with GPTK 4 on FEX's runtime, and nowhere else
-            self.assertEqual(env.get('METALSHARP_CROSSARCHITECTURE'), '1' if backend == 'fex-d3dmetal' else None)
             if backend.startswith('fex-'):
                 self.assertEqual(env['GRAPHICS_BACKEND'], {'fex-d3dmetal': 'd3dmetal'}.get(backend, 'dxmt'))
                 self.assertNotEqual(env.get('WINE_SONAME_LIBVULKAN'), 'old-vulkan')
