@@ -1,6 +1,7 @@
 """Controllers in Wine sessions: SDL's discovery hints, the mappings it reads and the WineBus policy per prefix."""
 from pathlib import Path
 import subprocess
+import plistlib
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -29,6 +30,10 @@ class ControllerTests(unittest.TestCase):
         self.ojd_patcher = patch.object(controllers, '_ojd_mappings', return_value=[])
         self.ojd = self.ojd_patcher.start()
         self.addCleanup(self.ojd_patcher.stop)
+        # no test depends on the pads connected to this Mac
+        self.devices_patcher = patch.object(controllers, 'connected_devices', return_value=set())
+        self.devices = self.devices_patcher.start()
+        self.addCleanup(self.devices_patcher.stop)
 
     def test_environment_enables_sony_drivers_without_replacing_custom_mappings(self):
         env = {'SDL_JOYSTICK_HIDAPI_PS4': '0', 'SDL_GAMECONTROLLERCONFIG': 'custom',
@@ -48,6 +53,37 @@ class ControllerTests(unittest.TestCase):
         env = {'SDL_GAMECONTROLLER_USE_BUTTON_LABELS': '1', 'SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS': '0'}
         controllers.environment(env)
         self.assertEqual((env['SDL_GAMECONTROLLER_USE_BUTTON_LABELS'], env['SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS']), ('1', '0'))
+
+    def test_an_elite_series_2_gets_the_gamecontroller_path_while_connected(self):
+        for product in (0x0b00, 0x0b05, 0x0b22):
+            self.devices.return_value = {(0x05ac, 0x0b00), (0x045e, product)}
+            env = {}
+            controllers.environment(env)
+            self.assertEqual(env['SDL_JOYSTICK_MFI'], '1', hex(product))
+            env = {'SDL_JOYSTICK_MFI': '0'}
+            controllers.environment(env)
+            self.assertEqual(env['SDL_JOYSTICK_MFI'], '0')
+        # another maker's device and another Xbox pad keep IOKit's
+        self.devices.return_value = {(0x05ac, 0x0b00), (0x045e, 0x0b13)}
+        env = {}
+        controllers.environment(env)
+        self.assertEqual(env['SDL_JOYSTICK_MFI'], '0')
+
+    def test_connected_devices_lists_hid_and_usb_and_never_blocks_a_launch(self):
+        self.devices_patcher.stop()
+        answers = {'IOHIDDevice': plistlib.dumps([{'VendorID': 0x2dc8, 'ProductID': 0x310a}, {'Product': 'no numbers'}]),
+                   'IOUSBHostDevice': plistlib.dumps([{'idVendor': 0x045e, 'idProduct': 0x0b00}])}
+        def ioreg(command, **options):
+            return subprocess.CompletedProcess(command, 0, answers[command[-1]], b'')
+        with patch.object(controllers.subprocess, 'run', side_effect=ioreg):
+            found = controllers.connected_devices()
+        self.assertLessEqual({(0x2dc8, 0x310a), (0x045e, 0x0b00)}, found)
+        for broken in (b'', b'not a plist', b'<plist><array>'):
+            with patch.object(controllers.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1, broken, b'')):
+                self.assertEqual(controllers.connected_devices(), set())
+        with patch.object(controllers.subprocess, 'run', side_effect=subprocess.TimeoutExpired('ioreg', 5)):
+            self.assertEqual(controllers.connected_devices(), set())
+        self.devices_patcher.start()
 
     def test_iokit_reads_every_pad_unless_the_player_chose_gamecontroller(self):
         env = {}

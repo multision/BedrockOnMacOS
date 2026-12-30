@@ -6,9 +6,11 @@ docs/controllers.md.
 import hashlib
 import os
 from pathlib import Path
+import plistlib
 import re
 import shutil
 import subprocess
+from xml.parsers.expat import ExpatError
 
 from launcher_paths import DATA, ROOT
 from launcher_wine_paths import wine_prefix
@@ -22,6 +24,9 @@ SONY_PRODUCTS = ('05c4', '09cc', '0ba0', '0ce6', '0df2')
 # Nintendo's pads that SDL 2's Switch driver reads: Joy-Con (L) and (R), the Switch Pro Controller, the charging grip
 # and the Switch Online SNES, N64 and Genesis controllers. (Switch 2 pads need SDL 3, which the runtime doesn't have.)
 NINTENDO_PRODUCTS = ('2006', '2007', '2009', '200e', '2017', '2019', '201e')
+# Pads that reach the games only through Apple's GameController framework, by USB vendor and product: the Xbox Elite
+# Wireless Controller Series 2 by cable and over Bluetooth (classic and Low Energy). multision/BedrockOnMacOS#78.
+GAMECONTROLLER_PADS = {(0x045e, 0x0b00), (0x045e, 0x0b05), (0x045e, 0x0b22)}
 SDL_LIBRARY = 'libSDL2-2.0.0.dylib'
 DYLD_DEFAULT_FALLBACK = [str(Path.home() / 'lib'), '/usr/local/lib', '/usr/lib']
 # The community SDL_GameControllerDB (zlib), pinned in sources.lock.json: mappings for pads SDL's built-in list lacks.
@@ -52,15 +57,32 @@ def environment(env, wine=None):
     env.setdefault('SDL_GAMECONTROLLER_USE_BUTTON_LABELS', '0')
     # SDL 2.32's IOKit driver drops every pad Apple's GameController framework says it supports, leaving it to SDL's
     # GameController (MFi) driver, and GameController can claim a pad without ever producing it: SDL then lists no
-    # controller at all (libsdl-org/SDL#16473, not fixed in SDL 2). In Wine that path can't deliver input anyway:
+    # controller at all (libsdl-org/SDL#16473, not fixed in SDL 2). In Wine that path also needs background events:
     # WineBus runs SDL in its own service process, which is never the front app. So IOKit reads every HID pad, with
-    # SDL's HIDAPI drivers still taking Xbox, PlayStation, Switch and the other pads they know first. An explicit
-    # SDL_JOYSTICK_MFI=1 keeps the GameController path, and background events let it deliver input when it's on.
-    env.setdefault('SDL_JOYSTICK_MFI', '0')
+    # SDL's HIDAPI drivers still taking Xbox, PlayStation, Switch and the other pads they know first. The Xbox Elite
+    # Series 2 is the other way round and gets the GameController path while one is connected. An explicit
+    # SDL_JOYSTICK_MFI wins.
+    if 'SDL_JOYSTICK_MFI' not in env:
+        env['SDL_JOYSTICK_MFI'] = '1' if connected_devices() & GAMECONTROLLER_PADS else '0'
     env.setdefault('SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS', '1')
     mappings(env)
     if wine is not None:
         sdl_search_path(env, wine)
+
+
+def connected_devices():
+    """The (vendor, product) numbers of the USB and Bluetooth devices connected now; empty when they can't be read.
+
+    A pad connected by cable may have no HID device, only a USB one, so both are listed."""
+    found = set()
+    for kind, vendor, product in (('IOHIDDevice', 'VendorID', 'ProductID'), ('IOUSBHostDevice', 'idVendor', 'idProduct')):
+        try:
+            listed = subprocess.run(['/usr/sbin/ioreg', '-a', '-r', '-d1', '-c', kind], capture_output=True, timeout=5)
+            devices = plistlib.loads(listed.stdout) if listed.stdout else []
+        except (OSError, ValueError, subprocess.SubprocessError, ExpatError):
+            continue
+        found |= {(device.get(vendor), device.get(product)) for device in devices}
+    return found
 
 
 def _ojd_mappings():

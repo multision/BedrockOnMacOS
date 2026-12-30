@@ -89,11 +89,17 @@ pad and never hand it over. SDL then lists no controller at all. It was reported
 8BitDo Ultimate 2C and a DJI remote among others
 ([libsdl-org/SDL#16473](https://github.com/libsdl-org/SDL/issues/16473)), and SDL 2 won't get the fix.
 
-In Wine the GameController path couldn't deliver input anyway: WineBus runs SDL in its own service process, which is
-never the front app, and GameController sends background apps nothing unless they ask. So the launcher sets
+In Wine the GameController path delivers nothing by itself either: WineBus runs SDL in its own service process, which
+is never the front app, and GameController sends background apps nothing unless they ask. So the launcher sets
 `SDL_JOYSTICK_MFI=0`, and IOKit reads every HID pad, with SDL's own drivers still taking the pads they know first.
 
-To keep the GameController path for a pad that only works through it, start Blockintosh with `SDL_JOYSTICK_MFI=1` in
+The Xbox Elite Wireless Controller Series 2 is the other way round: it reached Bedrock only with `SDL_JOYSTICK_MFI=1`,
+by cable and over Bluetooth
+([multision/BedrockOnMacOS#78](https://github.com/multision/BedrockOnMacOS/issues/78)). While one is connected when a
+game starts, the launcher sets that itself (`GAMECONTROLLER_PADS` in `scripts/launcher_controllers.py`). Connect it
+before pressing Play. A pad of the kind above that is connected along with it may then be missing.
+
+To keep the GameController path for another pad that only works through it, start Blockintosh with `SDL_JOYSTICK_MFI=1` in
 its environment. The launcher also sets `SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1`, so that path receives input while
 the game is in front. Remove the `SDL_JOYSTICK_MFI` default once the bundled SDL is version 3 or has the upstream fix.
 
