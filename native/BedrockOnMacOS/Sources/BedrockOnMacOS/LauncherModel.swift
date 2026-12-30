@@ -459,10 +459,8 @@ final class LauncherModel: ObservableObject {
         let version = LauncherRelease.isPackaged ? nil : ProcessInfo.processInfo.environment["BOM_MACOS_MAJOR"].flatMap(Int.init)
         return (version ?? ProcessInfo.processInfo.operatingSystemVersion.majorVersion) >= 27
     }()
-    /// The runtime a new player starts on: FEX from macOS 28, Rosetta before it (scripts/launcher_defaults.py).
-    static var defaultEngine: String {
-        !compiledForIntel && ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 28 ? fexEngineID : engineID
-    }
+    /// The runtime a new player starts on: Rosetta, with GPTK (scripts/launcher_defaults.py).
+    static var defaultEngine: String { engineID }
     var supportedRuntime: Bool { engine == Self.engineID || engine == Self.fexEngineID }
     @Published var metalHUD: Bool { didSet { if !preview { UserDefaults.standard.set(metalHUD, forKey: "metalHUD") } } }
     // Wine debug channels for the next launch. Every launch already writes a
@@ -666,7 +664,7 @@ final class LauncherModel: ObservableObject {
         onboardingPresented = !preview && direct == nil && !UserDefaults.standard.bool(forKey: "onboardingCompleted.v1")
         selectedProfileID = direct?["profile"] as? String ?? UserDefaults.standard.string(forKey: "profile") ?? "default"
         // A new player: nothing saved yet (every run saves the runtime). They start on this Mac's automatic defaults
-        // (scripts/launcher_defaults.py): the runtime for its macOS, and the Metal HUD off.
+        // (scripts/launcher_defaults.py): Rosetta, and the Metal HUD off.
         let newPlayer = direct == nil && UserDefaults.standard.object(forKey: "engine") == nil
         let requestedEngine = Self.canonicalEngine(direct?["engine"] as? String ?? UserDefaults.standard.string(forKey: "engine") ?? Self.defaultEngine)
         // Retain either supported runtime while recovering stale legacy preferences. Intel Macs have no FEX:

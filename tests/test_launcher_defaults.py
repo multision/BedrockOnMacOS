@@ -22,21 +22,26 @@ class DefaultsTests(unittest.TestCase):
             self.assertEqual(defaults.generation(name), expected, name)
 
     def test_every_mac_gets_the_settings_chosen_for_it(self):
-        # Mullion on both runtimes, ray tracing and DLSS off, MetalFX at 1.5x on every renderer; FEX from macOS 28
-        common = {'metalHUD': False, 'graphicsBackend': 'dxmt', 'fexGraphicsBackend': 'fex-mullion',
+        # Rosetta with GPTK (4 from macOS 27), ray tracing and DLSS off, MetalFX at 1.5x on every renderer
+        common = {'metalHUD': False, 'engine': 'mcsoda-x64', 'fexGraphicsBackend': 'fex-mullion',
                   'mullionRayTracing': False, 'mullionDLSS': False, 'mullionMetalFXScale': '1.5',
                   'fexRayTracing': False, 'fexDLSS': False, 'fexMetalFXScale': '1.5',
                   'gptk3RayTracing': False, 'gptk4RayTracing': False, 'gptkDLSS': False, 'gptkMetalFXScale': '1.5'}
         for chip in (1, 2, 3, 4, 5, 6):
             quality = 'performance' if chip >= 5 else 'ultra_performance'
             for version in (15, 26, 27, 28, 29):
-                chosen = defaults.recommended(chip, version)
+                with patch('launcher_requirements.game_macos_supported', return_value=True):
+                    chosen = defaults.recommended(chip, version)
                 self.assertEqual({key: chosen[key] for key in common}, common, (chip, version))
-                self.assertEqual(chosen['engine'], 'metalsharp-fex' if version >= 28 else 'mcsoda-x64')
+                self.assertEqual(chosen['graphicsBackend'], 'd3dmetal' if version >= 27 else 'd3dmetal-gptk3')
                 for key in ('mullionDLSSQuality', 'fexDLSSQuality', 'gptkDLSSQuality'):
                     self.assertEqual(chosen[key], quality, (chip, key))
         # a chip that is not an M-series one is treated as the slowest
         self.assertEqual(defaults.recommended(None, 26)['gptkDLSSQuality'], 'ultra_performance')
+        # GPTK 3 needs macOS 15.4
+        for release, expected in (('15.0', 'dxmt'), ('15.3.2', 'dxmt'), ('15.4', 'd3dmetal-gptk3'), ('26.4', 'd3dmetal-gptk3')):
+            with patch('platform.system', return_value='Darwin'), patch('platform.mac_ver', return_value=(release, ('', '', ''), '')):
+                self.assertEqual(defaults.recommended(3)['graphicsBackend'], expected, release)
 
     def profile(self):
         temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
@@ -50,7 +55,7 @@ class DefaultsTests(unittest.TestCase):
     def test_a_new_profile_follows_them_and_keeps_following_once_it_has_a_settings_file(self):
         identifier = self.profile(); self.mac(3, 26)
         self.assertFalse(graphics.settings_path(identifier).exists())
-        self.assertEqual(graphics.read_backend(identifier), 'dxmt')
+        self.assertEqual(graphics.read_backend(identifier), 'd3dmetal-gptk3')
         self.assertEqual(graphics.read_fex_backend(identifier), 'fex-mullion')
         for lane in ('mullion', 'fex'):
             self.assertFalse(fex.enabled(identifier, 'rtx', lane))
@@ -63,7 +68,7 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual(gptk_dlss.quality(identifier), 'ultra_performance')
         graphics.save_settings(identifier, {'highDPI': True})
         self.assertIs(graphics.read_settings(identifier)[defaults.AUTOMATIC], True)
-        self.assertEqual(graphics.read_backend(identifier), 'dxmt')
+        self.assertEqual(graphics.read_backend(identifier), 'd3dmetal-gptk3')
         self.assertEqual(fex_metalfx.scale(identifier, 'mullion'), '1.5')
 
     def test_the_players_own_choice_wins(self):
@@ -87,9 +92,9 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual(fex_metalfx.scale(identifier, 'mullion'), 'off')
         self.assertEqual(fex_metalfx.scale(identifier, 'fex'), '1.5')
 
-    def test_macos_28_starts_on_fex_with_mullion(self):
+    def test_macos_28_starts_on_rosetta_and_fex_has_mullion(self):
         identifier = self.profile(); self.mac(1, 28)
-        self.assertEqual(defaults.recommended()['engine'], 'metalsharp-fex')
+        self.assertEqual(defaults.recommended()['engine'], 'mcsoda-x64')
         self.assertEqual(graphics.read_fex_backend(identifier), 'fex-mullion')
         self.assertFalse(fex.enabled(identifier, 'rtx'))
         self.assertFalse(fex.enabled(identifier, 'dlss'))
@@ -126,7 +131,7 @@ class DefaultsTests(unittest.TestCase):
         default = profiles.DATA / 'default/prefixes/mcsoda-x64'
         default.mkdir(parents=True)
         (default / 'system.reg').write_text('WINE REGISTRY Version 2\n')
-        self.assertEqual(graphics.read_backend(played), 'dxmt')
+        self.assertEqual(graphics.read_backend(played), 'd3dmetal-gptk3')
         self.assertEqual(sorted(defaults.keep_existing_defaults(profiles.DATA)), sorted(['default', played]))
         # played without a saved setting: the defaults it always had, and a first save keeps them
         self.assertEqual(graphics.read_backend(played), graphics.default_backend())
@@ -138,17 +143,48 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual(graphics.read_backend(played), graphics.default_backend())
         self.assertEqual(graphics.read_backend('default'), graphics.default_backend())
         # not played yet, or already following them: the automatic defaults
-        self.assertEqual(graphics.read_backend(unplayed), 'dxmt')
-        self.assertEqual(graphics.read_backend(chosen), 'dxmt')
+        self.assertEqual(graphics.read_backend(unplayed), 'd3dmetal-gptk3')
+        self.assertEqual(graphics.read_backend(chosen), 'd3dmetal-gptk3')
         # once only: a profile played from now on, without a saved setting, keeps following them
         self.played(unplayed)
         self.assertEqual(defaults.keep_existing_defaults(profiles.DATA), [])
         self.assertFalse(graphics.settings_path(unplayed).exists())
-        self.assertEqual(graphics.read_backend(unplayed), 'dxmt')
+        self.assertEqual(graphics.read_backend(unplayed), 'd3dmetal-gptk3')
+
+    def test_profiles_already_played_on_mullion_keep_it(self):
+        self.mac(3, 27)
+        names = ('played', 'saved', 'chose GPTK 3', 'from before', 'unplayed', 'Windows 10', 'Dungeons', 'damaged')
+        ids = {names[0]: self.profile(), **{name: profiles.create_profile(name)['id'] for name in names[1:]}}
+        for name in names[:4] + names[7:]:
+            self.played(ids[name])
+        for folder in ('uwp/prefixes-fex/' + ids['Windows 10'], 'dungeons/prefixes/rosetta/dungeons2/' + ids['Dungeons']):
+            (profiles.DATA / folder).mkdir(parents=True)
+            (profiles.DATA / folder / 'system.reg').write_text('WINE REGISTRY Version 2\n')
+        profiles.atomic_json(graphics.settings_path(ids['saved']), {defaults.AUTOMATIC: True, 'highDPI': True})
+        profiles.atomic_json(graphics.settings_path(ids['chose GPTK 3']), {defaults.AUTOMATIC: True, 'graphicsBackend': 'd3dmetal-gptk3'})
+        profiles.atomic_json(graphics.settings_path(ids['from before']), {'highDPI': True})
+        graphics.settings_path(ids['damaged']).write_text('{')
+        # build 85 already ran with this data
+        profiles.atomic_json(profiles.DATA / defaults.SETTLED, {'settledProfiles': []})
+        kept = [ids[name] for name in ('played', 'saved', 'Windows 10', 'Dungeons')]
+        with patch('launcher_paths.USER_STORAGE', True):
+            self.assertEqual(sorted(defaults.settle_on_start(profiles.DATA)), sorted(kept))
+            self.assertEqual(defaults.settle_on_start(profiles.DATA), [])
+        with patch.object(graphics, 'game_macos_supported', return_value=True):
+            for identifier in kept:
+                self.assertEqual(graphics.read_backend(identifier), 'dxmt')
+                self.assertEqual(gptk.scale(identifier), '1.5')   # and everything else goes on following the defaults
+            self.assertIs(graphics.read_settings(ids['saved'])['highDPI'], True)
+            self.assertEqual(graphics.read_backend(ids['chose GPTK 3']), 'd3dmetal-gptk3')
+            self.assertEqual(graphics.read_backend(ids['unplayed']), 'd3dmetal')
+            self.assertEqual(graphics.read_backend(profiles.create_profile('Later')['id']), 'd3dmetal')
+        self.assertNotIn('graphicsBackend', graphics.read_settings(ids['from before']))
+        self.assertEqual(graphics.settings_path(ids['damaged']).read_text(), '{')
 
     def test_reset_launcher_keeps_the_record_that_profiles_were_settled(self):
         import launcher_profile_lifecycle as lifecycle
         self.assertIn(defaults.SETTLED, lifecycle.RESET_KEEP)
+        self.assertIn(defaults.RENDERER_SETTLED, lifecycle.RESET_KEEP)
 
     def test_a_development_checkout_leaves_its_data_alone(self):
         self.profile()

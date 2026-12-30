@@ -63,7 +63,9 @@ pub fn find() -> Places needs { std.sys.Fs, std.sys.Env } fails { blockintosh.js
 /// (launcher_defaults.settle_on_start). Until it is, Python runs the command and does both.
 pub fn settled(p: Places) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     if !p.user_storage || !blockintosh.files.is_dir(p.data) { return true }
-    if !blockintosh.files.exists("${p.data}/automatic-defaults-settled.json") { return false }
+    for done in ["automatic-defaults-settled.json", "automatic-renderer-settled.json"] {
+        if !blockintosh.files.exists("${p.data}/$done") { return false }
+    }
     let recorded = blockintosh.files.read_json("${p.data}/launcher-identity.json")? ?? return false
     if !(blockintosh.json.get(recorded, "identity") is .Some(_)) { return false }
     let key = blockintosh.json.get_text(recorded, "key") ?? return false

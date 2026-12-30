@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import platform
 import shutil
 import signal
 import socket
@@ -299,8 +300,17 @@ class BloodBackendTests(unittest.TestCase):
     def test_status_of_a_new_player(self):
         self.python('status')
         answer = self.same('status')
-        self.assertEqual((answer['graphicsBackend'], answer['installed']), ('dxmt', []))
+        self.assertEqual((answer['graphicsBackend'], answer['installed']),
+                         ('d3dmetal' if int(platform.mac_ver()[0].split('.')[0]) >= 27 else 'd3dmetal-gptk3', []))
         self.same('--runtime', 'metalsharp-fex', 'status')
+
+    def test_a_player_already_on_mullion_keeps_it(self):
+        # a launcher that started new players on Mullion ran here, and Minecraft was played
+        (self.data / 'automatic-renderer-settled.json').unlink()
+        write(self.data / 'default/prefixes/mcsoda-x64/system.reg', 'WINE REGISTRY Version 2\n')
+        self.assertEqual(self.blood('status').returncode, 3)   # Python settles it first
+        self.assertEqual(json.loads(self.python('status').stdout)['graphicsBackend'], 'dxmt')
+        self.assertEqual(self.same('status')['graphicsBackend'], 'dxmt')
 
     def test_status(self):
         self.python('status')

@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch, Mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import launcher_defaults
 import launcher_display as display
 import launcher_graphics as graphics
 import launcher_profiles as profiles
@@ -41,7 +42,7 @@ class DisplayTests(unittest.TestCase):
 
     def test_first_hidpi_preference_keeps_default_graphics(self):
         display.save(self.profile, True)
-        self.assertEqual(graphics.read_backend(self.profile), 'dxmt')  # still the automatic default
+        self.assertEqual(graphics.read_backend(self.profile), launcher_defaults.rosetta_renderer())  # still the automatic default
 
     def test_invalid_preference_and_symlink_are_rejected(self):
         graphics.save_settings(self.profile, {'highDPI': 'true'})

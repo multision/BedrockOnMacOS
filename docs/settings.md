@@ -34,13 +34,17 @@ and profiles made by earlier Blockintosh versions keep the defaults they had.
 
 | Your Mac | Runtime | Renderer | Ray tracing | DLSS | MetalFX upscaling |
 |---|---|---|---|---|---|
-| macOS 15 to 27 | Rosetta | Mullion | Off | Off | 1.5x |
-| macOS 28 and later | FEX | Mullion | Off | Off | 1.5x |
+| macOS 27 and later | Rosetta | GPTK 4 | Off | Off | 1.5x |
+| macOS 15.4 to 26 | Rosetta | GPTK 3 | Off | Off | 1.5x |
+| macOS 15.0 to 15.3 | Rosetta | Mullion | Off | Off | 1.5x |
+
+A profile you already played on Mullion, the renderer new players used to start
+on, stays on Mullion. FEX, if you switch to it, starts on Mullion.
 
 Ray tracing and DLSS start off because each takes hundreds of megabytes of
 memory, even at the main menu, which matters most on a Mac with 8 GB. Turn them
-on in Settings if your Mac has the memory to spare. GPTK, if you switch to it,
-starts the same way. When you turn DLSS on, it starts at Ultra Performance on M1
+on in Settings if your Mac has the memory to spare. Every other renderer starts
+the same way. When you turn DLSS on, it starts at Ultra Performance on M1
 to M4 Macs and at Performance on M5 and later. The Metal performance HUD starts
 off. Blockintosh Intel always starts on DXVK.
 
@@ -107,8 +111,7 @@ Minecraft's Intel code for Apple silicon.
 
 The runtime is for every profile and applies from the next launch. Each runtime
 keeps its own renderer and graphics settings, and worlds and add-ons are shared
-between them. New players start on FEX on macOS 28 and later and on Rosetta
-before that. The **Wine** line under the buttons shows the exact Wine version.
+between them. New players start on Rosetta. The **Wine** line under the buttons shows the exact Wine version.
 
 **If Minecraft won't start,** try the other runtime and read the launch log
 (**Launcher activity → OPEN LAUNCH LOGS**) for the reason.
@@ -128,15 +131,15 @@ On **Rosetta**:
 
 | Renderer | Needs | Notes |
 |---|---|---|
-| GPTK 4 | macOS 27 | Apple's Game Porting Toolkit 4. Ray tracing is experimental on it. |
-| GPTK 3 | macOS 15.4 | Apple's Game Porting Toolkit 3. If its button is greyed out, use **Install & use GPTK 3** below it. |
-| Mullion | macOS 15 | Blockintosh's own DirectX 12 and 11 renderer on Metal. New profiles start on it. Experimental: if Minecraft won't start, try a GPTK. |
+| GPTK 4 | macOS 27 | Apple's Game Porting Toolkit 4. New profiles start on it on macOS 27 and later. Ray tracing is experimental on it. |
+| GPTK 3 | macOS 15.4 | Apple's Game Porting Toolkit 3. New profiles start on it before macOS 27. If its button is greyed out, use **Install & use GPTK 3** below it. |
+| Mullion | macOS 15 | Blockintosh's own DirectX 12 and 11 renderer on Metal. Experimental: if Minecraft won't start, try a GPTK. |
 
 On **FEX**:
 
 | Renderer | Needs | Notes |
 |---|---|---|
-| Mullion | macOS 27 | Blockintosh's own DirectX 12 renderer on Metal. New profiles start on it. Experimental: if Minecraft won't start, try VKD3D-Proton. |
+| Mullion | macOS 27 | Blockintosh's own DirectX 12 renderer on Metal. New profiles start on it on FEX. Experimental: if Minecraft won't start, try VKD3D-Proton. |
 | VKD3D-Proton | macOS 27 | Turns DirectX 12 into Vulkan, which MoltenVK runs on Metal. Profiles from earlier Blockintosh versions keep it until you change it. |
 | GPTK 4 | macOS 27 | Apple's Game Porting Toolkit 4 for Apple silicon, with DirectX 12 and 11. It shares its ray tracing, DLSS, upscaling and Metal 3 fallback settings with GPTK 4 on Rosetta. Experimental: if Minecraft won't start, try Mullion. |
 

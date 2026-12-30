@@ -156,15 +156,24 @@ pub fn plays_on(p: blockintosh.places.Places, m: Machine, backend: str) -> bool 
     let release = blockintosh.files.read_json("${p.root}/release.json")? ?? fail no("release.json is unreadable")
     let own = blockintosh.json.get(release, "minimumGameMacOSByBackend") ?? std.json.Value.Null
     let asked = blockintosh.json.get_text(own, backend) ?? blockintosh.json.get_text(release, "minimumGameMacOS") ?? fail no("release.json names no macOS version")
-    let minimum = numbers(asked)?
-    for i in 0..std.num.min(minimum.len(), m.version.len()) { if m.version[i] != minimum[i] { return m.version[i] > minimum[i] } }
-    m.version.len() >= minimum.len()
+    at_least(m.version, numbers(asked)?)
 }
+
+priv fn at_least(version: Vec<i64>, minimum: Vec<i64>) -> bool {
+    for i in 0..std.num.min(minimum.len(), version.len()) { if version[i] != minimum[i] { return version[i] > minimum[i] } }
+    version.len() >= minimum.len()
+}
+
+/// GPTK 4 from macOS 27, GPTK 3 before it (default_backend in launcher_graphics.py).
+priv fn gptk(macos: i64) -> str { if macos >= 27 { "d3dmetal" } else { "d3dmetal-gptk3" } }
+
+/// A new player's renderer: GPTK, or Mullion on a macOS too old for GPTK 3 (launcher_defaults.rosetta_renderer).
+priv fn first_renderer(macos: i64, gptk3: bool) -> str { if macos >= 27 || gptk3 { gptk(macos) } else { "dxmt" } }
 
 /// The renderer a launch on this engine uses (effective_backend in launcher_service.py).
 pub fn backend(p: blockintosh.places.Places, s: Settings, engine: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let saved = choice(s, "graphicsBackend")?
-    let usual = if s.machine.macos >= 27 { "d3dmetal" } else { "d3dmetal-gptk3" }
+    let usual = gptk(s.machine.macos)
     let rosetta = match saved {
         .Some(name) => match name {
             "dxvk" | "d3dmetal-gptk4b3" | "d3dmetal" | "fex-vkd3d" | "fex-mullion" | "fex-d3dmetal" => "d3dmetal"
@@ -172,7 +181,7 @@ pub fn backend(p: blockintosh.places.Places, s: Settings, engine: str) -> str ne
             "intel-dxvk" | "intel-vkd3d" => usual.clone()
             _ => fail no("an unknown renderer")
         }
-        .None => if s.automatic { "dxmt" } else { usual.clone() }
+        .None => if s.automatic { first_renderer(s.machine.macos, plays_on(p, s.machine, "d3dmetal-gptk3")?) } else { usual.clone() }
     }
     if rosetta == "d3dmetal" && !plays_on(p, s.machine, "d3dmetal")? { rosetta = usual.clone() }
     if engine != "metalsharp-fex" { return rosetta }
@@ -185,6 +194,12 @@ pub fn backend(p: blockintosh.places.Places, s: Settings, engine: str) -> str ne
 test "only an M-series brand has a generation" {
     assert generation("Apple M4 Pro") == 4 && generation("Apple M10") == 10
     assert generation("Apple M") == 0 && generation("Intel(R) Core(TM) i9") == 0 && generation("Apple M4x") == 0
+}
+
+test "the renderer a new player starts on" {
+    let cases: Vec<(Vec<i64>, str)> = [([15, 0], "dxmt"), ([15, 3, 2], "dxmt"), ([15, 4], "d3dmetal-gptk3"), ([26, 4, 1], "d3dmetal-gptk3"), ([27, 0], "d3dmetal"), ([28, 1], "d3dmetal")]
+    let oldest: Vec<i64> = [15, 4]
+    for (version, renderer) in cases { assert first_renderer(version[0], at_least(version, oldest)) == renderer }
 }
 
 test "a property list's string" {

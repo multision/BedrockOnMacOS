@@ -13,6 +13,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import launcher_defaults
 import launcher_gptk as gptk
 import launcher_graphics as graphics
 import launcher_profiles as profiles
@@ -154,7 +155,7 @@ class StableGPTKTests(unittest.TestCase):
                 if failure:
                     with self.assertRaisesRegex(RuntimeError, 'failed verification'):
                         service.main()
-                    self.assertEqual(graphics.read_backend(profile), 'dxmt')  # unchanged: the automatic default
+                    self.assertEqual(graphics.read_backend(profile), launcher_defaults.rosetta_renderer())  # unchanged: the automatic default
                 else:
                     service.main()
                     self.assertEqual(graphics.read_backend(profile), 'd3dmetal-gptk3')
@@ -236,7 +237,7 @@ class StableGPTKTests(unittest.TestCase):
         archive = lifecycle.archive_profile(profile['id'], self.root / 'profile.bomprofile')
         restored = lifecycle.restore_profile(archive)
         self.assertEqual(graphics.read_backend(restored['id']), 'd3dmetal-gptk3')
-        self.assertEqual(graphics.read_backend(other['id']), 'dxmt')  # the automatic default
+        self.assertEqual(graphics.read_backend(other['id']), launcher_defaults.rosetta_renderer())  # the automatic default
 
     def test_new_shortcut_records_stable_renderer(self):
         template = self.root / 'Launcher.app'

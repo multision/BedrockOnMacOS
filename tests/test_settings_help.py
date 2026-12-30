@@ -3,6 +3,7 @@ import json
 import re
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,16 +58,16 @@ class SettingsHelpTests(unittest.TestCase):
             self.assertNotIn(panel, general)
 
     def test_new_player_table_matches_launcher_defaults(self):
-        rows = re.findall(r'^\| macOS (\d+)[^|]*\| (Rosetta|FEX) \| ([^|]+) \| (On|Off) \| (On|Off) \| ([^|]+) \|', GUIDE, re.M)
-        self.assertEqual(len(rows), 2)
+        rows = re.findall(r'^\| macOS ([\d.]+)[^|]*\| (Rosetta|FEX) \| ([^|]+) \| (On|Off) \| (On|Off) \| ([^|]+) \|', GUIDE, re.M)
+        self.assertEqual([row[0] for row in rows], ['27', '15.4', '15.0'])
         for version, runtime, renderer, rtx, dlss, scale in rows:
-            chosen = defaults.recommended(chip=4, version=int(version))
-            fex = chosen['engine'] == 'metalsharp-fex'
-            self.assertEqual(runtime, 'FEX' if fex else 'Rosetta', version)
-            backend = chosen['fexGraphicsBackend'] if fex else chosen['graphicsBackend']
+            with patch('platform.system', return_value='Darwin'), patch('platform.mac_ver', return_value=(version, ('', '', ''), '')):
+                chosen = defaults.recommended(chip=4)
+            self.assertEqual((runtime, chosen['engine']), ('Rosetta', 'mcsoda-x64'), version)
+            backend = chosen['graphicsBackend']
             self.assertEqual(renderer.strip(), RENDERERS[backend], version)
-            lane = 'fex' if fex else 'mullion'
-            self.assertEqual(rtx == 'On', chosen[lane + 'RayTracing'], version)
+            lane = 'mullion' if backend == 'dxmt' else 'gptk'
+            self.assertEqual(rtx == 'On', chosen[{'dxmt': 'mullion', 'd3dmetal': 'gptk4', 'd3dmetal-gptk3': 'gptk3'}[backend] + 'RayTracing'], version)
             self.assertEqual(dlss == 'On', chosen[lane + 'DLSS'], version)
             self.assertEqual(scale.strip(), chosen[lane + 'MetalFXScale'] + 'x', version)
 
