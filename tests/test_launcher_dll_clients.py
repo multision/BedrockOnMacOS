@@ -168,9 +168,8 @@ class DLLClientTests(unittest.TestCase):
         latite = clients.catalogue(self.prefix, self.game, '1.26.4101.0', 'force')['clients'][0]
         self.assertTrue(latite['updateAvailable'])
         self.assertEqual(latite['latestLabel'], 'Latite v2.9.2')
-        flarial = clients.catalogue(self.prefix, self.game, '1.26.4101.0', 'never')['clients'][1]
-        self.assertIsNone(flarial['installedFile'])
-        self.assertFalse(flarial['updateAvailable'])
+        # Flarial is a mod loader now (launcher_flarial): listed here only where this older one is installed
+        self.assertEqual([c['id'] for c in clients.catalogue(self.prefix, self.game, '1.26.4101.0', 'never')['clients']], ['latite'])
 
         clients.install(self.prefix, self.game, 'latite', '1.26.4101.0')
         dll, = injection.status(self.prefix, self.game)['dlls']
@@ -180,6 +179,7 @@ class DLLClientTests(unittest.TestCase):
         self.assertFalse(clients.catalogue(self.prefix, self.game, '1.26.4101.0', 'never')['clients'][0]['updateAvailable'])
 
     def test_a_failed_check_keeps_the_last_answer(self):
+        clients.install(self.prefix, self.game, 'flarial', '1.26.5001.0')
         clients.catalogue(self.prefix, self.game, '1.26.5001.0', 'force')
         with patch.object(clients, '_open', side_effect=OSError('offline')):
             found = clients.catalogue(self.prefix, self.game, '1.26.5001.0', 'force')['clients']
@@ -187,6 +187,8 @@ class DLLClientTests(unittest.TestCase):
         self.assertTrue(all('connection' in c['error'] for c in found))
 
     def test_flarial_warns_on_a_build_it_does_not_list(self):
+        clients.install(self.prefix, self.game, 'flarial', '1.26.5001.0')
+        self.serve_flarial(pe() + b'flarial two')
         for package, fits in (('1.26.5001.0', True), ('1.26.7203.0', True), ('1.26.8001.0', False), ('1.26.80', None)):
             flarial = clients.catalogue(self.prefix, self.game, package, 'force')['clients'][1]
             self.assertEqual(flarial['fits'], fits, package)

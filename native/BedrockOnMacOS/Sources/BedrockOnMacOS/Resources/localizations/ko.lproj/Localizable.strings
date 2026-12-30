@@ -422,7 +422,6 @@
 "Classic launcher" = "클래식 런처";
 "Clear" = "지우기";
 "Clear search" = "검색 내용 지우기";
-"Client mod loader" = "클라이언트 모드 로더";
 "Close" = "닫기";
 "Close Minecraft and finish the current launcher operation before importing content." = "콘텐츠를 가져오기 전에 마인크래프트를 종료하고 현재 실행 중인 런처 작업을 완료하십시오.";
 "Close Minecraft before changing saves." = "저장 파일을 변경하기 전에 마인크래프트를 종료하세요.";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "Microsoft 로그인을 완료하세요";
 "Fix Screen Recording permission" = "화면 녹화 권한 수정";
 "Fix permission" = "권한 수정";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Flarial v3 및 베타 버전은 Flarial의 자체 런처를 통해 로그인해야 하므로, 아직 이곳에서는 이용할 수 없습니다.";
 "Fog distance" = "안개 시 가시거리";
 "Fog, emissivity & roughness controls" = "안개, 방사율 및 표면 거칠기 제어";
 "Folder" = "폴더";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "설치 출처:";
 "INSTALLED MODS" = "설치된 모드";
 "INSTALLED PACKS" = "설치된 팩";
-"INSTALLED · OFF" = "설치됨 · 꺼짐";
 "INSTALLING IPSW" = "IPSW 설치";
 "INSTALLING…" = "설치 중…";
 "IT" = "IT";
@@ -2060,3 +2057,20 @@
 "” folder there." = "거기에 있는 ” 폴더.";
 "” from Blockintosh?" = "“블록인토시에서 나온 건가요?”";
 "ⓘ More about this" = "ⓘ 이에 대한 자세한 내용";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "모듈, HUD 및 코스메틱이 포함된 마인크래프트 모드입니다. 각 릴리즈는 하나의 마인크래프트 버전용으로 제작되었습니다.";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh는 Flarial의 공식 파트너가 아닙니다. 일부 서버는 클라이언트 모드를 허용하지 않습니다.";
+"Choose a mod loader. Only one runs at a time." = "모드 로더를 선택하세요. 한 번에 하나만 실행됩니다.";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial이 꺼져 있습니다. 이 빌드는 Flarial 없이 실행됩니다.";
+"Flarial moved to Mod Loader." = "Flarial은 이제 Mod Loader에 있습니다.";
+"Flarial’s website" = "Flarial 웹사이트";
+"LeviLamina or Flarial" = "LeviLamina 또는 Flarial";
+"Made for" = "지원 버전";
+"Mod Loader" = "Mod Loader";
+"OFF" = "꺼짐";
+"ON" = "켜짐";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "이 Blockintosh 빌드에서 인젝터 도우미가 누락되었습니다. Flarial을 사용하려면 Blockintosh를 다시 설치하세요.";
+"UPDATE" = "업데이트";
+"Updating" = "업데이트 중";
+"Updating Flarial" = "Flarial 업데이트 중";
+"enhancement-flarial-check" = "enhancement-flarial-check";

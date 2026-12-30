@@ -422,7 +422,6 @@
 "Classic launcher" = "Κλασικός εκκινήτης";
 "Clear" = "Διαγραφή";
 "Clear search" = "Εκκαθάριση αναζήτησης";
-"Client mod loader" = "Φορτωτής τροποποιήσεων πελάτη";
 "Close" = "Κλείσιμο";
 "Close Minecraft and finish the current launcher operation before importing content." = "Κλείστε το Minecraft και ολοκληρώστε την τρέχουσα λειτουργία του προγράμματος εκκίνησης πριν από την εισαγωγή περιεχομένου.";
 "Close Minecraft before changing saves." = "Κλείστε το Minecraft πριν αλλάξετε τα αρχεία αποθήκευσης.";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "Ολοκληρώστε τη σύνδεση μέσω της Microsoft";
 "Fix Screen Recording permission" = "Διόρθωση της άδειας εγγραφής οθόνης";
 "Fix permission" = "Διόρθωση δικαιωμάτων";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Οι εκδόσεις v3 και beta του Flarial απαιτούν σύνδεση μέσω του δικού του προγράμματος εκκίνησης, οπότε δεν είναι ακόμα διαθέσιμες εδώ.";
 "Fog distance" = "Απόσταση ομίχλης";
 "Fog, emissivity & roughness controls" = "Έλεγχοι ομίχλης, εκπομπικότητας και τραχύτητας";
 "Folder" = "Φάκελος";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "ΕΓΚΑΤΑΣΤΑΣΗ ΑΠΟ";
 "INSTALLED MODS" = "ΕΓΚΑΤΕΣΤΗΜΕΝΑ MODS";
 "INSTALLED PACKS" = "ΕΓΚΑΤΕΣΤΗΜΕΝΑ ΠΑΚΕΤΑ";
-"INSTALLED · OFF" = "ΕΓΚΑΤΕΣΤΗΜΕΝΟ · ΑΠΕΝΕΡΓΟΠΟΙΗΜΕΝΟ";
 "INSTALLING IPSW" = "ΕΓΚΑΤΑΣΤΑΣΗ IPSW";
 "INSTALLING…" = "ΕΓΚΑΤΑΣΤΑΣΗ…";
 "IT" = "Πληροφορική";
@@ -2060,3 +2057,20 @@
 "” folder there." = "«» εκεί.";
 "” from Blockintosh?" = "«» από το Blockintosh;";
 "ⓘ More about this" = "ⓘ Περισσότερα σχετικά με αυτό";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "Ένα mod για το Minecraft με λειτουργικές μονάδες, HUD και διακοσμητικά. Κάθε έκδοση προορίζεται για μία έκδοση του Minecraft.";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Το Blockintosh δεν είναι επίσημος συνεργάτης του Flarial. Ορισμένοι διακομιστές δεν επιτρέπουν mod προγράμματος-πελάτη.";
+"Choose a mod loader. Only one runs at a time." = "Επιλέξτε mod loader. Μόνο ένα εκτελείται κάθε φορά.";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Το Flarial είναι ανενεργό: αυτό το build ξεκινά χωρίς αυτό.";
+"Flarial moved to Mod Loader." = "Το Flarial βρίσκεται πλέον στο Mod Loader.";
+"Flarial’s website" = "Ιστότοπος του Flarial";
+"LeviLamina or Flarial" = "LeviLamina ή Flarial";
+"Made for" = "Για";
+"Mod Loader" = "Mod Loader";
+"OFF" = "ΑΝΕΝΕΡΓΟ";
+"ON" = "ΕΝΕΡΓΟ";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "Το βοηθητικό πρόγραμμα εισαγωγής λείπει από αυτό το build του Blockintosh. Εγκαταστήστε ξανά το Blockintosh για να χρησιμοποιήσετε το Flarial.";
+"UPDATE" = "ΕΝΗΜΕΡΩΣΗ";
+"Updating" = "Ενημέρωση";
+"Updating Flarial" = "Ενημέρωση του Flarial";
+"enhancement-flarial-check" = "enhancement-flarial-check";

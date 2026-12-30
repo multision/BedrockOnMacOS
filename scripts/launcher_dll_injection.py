@@ -10,8 +10,8 @@ game's own Wine and prefix. It waits for Minecraft.Windows.exe, waits the chosen
 delay, then loads each enabled DLL in order with LoadLibraryW on a remote
 thread. The helper reports one line per DLL; nothing else is recorded.
 
-Get Latite and Get Flarial (launcher_dll_clients) download a client from its own release page and add it here, with
-where it came from recorded beside it.
+Get Latite (launcher_dll_clients) downloads the client from its own release page and adds it here, with where it came
+from recorded beside it. Flarial is a mod loader beside LeviLamina (launcher_flarial) that loads through this helper.
 
 Client DLLs (Vesper, Latite and the like) draw their menus by hooking the game's renderer. The hidden window they
 make to find it hung Blockintosh Wine 7.0 (#37; patches/blockintosh-wine). They draw with DirectX 11, and under
@@ -173,6 +173,13 @@ def remove(prefix, game, name):
     return status(prefix, game)
 
 
+def remove_client(prefix, game, client):
+    """Take a client DLL Blockintosh downloaded (launcher_dll_clients) off the list, where there is one."""
+    for dll in _settings(root(prefix, game))['dlls']:
+        if dll.get('source', {}).get('client') == client:
+            remove(prefix, game, dll['file'])
+
+
 def configure(prefix, game, enabled=None, delay=None, dll=None, dll_enabled=None, directx11=None):
     folder = root(prefix, game)
     settings = _settings(folder)
@@ -218,15 +225,23 @@ def windows_path(path):
 
 def start(prefix, game, wine, env, emit=print, d3d11on12=False):
     """Start the helper beside the game; returns its process (or None). Never stops the game from launching.
+    Flarial, when it is the build's mod loader, loads the same way, ahead of the player's DLLs.
     d3d11on12: a GPTK launch on DirectX 12, where D3D11ON12 loads first."""
     try:
         launch = plan(prefix, game)
     except (OSError, RuntimeError) as error:
         emit('DLL injection skipped: ' + str(error))
         return None
-    if launch is None:
+    dlls, delay = launch or ([], _settings(root(prefix, game))['delaySeconds'])
+    try:
+        client = enhancements.flarial_dll(prefix, game)
+    except (OSError, ValueError, RuntimeError) as error:
+        emit('Flarial was not loaded: ' + str(error) + '.')
+        client = None
+    if client is not None:
+        dlls = [client] + dlls
+    if not dlls:
         return None
-    dlls, delay = launch
     if not HELPER.is_file():
         emit('DLL injection skipped: the injector helper is missing from this Blockintosh build.')
         return None

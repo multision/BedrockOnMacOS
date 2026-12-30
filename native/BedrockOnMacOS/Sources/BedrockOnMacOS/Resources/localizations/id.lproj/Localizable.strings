@@ -422,7 +422,6 @@
 "Classic launcher" = "Peluncur klasik";
 "Clear" = "Jelas";
 "Clear search" = "Hapus pencarian";
-"Client mod loader" = "Pemuat mod klien";
 "Close" = "Tutup";
 "Close Minecraft and finish the current launcher operation before importing content." = "Tutup Minecraft dan selesaikan proses peluncur yang sedang berjalan sebelum mengimpor konten.";
 "Close Minecraft before changing saves." = "Tutup Minecraft sebelum mengganti file simpanan.";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "Selesaikan proses masuk menggunakan Microsoft";
 "Fix Screen Recording permission" = "Perbaiki izin Perekaman Layar";
 "Fix permission" = "Perbaiki izin";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Flarial v3 dan versi beta memerlukan proses masuk melalui peluncur milik Flarial sendiri, sehingga keduanya belum tersedia di sini.";
 "Fog distance" = "Jarak kabut";
 "Fog, emissivity & roughness controls" = "Pengaturan kabut, emisivitas, dan kekasaran";
 "Folder" = "Folder";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "DIINSTAL DARI";
 "INSTALLED MODS" = "MOD YANG TELAH DIINSTAL";
 "INSTALLED PACKS" = "PAKET YANG TELAH DIINSTAL";
-"INSTALLED · OFF" = "TERPASANG · MATI";
 "INSTALLING IPSW" = "MEMASANG IPSW";
 "INSTALLING…" = "MENGINSTAL…";
 "IT" = "TI";
@@ -2060,3 +2057,20 @@
 "” folder there." = "” di sana.";
 "” from Blockintosh?" = "” dari Blockintosh?";
 "ⓘ More about this" = "ⓘ Selengkapnya mengenai hal ini";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "Sebuah mod Minecraft dengan modul, HUD, dan kosmetik. Setiap rilis dibuat untuk satu versi Minecraft.";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh bukan mitra resmi Flarial. Beberapa server tidak mengizinkan mod klien.";
+"Choose a mod loader. Only one runs at a time." = "Pilih pemuat mod. Hanya satu yang dapat dijalankan pada saat yang sama.";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial dinonaktifkan: pengembangan ini diluncurkan tanpa itu.";
+"Flarial moved to Mod Loader." = "Flarial kini ada di Mod Loader.";
+"Flarial’s website" = "Situs web Flarial";
+"LeviLamina or Flarial" = "LeviLamina atau Flarial";
+"Made for" = "Dibuat untuk";
+"Mod Loader" = "Mod Loader";
+"OFF" = "NONAKTIF";
+"ON" = "AKTIF";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "Pembantu injector hilang dari versi Blockintosh ini. Pasang ulang Blockintosh untuk menggunakan Flarial.";
+"UPDATE" = "PERBARUI";
+"Updating" = "Memperbarui";
+"Updating Flarial" = "Memperbarui Flarial";
+"enhancement-flarial-check" = "enhancement-flarial-check";

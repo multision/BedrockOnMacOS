@@ -422,7 +422,6 @@
 "Classic launcher" = "משגר קלאסי";
 "Clear" = "נקי";
 "Clear search" = "נקה את החיפוש";
-"Client mod loader" = "מטעין מודים של הלקוח";
 "Close" = "סגור";
 "Close Minecraft and finish the current launcher operation before importing content." = "סגור את Minecraft והשלם את פעולת המשגר הנוכחית לפני ייבוא התוכן.";
 "Close Minecraft before changing saves." = "סגור את Minecraft לפני שתשנה את קבצי השמירה.";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "השלם את תהליך הכניסה באמצעות Microsoft";
 "Fix Screen Recording permission" = "תיקון ההרשאה להקלטת מסך";
 "Fix permission" = "תיקון הרשאות";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Flarial v3 והגרסה הבטא דורשות התחברות דרך תוכנת ההפעלה של Flarial עצמה, ולכן הן עדיין אינן זמינות כאן.";
 "Fog distance" = "מרחק הראות בערפל";
 "Fog, emissivity & roughness controls" = "בקרת ערפל, מקדם פליטה וחספוס";
 "Folder" = "תיקייה";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "התקנה מ-";
 "INSTALLED MODS" = "תוספים מותקנים";
 "INSTALLED PACKS" = "חבילות מותקנות";
-"INSTALLED · OFF" = "מותקן · כבוי";
 "INSTALLING IPSW" = "התקנת קובץ IPSW";
 "INSTALLING…" = "מתבצע התקנה…";
 "IT" = "טכנולוגיית מידע";
@@ -2060,3 +2057,20 @@
 "” folder there." = "התיקייה \"...\" שנמצאת שם.";
 "” from Blockintosh?" = "\"מ-Blockintosh?\"";
 "ⓘ More about this" = "ⓘ מידע נוסף בנושא זה";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "מוד של Minecraft עם מודולים, HUD וקוסמטיקה. כל מהדורה נוצרה עבור גרסת Minecraft אחת.";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh אינו שותף רשמי של Flarial. חלק מהשרתים אינם מאפשרים מודים של לקוחות.";
+"Choose a mod loader. Only one runs at a time." = "בחר טוען מודים. רק אחד פועל בכל פעם.";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial כבוי: הגרסה הזו מתחילה ללא זה.";
+"Flarial moved to Mod Loader." = "Flarial נמצא כעת תחת Mod Loader.";
+"Flarial’s website" = "האתר של Flarial";
+"LeviLamina or Flarial" = "LeviLamina או Flarial";
+"Made for" = "מיועד ל";
+"Mod Loader" = "Mod Loader";
+"OFF" = "כבוי";
+"ON" = "פועל";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "עוזר המזרק חסר בגרסת Blockintosh זו. התקן מחדש את Blockintosh כדי להשתמש ב-Flarial.";
+"UPDATE" = "עדכון";
+"Updating" = "מתבצע עדכון";
+"Updating Flarial" = "מתבצע עדכון של Flarial";
+"enhancement-flarial-check" = "enhancement-flarial-check";

@@ -55,6 +55,7 @@ to it.
 | olefile 0.47 | [decalage2/olefile](https://github.com/decalage2/olefile) | BSD-2-Clause | Installed in the private Python |
 | MinHook 1.3.4 | [TsudaKageyu/minhook](https://github.com/TsudaKageyu/minhook) | BSD-2-Clause | Debug and probe builds only, not in release apps |
 | LeviLamina and its tools | [LiteLDev](https://github.com/LiteLDev/LeviLamina) | LGPL-3.0 and GPL-3.0, see upstream | Downloaded only when a player asks for it |
+| Flarial Client | [Flarial](https://flarial.xyz/) | Flarial's terms | Downloaded from flarial.xyz only when a player asks for it, not redistributed. Blockintosh is not officially partnered with Flarial |
 | BetterRTX presets | [bedrock.graphics](https://bedrock.graphics/) | Each author's terms | Chosen and supplied by the player |
 | Gcenx Wine builds | [Gcenx/macOS_Wine_builds](https://github.com/Gcenx/macOS_Wine_builds) | LGPL-2.1-or-later | Optional local download for testing, not redistributed |
 | Microsoft GameInput | Microsoft, from the licensed game | Microsoft terms | Extracted on the player's Mac, not redistributed |

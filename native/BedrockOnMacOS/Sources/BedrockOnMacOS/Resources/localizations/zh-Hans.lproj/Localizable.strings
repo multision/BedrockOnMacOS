@@ -422,7 +422,6 @@
 "Classic launcher" = "经典启动器";
 "Clear" = "清除";
 "Clear search" = "清除搜索";
-"Client mod loader" = "客户端模组加载器";
 "Close" = "关闭";
 "Close Minecraft and finish the current launcher operation before importing content." = "在导入内容之前，请先关闭《我的世界》并完成当前启动器的操作。";
 "Close Minecraft before changing saves." = "在更改存档之前，请先关闭《我的世界》。";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "完成使用 Microsoft 账号登录";
 "Fix Screen Recording permission" = "修复屏幕录制权限";
 "Fix permission" = "修复权限";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Flarial v3 和测试版需要通过 Flarial 自带的启动器登录，因此目前尚无法在此处获取。";
 "Fog distance" = "雾距";
 "Fog, emissivity & roughness controls" = "雾、发射率与粗糙度控制";
 "Folder" = "文件夹";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "安装来源";
 "INSTALLED MODS" = "已安装的模组";
 "INSTALLED PACKS" = "已安装的软件包";
-"INSTALLED · OFF" = "已安装 · 关闭";
 "INSTALLING IPSW" = "安装 IPSW";
 "INSTALLING…" = "正在安装……";
 "IT" = "IT";
@@ -2060,3 +2057,20 @@
 "” folder there." = "那里的“”文件夹。";
 "” from Blockintosh?" = "“来自Blockintosh？”";
 "ⓘ More about this" = "ⓘ 了解更多相关内容";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "一个带有模块、HUD和化妆品的Minecraft模组。每个版本都是为一个Minecraft版本设计的。";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh不是Flarial的官方合作伙伴。一些服务器不允许客户端修改。";
+"Choose a mod loader. Only one runs at a time." = "选择一个模组加载器。一次只能运行一个。";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial 关闭：此版本在没有它的情况下启动。";
+"Flarial moved to Mod Loader." = "Flarial 已移至 Mod Loader。";
+"Flarial’s website" = "Flarial的网站";
+"LeviLamina or Flarial" = "LeviLamina或Flarial";
+"Made for" = "适用于";
+"Mod Loader" = "Mod Loader";
+"OFF" = "关";
+"ON" = "开";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "此 Blockintosh 构建版缺少注入器辅助工具。重新安装 Blockintosh 以使用 Flarial。";
+"UPDATE" = "更新";
+"Updating" = "正在更新";
+"Updating Flarial" = "更新Flarial";
+"enhancement-flarial-check" = "enhancement-flarial-check";

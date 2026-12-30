@@ -422,7 +422,6 @@
 "Classic launcher" = "Klasszikus indító";
 "Clear" = "Törlés";
 "Clear search" = "Keresés törlése";
-"Client mod loader" = "Ügyfélmodul-betöltő";
 "Close" = "Bezárás";
 "Close Minecraft and finish the current launcher operation before importing content." = "A tartalom importálása előtt zárd be a Minecraftot, és fejezd be az indítóprogram aktuális műveletét.";
 "Close Minecraft before changing saves." = "A mentések módosítása előtt zárja be a Minecraftot.";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "Fejezze be a bejelentkezést a Microsoft-fiókkal";
 "Fix Screen Recording permission" = "A képernyőfelvételhez szükséges engedély kijavítása";
 "Fix permission" = "Jogosultságok javítása";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "A Flarial v3 és a béta verziókhoz be kell jelentkezni a Flarial saját indítóprogramján keresztül, ezért ezek egyelőre nem érhetők el itt.";
 "Fog distance" = "Ködtávolság";
 "Fog, emissivity & roughness controls" = "Köd-, emissziós tényező- és érdesség-szabályozás";
 "Folder" = "Mappa";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "TELEPÍTÉSI FORRÁS";
 "INSTALLED MODS" = "TELEPÍTETT MODOK";
 "INSTALLED PACKS" = "TELEPÍTETT CSOMAGOK";
-"INSTALLED · OFF" = "TELEPÍTVE · KI";
 "INSTALLING IPSW" = "IPSW TELEPÍTÉSE";
 "INSTALLING…" = "TELEPÍTÉS…";
 "IT" = "IT";
@@ -2060,3 +2057,20 @@
 "” folder there." = "” mappa ott.";
 "” from Blockintosh?" = "” a Blockintosh-tól?";
 "ⓘ More about this" = "ⓘ További információk erről";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "Minecraft-mod modulokkal, HUD-dal és kozmetikai elemekkel. Minden kiadás egy Minecraft-verzióhoz készül.";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "A Blockintosh nem a Flarial hivatalos partnere. Egyes szerverek nem engedélyezik a kliensmodokat.";
+"Choose a mod loader. Only one runs at a time." = "Válassz modbetöltőt. Egyszerre csak egy fut.";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "A Flarial ki van kapcsolva: ez a build nélküle indul.";
+"Flarial moved to Mod Loader." = "A Flarial mostantól a Mod Loader alatt található.";
+"Flarial’s website" = "A Flarial webhelye";
+"LeviLamina or Flarial" = "LeviLamina vagy Flarial";
+"Made for" = "Ehhez készült";
+"Mod Loader" = "Mod Loader";
+"OFF" = "KI";
+"ON" = "BE";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "Ebből a Blockintosh buildből hiányzik a betöltő segédprogram. A Flarial használatához telepítsd újra a Blockintosh alkalmazást.";
+"UPDATE" = "FRISSÍTÉS";
+"Updating" = "Frissítés";
+"Updating Flarial" = "A Flarial frissítése";
+"enhancement-flarial-check" = "enhancement-flarial-check";

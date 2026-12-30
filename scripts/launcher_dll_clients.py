@@ -1,6 +1,6 @@
-"""Client DLLs from their own release pages: Latite and Flarial, added to DLL injection.
+"""Client DLLs from their own release pages: Latite (and the older Flarial Release), added to DLL injection.
 
-Add-ons → Enhancements → DLL injection → Get Latite / Get Flarial. Blockintosh hosts nothing and changes nothing:
+Add-ons → Enhancements → DLL injection → Get Latite. Blockintosh hosts nothing and changes nothing:
 each DLL comes from the client's own download, is checked against the SHA-256 the client publishes, and is then
 added through launcher_dll_injection.add like a DLL the player chose, with where it came from recorded beside it.
 
@@ -9,8 +9,8 @@ added through launcher_dll_injection.add like a DLL the player chose, with where
   it supports (LatiteGetSupportedMinecraftVersion); those are read from the file when its code has the known shape.
 - Flarial Release: cdn.flarial.xyz/dll/latest.dll, checked against dll_hashes.json's "Release" hash, with the builds
   Flarial lists in launcher/Versions.json, as Flarial's launcher (github.com/flarialmc/Flarial.Launcher) does.
-  Flarial's beta and v3 need a signed-in Flarial account (the launcher hands its token to the DLL), so they are not
-  offered.
+  Only kept up to date where it is already installed: Flarial's current client is a mod loader of its own now
+  (launcher_flarial), and installing that takes this one off the list.
 
 A build a client doesn't list gets a warning; installing is never blocked.
 """
@@ -299,6 +299,8 @@ def catalogue(prefix, game, package_version, refresh='never'):
     clients = []
     for client, about in CLIENTS.items():
         record, info = installed(prefix, game, client), found.get(client, {})
+        if client == 'flarial' and record is None:
+            continue
         source = record.get('source', {}) if record else {}
         # the installed Latite's own list; Flarial's list is the website's
         supports = source.get('supports') if client == 'latite' else info.get('supports')

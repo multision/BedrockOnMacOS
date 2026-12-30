@@ -422,7 +422,6 @@
 "Classic launcher" = "經典啟動器";
 "Clear" = "清除";
 "Clear search" = "清除搜尋";
-"Client mod loader" = "客戶端模組載入器";
 "Close" = "關閉";
 "Close Minecraft and finish the current launcher operation before importing content." = "在匯入內容之前，請先關閉《Minecraft》並完成當前啟動器的操作。";
 "Close Minecraft before changing saves." = "在變更存檔之前，請先關閉《Minecraft》。";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "完成 Microsoft 登入程序";
 "Fix Screen Recording permission" = "修復螢幕錄製權限";
 "Fix permission" = "修正權限";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Flarial v3 及測試版需要透過 Flarial 自家的啟動程式登入，因此目前尚無法在此取得。";
 "Fog distance" = "霧視距";
 "Fog, emissivity & roughness controls" = "霧度、發射率與粗糙度控制";
 "Folder" = "資料夾";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "安裝來源";
 "INSTALLED MODS" = "已安裝的模組";
 "INSTALLED PACKS" = "已安裝的套件";
-"INSTALLED · OFF" = "已安裝 · 關閉";
 "INSTALLING IPSW" = "安裝 IPSW";
 "INSTALLING…" = "正在安裝……";
 "IT" = "IT";
@@ -2060,3 +2057,20 @@
 "” folder there." = "那裡的「」資料夾。";
 "” from Blockintosh?" = "” 出自 Blockintosh？";
 "ⓘ More about this" = "ⓘ 更多相關資訊";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "一個包含模組、HUD和美容功能的Minecraft模組。每個版本都是為一個Minecraft版本製作的。";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh 不是 Flarial 的官方合作夥伴。有些伺服器不允許客戶端模組。";
+"Choose a mod loader. Only one runs at a time." = "選擇一個模組載入器。一次只能運行一個。";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial 已關閉：此版本在沒有它的情況下即可啟動。";
+"Flarial moved to Mod Loader." = "Flarial 已移至 Mod Loader。";
+"Flarial’s website" = "Flarial的網站";
+"LeviLamina or Flarial" = "LeviLamina或Flarial";
+"Made for" = "適用於";
+"Mod Loader" = "Mod Loader";
+"OFF" = "關";
+"ON" = "開";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "此 Blockintosh 構建版缺少注入器助手。重新安裝 Blockintosh 以使用 Flarial。";
+"UPDATE" = "更新";
+"Updating" = "正在更新";
+"Updating Flarial" = "更新 Flarial";
+"enhancement-flarial-check" = "enhancement-flarial-check";

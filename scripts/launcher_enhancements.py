@@ -26,7 +26,9 @@ from launcher_content import content_roots, installed_packs, read_pack_manifest,
 from launcher_versions import game_version, manifest_version, receipt_matches
 import launcher_levilamina as levilamina
 
-IDS = ('levilamina', 'betterrtx', 'vanillartx-tuner')
+IDS = ('levilamina', 'betterrtx', 'vanillartx-tuner', 'flarial')
+# the mod loaders a build chooses between: both rewrite the running game, so turning one on turns the other off
+LOADERS = {'levilamina': 'LeviLamina', 'flarial': 'Flarial'}
 MATERIALS = ('RTXStub.material.bin', 'RTXPostFX.Tonemapping.material.bin', 'RTXPostFX.Bloom.material.bin')
 MAX_BYTES = 256 * 1024 * 1024
 # LeviLamina's releases, the Minecraft build each supports and their dependencies: launcher_levilamina's index.
@@ -167,6 +169,8 @@ def set_enabled(prefix, game, identifier, enabled):
         raise RuntimeError('Install this enhancement first.')
     marker = root / DISABLED
     if enabled:
+        if identifier in LOADERS:
+            leave_out_other_loader(prefix, game, identifier)
         marker.unlink(missing_ok=True)
         if identifier == 'vanillartx-tuner':
             for pack, tuning in saved_tuning(prefix, game).items():
@@ -179,6 +183,20 @@ def set_enabled(prefix, game, identifier, enabled):
             put_back_originals(prefix, root)
         marker.write_text('Left out of launches until enabled in Add-ons → Enhancements.\n')
     print(('Enabled ' if enabled else 'Disabled ') + identifier + ' for this build.', flush=True)
+
+
+def loader_on(prefix, game, identifier):
+    root = root_for(prefix, game, identifier)
+    return (root / 'receipt.json').is_file() and not (root / DISABLED).exists()
+
+
+def leave_out_other_loader(prefix, game, identifier):
+    """One mod loader at a time: the other one stays installed, with its mods, and is left out of launches."""
+    for other, name in LOADERS.items():
+        if other != identifier and loader_on(prefix, game, other):
+            (root_for(prefix, game, other) / DISABLED).write_text('Left out of launches: ' + LOADERS[identifier] +
+                                                                  ' is this build\'s mod loader.\n')
+            print(name + ' is off now: this build uses ' + LOADERS[identifier] + '. ' + name + ' stays installed.', flush=True)
 
 
 def put_back_originals(prefix, root):
@@ -217,6 +235,11 @@ def status(prefix, game, version):
                      # a newer compatible release than the installed one
                      'updateAvailable': bool(record and pick and current and
                                              levilamina.version_key(pick['version']) > levilamina.version_key(current))}
+        if identifier == 'flarial':
+            import launcher_flarial as flarial
+            newest, _ = flarial.check('never')
+            extra = {'madeFor': record.get('madeFor'),
+                     'updateAvailable': bool(record and newest and newest['sequence'] > (record.get('sequence') or 0))}
         if record and identifier != 'vanillartx-tuner' and not receipt_matches(record, game, version):
             reason = 'This build changed. Remove this enhancement and install it again for the new version.'
         result.append({'id': identifier, 'installed': bool(record), 'version': record.get('version'),
@@ -545,7 +568,7 @@ def install(prefix, game, version, identifier, source=None, replace=False, loade
     the new one is ready, and the enhancement keeps its on or off state. loader_version: the LeviLamina release to
     install, which must support this build; the recommended one when not given."""
     current = root_for(prefix, game, identifier)
-    replacing = replace and identifier in ('betterrtx', 'levilamina') and (current / 'receipt.json').is_file()
+    replacing = replace and identifier in ('betterrtx', 'levilamina', 'flarial') and (current / 'receipt.json').is_file()
     if current.exists() and not replacing:
         raise RuntimeError('Remove the existing enhancement before installing another version.')
     release = levi_release(version, loader_version) if identifier == 'levilamina' else None
@@ -564,10 +587,16 @@ def install(prefix, game, version, identifier, source=None, replace=False, loade
             if set(materials) != set(MATERIALS) or any(not data for data in materials.values()):
                 raise RuntimeError('This preset must contain all three BetterRTX material files.')
             write_files(stage / 'payload', materials)
-        receipt = {'version': release['version'] if identifier == 'levilamina' else version,
+        elif identifier == 'flarial':
+            import launcher_flarial as flarial
+            client = flarial.download(stage / 'payload', manifest_version(game))
+        receipt = {'version': release['version'] if identifier == 'levilamina' else
+                   str(client['sequence']) if identifier == 'flarial' else version,
                    'gameVersion': version, 'packageVersion': manifest_version(game)}
         if identifier == 'betterrtx':
             receipt['preset'] = Path(source).stem[:200]
+        if identifier == 'flarial':
+            receipt.update(client)
         if identifier == 'levilamina':
             receipt.update(loaderGameVersion=release['gameVersion'],
                            dependencies=dependencies if isinstance(dependencies, dict) else {})
@@ -582,6 +611,12 @@ def install(prefix, game, version, identifier, source=None, replace=False, loade
             stage.rename(current)
         else:
             stage.rename(current)
+    if identifier in LOADERS and loader_on(prefix, game, identifier):
+        leave_out_other_loader(prefix, game, identifier)
+    if identifier == 'flarial':
+        # the Flarial that Get Flarial added to DLL injection before: loading both would crash the game
+        import launcher_dll_injection as dll_injection
+        dll_injection.remove_client(prefix, game, 'flarial')
     if identifier == 'levilamina':
         print('Installed LeviLamina ' + release['version'] + '.', flush=True)
     print('Installed optional enhancement: ' + identifier, flush=True)
@@ -702,6 +737,18 @@ def prepare_launch(prefix, game, stage, wine, env):
 # LeviLamina mods: each is a folder of its own in the client's mods folder, beside LeviLamina's, named by its manifest
 # (name, entry: its library, type), which the loader reads at startup.
 MOD_LIMIT = 512 * 1024 * 1024
+
+
+def flarial_dll(prefix, game):
+    """Flarial's DLL when it is this build's mod loader, to load once Minecraft runs (launcher_dll_injection.start)."""
+    if not loader_on(prefix, game, 'flarial') or loader_on(prefix, game, 'levilamina'):
+        return None
+    import launcher_flarial as flarial
+    root = root_for(prefix, game, 'flarial')
+    record = read_json(root / 'receipt.json')
+    if not receipt_matches(record, game, record.get('gameVersion')):
+        raise RuntimeError('this build changed. Update Flarial in Add-ons → Enhancements')
+    return flarial.launch_dll(root, record)
 
 
 def mods_folder(prefix, game):

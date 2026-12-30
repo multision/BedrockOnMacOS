@@ -16,6 +16,8 @@ struct EnhancementSnapshot: Decodable {
         /// LeviLamina: the release installed when none is chosen, and whether it is newer than the installed one
         var recommended: String? = nil
         var updateAvailable: Bool? = nil
+        /// Flarial: the Minecraft versions its client is made for (1.26.7x)
+        var madeFor: String? = nil
     }
     struct Pack: Decodable, Identifiable {
         let id: String
@@ -67,7 +69,7 @@ struct EnhancementSnapshot: Decodable {
     /// player-chosen DLLs loaded into Minecraft once it is running (separate from LeviLamina)
     struct DLLInjection: Decodable {
         struct DLL: Decodable, Identifiable {
-            /// where a client DLL Blockintosh downloaded came from (Get Latite, Get Flarial)
+            /// where a client DLL Blockintosh downloaded came from (Get Latite)
             struct Source: Decodable {
                 let client: String
                 var label: String? = nil
@@ -104,6 +106,11 @@ struct DLLClients: Decodable {
         var error: String? = nil
     }
     let clients: [Client]
+}
+/// Flarial's newest signed release (enhancement-flarial-check)
+struct FlarialRelease: Decodable {
+    var sequence: Int? = nil
+    var error: String? = nil
 }
 /// the LeviLamina releases one build can use (enhancement-levilamina-versions): each is made for one Minecraft build,
 /// as its manifest's client runtime data names it
@@ -166,8 +173,11 @@ struct EnhancementsView: View {
     // the preset chosen next replaces the installed one (Change preset…)
     @State private var replacingPreset = false
     @State private var removingDLL: EnhancementSnapshot.DLLInjection.DLL?
-    // Latite and Flarial: installed, newest release, update (checked on their release pages at most hourly)
+    // Latite: installed, newest release, update (checked on their release pages at most hourly)
     @State private var dllClients: DLLClients?
+    @State private var flarialRelease: FlarialRelease?
+    /// the mod loader the player looked at last on this page; the build's own one until then
+    @State private var chosenLoader: String?
     // LeviLamina's version picker: the releases for this build, the one chosen to install, a switch to confirm
     @State private var leviVersions: LeviLaminaVersions?
     @State private var leviChoice: String?
@@ -178,14 +188,27 @@ struct EnhancementsView: View {
     private var loadKey: String { context + "|\(model.busy)|\(retry)|\(statusRefresh)" }
     private var leviKey: String { context + "|\(model.busy)|\(retry)|\(selectedID == "levilamina")" }
     private var clientsKey: String { context + "|\(model.busy)|\(retry)|\(selectedID == "dll-injection")" }
+    private var flarialKey: String { context + "|\(model.busy)|\(retry)|\(selectedID == "flarial")" }
     private var canChange: Bool { model.canOperate && model.selectedBuild != nil && snapshot != nil }
 
     private let previewSnapshot: EnhancementSnapshot?
     @State private var selectedID = "levilamina"
-    private let identifiers = ["levilamina", "betterrtx", "vanillartx-tuner", "dll-injection"]
-    init(previewSnapshot: EnhancementSnapshot? = nil) {
+    private let identifiers = ["mod-loader", "betterrtx", "vanillartx-tuner", "dll-injection"]
+    /// the choices behind the Mod Loader tile; one is on at a time (launcher_enhancements.LOADERS)
+    private static let loaders = ["levilamina", "flarial"]
+    private var loaderSelected: Bool { Self.loaders.contains(selectedID) }
+    private func loaderAvailable(_ id: String) -> Bool { snapshot?.items.first { $0.id == id }?.canInstall != false }
+    /// the loader this build launches with: the installed one that is on, else an installed one, else LeviLamina (or
+    /// Flarial on a build no LeviLamina release supports)
+    private var activeLoader: String {
+        let installed = Self.loaders.filter { id in snapshot?.items.contains { $0.id == id && $0.installed } == true }
+        return installed.first { id in snapshot?.items.first { $0.id == id }?.enabled != false } ?? installed.first
+            ?? (loaderAvailable("levilamina") || !loaderAvailable("flarial") ? "levilamina" : "flarial")
+    }
+    init(previewSnapshot: EnhancementSnapshot? = nil, loader: String? = nil) {
         self.previewSnapshot = previewSnapshot
         _snapshot = State(initialValue: previewSnapshot)
+        if let loader { _selectedID = State(initialValue: loader); _chosenLoader = State(initialValue: loader) }
     }
     private var selected: EnhancementSnapshot.Item? { snapshot?.items.first { $0.id == selectedID } }
 
@@ -249,6 +272,7 @@ struct EnhancementsView: View {
                 try Task.checkCancellation()
                 guard current == context else { return }
                 snapshot = next
+                if loaderSelected, chosenLoader == nil { selectedID = activeLoader }
                 if !next.packs.contains(where: { $0.id == pack }) { pack = next.packs.first?.id ?? "" }
             } catch {
                 guard !Task.isCancelled, current == context else { return }
@@ -289,7 +313,23 @@ struct EnhancementsView: View {
                 dllClients = nil
             }
         }
-        .onChange(of: context) { snapshot = nil; removing = nil; pack = ""; fog = 1; emissivity = 1; roughness = 1; leviVersions = nil; leviChoice = nil; dllClients = nil }
+        .task(id: flarialKey) {
+            // Flarial's newest signed release, asked for at most hourly
+            guard previewSnapshot == nil, !model.busy, model.selectedBuild != nil, selectedID == "flarial" else { return }
+            let current = context
+            do {
+                let next = try await model.request(["enhancement-flarial-check", "--game-dir", model.selectedPath], as: FlarialRelease.self)
+                try Task.checkCancellation()
+                guard current == context else { return }
+                // a newer release than the status knew: read it again
+                if next.sequence != flarialRelease?.sequence { statusRefresh += 1 }
+                flarialRelease = next
+            } catch {
+                guard !Task.isCancelled, current == context else { return }
+                flarialRelease = nil
+            }
+        }
+        .onChange(of: context) { chosenLoader = nil; snapshot = nil; removing = nil; pack = ""; fog = 1; emissivity = 1; roughness = 1; leviVersions = nil; leviChoice = nil; dllClients = nil }
         .confirmationDialog("Switch LeviLamina to \(switchingLevi ?? "")?", isPresented: Binding(get: { switchingLevi != nil }, set: { if !$0 { switchingLevi = nil } })) {
             if let version = switchingLevi {
                 Button(L(leviIsNewer(version) ? "Upgrade" : "Downgrade")) { installLevi(version, replace: true) }
@@ -342,7 +382,9 @@ struct EnhancementsView: View {
 
     private func title(_ id: String) -> String {
         switch id {
+        case "mod-loader": "Mod Loader"
         case "levilamina": "LeviLamina"
+        case "flarial": "Flarial"
         case "betterrtx": "BetterRTX"
         case "dll-injection": "DLL Injection"
         default: "Vanilla RTX Tuner"
@@ -351,43 +393,50 @@ struct EnhancementsView: View {
     private func detail(_ id: String) -> String {
         switch id {
         case "levilamina": "An experimental client mod loader for native Bedrock mods. Installs the loader and its matching dependencies. Requires a supported Release build; compatibility under Wine may vary."
+        case "flarial": "Flarial Client adds modules, a HUD and cosmetics to Minecraft. It’s downloaded from flarial.xyz, checked against Flarial’s signature, and loaded once Minecraft is running; the game files stay untouched. It’s a separate project with its own terms, and Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods."
         case "dll-injection": "Load your own 64-bit Windows DLLs into Minecraft once it’s running, in the order listed. Separate from LeviLamina: nothing is patched, and the game files stay untouched. Each DLL is copied into this profile for this build. A DLL runs with full access to the game, so only add DLLs you trust; some servers don’t allow client modifications."
         case "betterrtx": "Give ray tracing a new look. Download a preset from BetterRTX, then install its .rtpack file for this build. Choose a preset made for your Minecraft version."
         default: "Native controls for fog distance, emissivity and roughness in compatible RTX packs. Changes are backed up and each pass starts from the original. This provides a focused set of tuning tools; the Windows Vanilla RTX App has additional features."
         }
     }
     private func website(_ id: String) -> URL {
-        URL(string: id == "levilamina" ? "https://docs.levimc.org/LeviLamina/user_guides/install_on_client/" : id == "betterrtx" ? "https://bedrock.graphics/install/" : "https://github.com/Vanilla-RTX/Vanilla-RTX-App")!
+        URL(string: id == "flarial" ? "https://flarial.xyz/" : id == "levilamina" ? "https://docs.levimc.org/LeviLamina/user_guides/install_on_client/" : id == "betterrtx" ? "https://bedrock.graphics/install/" : "https://github.com/Vanilla-RTX/Vanilla-RTX-App")!
     }
     private func summary(_ id: String) -> String {
         switch id {
-        case "levilamina": "Client mod loader"
+        case "mod-loader": "LeviLamina or Flarial"
         case "betterrtx": "Ray tracing shader presets"
         case "dll-injection": "Load your own .dll mods"
         default: "Fog, emissivity & roughness controls"
         }
     }
     private func symbol(_ id: String) -> String {
-        id == "levilamina" ? "puzzlepiece.extension" : id == "betterrtx" ? "sun.max" : id == "dll-injection" ? "syringe" : "slider.horizontal.3"
+        id == "mod-loader" || Self.loaders.contains(id) ? "puzzlepiece.extension" : id == "betterrtx" ? "sun.max" : id == "dll-injection" ? "syringe" : "slider.horizontal.3"
     }
     /// an enhancement as one of three side-by-side tiles
-    private func libraryRow(_ id: String) -> some View {
+    private func libraryRow(_ tile: String) -> some View {
+        // the Mod Loader tile stands for the loader this build launches with
+        let id = tile == "mod-loader" ? activeLoader : tile
         let injection = id == "dll-injection" ? snapshot?.dllInjection : nil
         let item = injection.map { EnhancementSnapshot.Item(id: id, installed: !$0.dlls.isEmpty, version: nil, detail: nil, canInstall: true, enabled: $0.enabled) }
             ?? snapshot?.items.first { $0.id == id }
-        let active = selectedID == id
+        let active = tile == "mod-loader" ? loaderSelected : selectedID == id
+        let working = model.busy && (tile == "mod-loader" ? Self.loaders.contains(operationID ?? "") : operationID == id)
+        let name = tile == "mod-loader" && item?.installed == true ? title(id).uppercased() + " · " : ""
         // UNAVAILABLE: this build can't take it (LeviLamina is made for one Minecraft version), with what to do about it
-        let state = operationID == id && model.busy ? "WORKING" : item == nil && model.selectedBuild != nil && message == nil ? "CHECKING" :
+        let state = working ? "WORKING" : item == nil && model.selectedBuild != nil && message == nil ? "CHECKING" :
             injection.map { $0.dlls.isEmpty ? "OPTIONAL" : "\($0.dlls.count) DLL\($0.dlls.count == 1 ? "" : "S")" + ($0.enabled ? "" : " · OFF") } ??
-            (item?.installed == true ? (item?.enabled == false ? "INSTALLED · OFF" : "INSTALLED") : item?.canInstall == false ? unavailable(item) : "OPTIONAL")
-        return Button { selectedID = id } label: {
+            (item?.installed == true ? name + (item?.enabled == false ? "OFF" : tile == "mod-loader" ? "ON" : "INSTALLED") :
+                // LeviLamina may not have this build while Flarial does
+                tile == "mod-loader" ? "OPTIONAL" : item?.canInstall == false ? unavailable(item) : "OPTIONAL")
+        return Button { selectedID = tile == "mod-loader" ? (chosenLoader ?? activeLoader) : id } label: {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Image(systemName: symbol(id)).font(.system(size: 17)).foregroundStyle(LauncherTheme.mint)
+                    Image(systemName: symbol(tile)).font(.system(size: 17)).foregroundStyle(LauncherTheme.mint)
                         .frame(width: 36, height: 36)
                         .background(LauncherTheme.text.opacity(0.035), in: RoundedRectangle(cornerRadius: LauncherLook.radius(10, 4)))
                     Spacer(minLength: 0)
-                    if operationID == id && model.busy {
+                    if working {
                         LauncherProgressRing(symbol: "", size: 16)
                     } else if active {
                         Image(systemName: "checkmark.circle.fill").font(.system(size: 14, weight: .semibold))
@@ -395,8 +444,8 @@ struct EnhancementsView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title(id)).font(.system(size: 13, weight: .bold)).lineLimit(1)
-                    Text(summary(id)).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
+                    Text(title(tile)).font(.system(size: 13, weight: .bold)).lineLimit(1)
+                    Text(summary(tile)).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -407,7 +456,7 @@ struct EnhancementsView: View {
                 .overlay(RoundedRectangle(cornerRadius: LauncherLook.radius(15, 4)).strokeBorder(active ? LauncherTheme.mint.opacity(0.4) : LauncherTheme.text.opacity(0.04)))
                 .contentShape(RoundedRectangle(cornerRadius: LauncherLook.radius(15, 4)))
         }.buttonStyle(.plain)
-            .accessibilityLabel(title(id) + ", " + (item?.installed == true ? "installed" : "optional"))
+            .accessibilityLabel(title(tile) + ", " + (item?.installed == true ? "installed" : "optional"))
             .accessibilityAddTraits(active ? .isSelected : [])
     }
     /// the installed build to switch to, for LeviLamina installed on another build of this profile and not usable here
@@ -565,8 +614,10 @@ struct EnhancementsView: View {
     }
     private var management: some View {
         LauncherPanel(title: "MANAGE ENHANCEMENT", badge: selected?.installed == true ? "Installed" : nil) {
+            if loaderSelected { loaderPicker }
             Text(title(selectedID)).font(.system(size: 17, weight: .semibold))
             LauncherNote(selectedID == "levilamina" ? "Load compatible Bedrock client mods. Each LeviLamina release is made for one Minecraft Release build." :
+                         selectedID == "flarial" ? "A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." :
                          selectedID == "betterrtx" ? "Install a .rtpack preset made for your Minecraft version." :
                          selectedID == "dll-injection" ? "Load 64-bit .dll mods into Minecraft after it starts. Works on any build." :
                          "Tune compatible resource packs with original files kept as backups.")
@@ -606,6 +657,7 @@ struct EnhancementsView: View {
                         }
                         modList
                     }
+                    if item.id == "flarial" { flarialControls(item) }
                     if item.id == "betterrtx" {
                         if let preset = item.preset { LauncherDetail(title: "Preset", value: preset) }
                         HStack(spacing: 8) {
@@ -655,7 +707,10 @@ struct EnhancementsView: View {
                     }.accessibilityHidden(true)
                 }.padding(.vertical, 3)
             }
-            if selectedID != "levilamina" && selectedID != "dll-injection" { graphicsRequirement }
+            if selectedID == "flarial" {
+                LauncherNote("Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods.")
+            }
+            if !loaderSelected && selectedID != "dll-injection" { graphicsRequirement }
             LauncherDivider()
             if selectedID == "levilamina" {
                 // LeviMC's catalogue of LeviLamina mods (linked from its client install guide); downloaded mods go in
@@ -666,11 +721,47 @@ struct EnhancementsView: View {
                 LauncherNote("Choose client mods made for LeviLamina \(snapshot?.items.first { $0.id == "levilamina" }?.version ?? "26.60"), then put them in the mods folder. Server plugins don’t run in the game client.")
             }
             if selectedID != "dll-injection" {
-                LauncherAction(title: selectedID == "betterrtx" ? "Browse presets" : "Project & help", symbol: "arrow.up.right") {
+                LauncherAction(title: selectedID == "betterrtx" ? "Browse presets" : selectedID == "flarial" ? "Flarial’s website" : "Project & help", symbol: "arrow.up.right") {
                     NSWorkspace.shared.open(website(selectedID))
                 }
             }
             LauncherDetails(title: "About this enhancement") { LauncherNote(detail(selectedID)) }
+        }
+    }
+    /// LeviLamina or Flarial: which one the panel shows, and which one this build uses
+    @ViewBuilder private var loaderPicker: some View {
+        HStack(spacing: 8) {
+            ForEach(Self.loaders, id: \.self) { id in
+                ModTab(title: title(id), selected: selectedID == id) { chosenLoader = id; selectedID = id }
+            }
+        }.accessibilityElement(children: .contain).accessibilityLabel("Mod Loader")
+        let on = Self.loaders.first { id in snapshot?.items.contains { $0.id == id && $0.installed && $0.enabled != false } == true }
+        if let on, on != selectedID {
+            LauncherNote("This build uses \(title(on)). Only one mod loader runs at a time, so turning on \(title(selectedID)) turns \(title(on)) off. It stays installed.")
+        } else {
+            LauncherNote("Choose a mod loader. Only one runs at a time.")
+        }
+    }
+    @ViewBuilder private func flarialControls(_ item: EnhancementSnapshot.Item) -> some View {
+        LauncherDetail(title: "Flarial", value: item.version.map { "Release \($0)" } ?? "Installed")
+        if let madeFor = item.madeFor { LauncherDetail(title: "Made for", value: "Minecraft " + madeFor) }
+        HStack(spacing: 8) {
+            if item.updateAvailable == true {
+                Button {
+                    guard canChange else { return }
+                    operationID = "flarial"; operationTitle = "Updating"
+                    model.run(["enhancement-install", "--game-dir", model.selectedPath, "--id", "flarial", "--replace"], label: "Updating Flarial")
+                } label: { Label("UPDATE", systemImage: "arrow.triangle.2.circlepath") }
+                    .buttonStyle(MintButtonStyle()).disabled(!canChange)
+            }
+            toggleButton(item)
+        }
+        if item.enabled == false {
+            LauncherNote("Flarial is off: this build launches without it.")
+        } else if let error = flarialRelease?.error {
+            LauncherNote("Couldn’t check for a newer Flarial (\(error))")
+        } else if snapshot?.dllInjection?.helperAvailable == false {
+            LauncherNote("The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial.")
         }
     }
     /// DLL Injection's controls: add, on/off, the delay after start, and the DLLs in load order
@@ -755,7 +846,7 @@ struct EnhancementsView: View {
         }
         LauncherNote("DLLs load in this order once Minecraft is running; Activity shows whether each one loaded. Only add DLLs you trust.")
     }
-    /// Get Latite, Get Flarial: each from its own release page, or its update once that page has a newer DLL
+    /// Get Latite, from its own release page, or its update once that page has a newer DLL
     @ViewBuilder private func dllClientButtons(_ clients: [DLLClients.Client]) -> some View {
         if !(operationID == "dll-injection" && model.busy) {
             HStack(spacing: 8) {
@@ -782,7 +873,7 @@ struct EnhancementsView: View {
         }
         ForEach(clients.compactMap(\.warning), id: \.self) { LauncherNote($0) }
         LauncherNote("Downloaded from the client’s own GitHub releases or website. Blockintosh doesn’t host or change them. Some servers don’t allow client mods.")
-        LauncherNote("Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet.")
+        LauncherNote("Flarial moved to Mod Loader.")
     }
     private func dllOperation(_ arguments: [String], title: String) {
         guard canChange else { return }

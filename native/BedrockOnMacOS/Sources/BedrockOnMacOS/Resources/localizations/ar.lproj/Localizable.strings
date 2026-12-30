@@ -422,7 +422,6 @@
 "Classic launcher" = "المشغّل الكلاسيكي";
 "Clear" = "مسح";
 "Clear search" = "مسح البحث";
-"Client mod loader" = "محمل تعديلات العميل";
 "Close" = "إغلاق";
 "Close Minecraft and finish the current launcher operation before importing content." = "أغلق لعبة Minecraft وأكمل العملية الجارية في المشغل قبل استيراد المحتوى.";
 "Close Minecraft before changing saves." = "أغلق لعبة Minecraft قبل تغيير ملفات الحفظ.";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "أكمل عملية تسجيل الدخول باستخدام حساب Microsoft";
 "Fix Screen Recording permission" = "إصلاح إذن تسجيل الشاشة";
 "Fix permission" = "تصحيح الأذونات";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "يتطلب كل من Flarial v3 والإصدار التجريبي تسجيل الدخول عبر مشغل Flarial الخاص، لذا فهما غير متاحين هنا حتى الآن.";
 "Fog distance" = "مسافة الرؤية في الضباب";
 "Fog, emissivity & roughness controls" = "ضوابط الضباب والانبعاثية والخشونة";
 "Folder" = "مجلد";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "تم التثبيت من";
 "INSTALLED MODS" = "التعديلات المثبتة";
 "INSTALLED PACKS" = "الحزم المثبتة";
-"INSTALLED · OFF" = "مثبت · معطل";
 "INSTALLING IPSW" = "تثبيت ملف IPSW";
 "INSTALLING…" = "جاري التثبيت…";
 "IT" = "تكنولوجيا المعلومات";
@@ -2060,3 +2057,20 @@
 "” folder there." = "المجلد \"\" الموجود هناك.";
 "” from Blockintosh?" = "\"من Blockintosh؟\"";
 "ⓘ More about this" = "ⓘ المزيد عن هذا الموضوع";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "تعديل لمينكفارت يحتوي على الوحدات، وشاشة عرض (HUD)، والمستلزمات التجميلية. يتم تصميم كل إصدار لنوع واحد من نسخة ماينكفارت.";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh ليس شريكًا رسميًا لـ Flarial. بعض الخوادم لا تسمح بتعديلات العميل.";
+"Choose a mod loader. Only one runs at a time." = "اختر محمل التعديلات. يعمل واحد فقط في وقت واحد.";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial متوقف: هذا البناء يبدأ بدونها.";
+"Flarial moved to Mod Loader." = "انتقل Flarial إلى قسم Mod Loader.";
+"Flarial’s website" = "موقع Flarial الإلكتروني";
+"LeviLamina or Flarial" = "LeviLamina أو Flarial";
+"Made for" = "مُعدّ لـ";
+"Mod Loader" = "Mod Loader";
+"OFF" = "متوقف";
+"ON" = "مفعّل";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "مساعد الحقن مفقود من هذا التجميع من Blockintosh. أعد تثبيت Blockintosh لاستخدام Flarial.";
+"UPDATE" = "تحديث";
+"Updating" = "جارٍ التحديث";
+"Updating Flarial" = "جارٍ تحديث Flarial";
+"enhancement-flarial-check" = "enhancement-flarial-check";

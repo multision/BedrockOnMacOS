@@ -422,7 +422,6 @@
 "Classic launcher" = "क्लासिक लॉन्चर";
 "Clear" = "स्पष्ट";
 "Clear search" = "स्पष्ट खोज";
-"Client mod loader" = "क्लाइंट मोड लोडर";
 "Close" = "बंद करें";
 "Close Minecraft and finish the current launcher operation before importing content." = "Minecraft बंद करें और सामग्री आयात करने से पहले वर्तमान लॉन्चर ऑपरेशन समाप्त करें।";
 "Close Minecraft before changing saves." = "बदलने से पहले Minecraft बंद करें।";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "Microsoft के साथ साइन इन करें";
 "Fix Screen Recording permission" = "स्क्रीन रिकॉर्डिंग अनुमति को ठीक करें";
 "Fix permission" = "अनुमति को ठीक करें";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Flarial v3 और बीटा को Flarial के अपने लॉन्चर के माध्यम से साइन-इन की आवश्यकता होती है, इसलिए वे अभी तक यहां उपलब्ध नहीं हैं।";
 "Fog distance" = "Fog दूरी";
 "Fog, emissivity & roughness controls" = "कोहरा, emissivity और खुरदरापन नियंत्रण";
 "Folder" = "फ़ोल्डर";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "से स्थापित";
 "INSTALLED MODS" = "INSTALLED MODS";
 "INSTALLED PACKS" = "INSTALLED PACKS";
-"INSTALLED · OFF" = "INSTALLED";
 "INSTALLING IPSW" = "स्थापना IPSW";
 "INSTALLING…" = "स्थापना...";
 "IT" = "आईटी";
@@ -2060,3 +2057,20 @@
 "” folder there." = "” वहाँ फ़ोल्डर।";
 "” from Blockintosh?" = "\"ब्लॉकिंटोश से\"?";
 "ⓘ More about this" = "इसके बारे में";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "मॉड्यूल्स, एक HUD और कॉस्मेटिक्स के साथ एक माइनक्राफ्ट मॉड। प्रत्येक रिलीज़ एक माइनक्राफ्ट संस्करण के लिए बनाई गई है।";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh Flarial का आधिकारिक भागीदार नहीं है। कुछ सर्वर क्लाइंट मॉड की अनुमति नहीं देते हैं।";
+"Choose a mod loader. Only one runs at a time." = "एक मॉड लोडर चुनें। केवल एक एक समय में चलता है।";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial बंद है: यह बिल्ड इसके बिना लॉन्च होता है।";
+"Flarial moved to Mod Loader." = "Flarial अब Mod Loader में है।";
+"Flarial’s website" = "Flarial की वेबसाइट";
+"LeviLamina or Flarial" = "LeviLamina या Flarial";
+"Made for" = "इसके लिए बना";
+"Mod Loader" = "Mod Loader";
+"OFF" = "बंद";
+"ON" = "चालू";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "इस Blockintosh बिल्ड में इंजेक्टर हेल्पर गायब है। Flarial का उपयोग करने के लिए Blockintosh को पुनः स्थापित करें।";
+"UPDATE" = "अपडेट करें";
+"Updating" = "अपडेट हो रहा है";
+"Updating Flarial" = "Flarial अपडेट हो रहा है";
+"enhancement-flarial-check" = "enhancement-flarial-check";

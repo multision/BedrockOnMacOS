@@ -81,6 +81,26 @@ import SwiftUI
             try bitmap.representation(using: .png, properties: [:])!.write(to: output.appendingPathComponent(name + ".png"))
         }
 
+        // Mod Loader: LeviLamina or Flarial, one on at a time
+        func snapshot(levi: String, flarial: String) throws -> EnhancementSnapshot {
+            try JSONDecoder().decode(EnhancementSnapshot.self, from: Data("""
+            {"packs": [], "mods": [], "dllInjection": {"enabled": false, "delaySeconds": 10, "dlls": [], "helperAvailable": true},
+             "items": [{"id": "levilamina", \(levi)}, {"id": "flarial", \(flarial)},
+                       {"id": "betterrtx", "installed": false, "canInstall": true},
+                       {"id": "vanillartx-tuner", "installed": false, "canInstall": true}]}
+            """.utf8))
+        }
+        let none = #""installed": false, "canInstall": true"#
+        let both = try snapshot(levi: #""installed": true, "canInstall": true, "version": "26.60.14", "enabled": false"#,
+                                flarial: #""installed": true, "canInstall": true, "version": "3", "enabled": true, "madeFor": "1.26.7x", "updateAvailable": true"#)
+        for classic in [false, true] {
+            let look = classic ? "-classic" : "-new"
+            try await render("loader-flarial-install" + look, classic: classic, EnhancementsView(previewSnapshot: try snapshot(levi: none, flarial: none), loader: "flarial"), width: 1100, height: 760)
+            try await render("loader-flarial-on" + look, classic: classic, EnhancementsView(previewSnapshot: both, loader: "flarial"), width: 1100, height: 760)
+            try await render("loader-levilamina-off" + look, classic: classic, EnhancementsView(previewSnapshot: both, loader: "levilamina"), width: 1100, height: 760)
+        }
+        if CommandLine.arguments.contains("--loader") { print("Rendered to " + output.path); return }
+
         let library = ScrollView {
             LeviModLibrary(loaderInstalled: true, canChange: true, retry: 0, install: { _ in }, switchLoader: { _ in }).padding(24)
         }

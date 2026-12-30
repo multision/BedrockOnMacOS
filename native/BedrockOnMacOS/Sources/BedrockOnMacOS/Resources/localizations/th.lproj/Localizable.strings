@@ -422,7 +422,6 @@
 "Classic launcher" = "ตัวเรียกใช้แบบคลาสสิก";
 "Clear" = "ล้าง";
 "Clear search" = "ล้างการค้นหา";
-"Client mod loader" = "ตัวโหลดลูกข่ายName";
 "Close" = "ปิด";
 "Close Minecraft and finish the current launcher operation before importing content." = "ปิดเหมืองแร่และเสร็จสิ้นปฏิบัติการยิงวัตถุปัจจุบัน ก่อนที่จะนําเข้าเนื้อหา";
 "Close Minecraft before changing saves." = "ปิดเหมือง ก่อนที่จะเปลี่ยนบันทึก";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "การเซ็นเสร็จสิ้นด้วยไมโครซอฟท์";
 "Fix Screen Recording permission" = "อนุญาตให้ทําการบันทึกหน้าจอ";
 "Fix permission" = "สิทธิ์ในการแก้ไข";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "แฟลียล วี 3 และ เบต้า ต้องเซ็นผ่านเครื่องยิงธนูของแฟลราล จึงยังหาไม่ได้ที่นี่";
 "Fog distance" = "ระยะทาง fog";
 "Fog, emissivity & roughness controls" = "Fog, ความทึบแสงและการควบคุมความหยาบ";
 "Folder" = "โฟลเดอร์";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "หลุด พ้น จาก การ เป็น ทาส";
 "INSTALLED MODS" = "เงิน ที่ ถูก ขโมย มา";
 "INSTALLED PACKS" = "กรง ป้องกัน";
-"INSTALLED · OFF" = "ไม่สนใจ";
 "INSTALLING IPSW" = "โรค ข้อ อักเสบ เรื้อรัง";
 "INSTALLING…" = "ขัดขวาง...";
 "IT" = "มัน";
@@ -2060,3 +2057,20 @@
 "” folder there." = "” ที่ นั่น.";
 "” from Blockintosh?" = "” จาก บล็อก อิน โทช หรือ?";
 "ⓘ More about this" = "ฉันสนใจเรื่องนี้มากกว่า";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "ม็อด Minecraft พร้อมโมดูล HUD และเครื่องแต่งกาย แต่ละรุ่นถูกสร้างมาสำหรับเวอร์ชัน Minecraft เวอร์ชันเดียวเท่านั้น";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh ไม่ใช่พันธมิตรอย่างเป็นทางการของ Flarial เซิร์ฟเวอร์บางตัวไม่อนุญาตให้ผู้ใช้ทำการแก้ไขโมดสำหรับลูกค้า";
+"Choose a mod loader. Only one runs at a time." = "เลือกตัวโหลดโมดเท่านั้น จะเปิดใช้งานได้เพียงตัวเดียวในเวลาเดียวกัน";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial ปิดใช้งาน: การอัปเดตนี้จะเปิดใช้งานโดยไม่มีมัน";
+"Flarial moved to Mod Loader." = "Flarial ย้ายไปอยู่ใน Mod Loader แล้ว";
+"Flarial’s website" = "เว็บไซต์ของ Flarial";
+"LeviLamina or Flarial" = "LeviLamina หรือ Flarial";
+"Made for" = "สร้างมาสำหรับ";
+"Mod Loader" = "Mod Loader";
+"OFF" = "ปิด";
+"ON" = "เปิด";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "ตัวช่วยอินเจกเตอร์หายไปจากเวอร์ชันบล็อกintosh นี้ โปรดติดตั้ง Blockintosh ใหม่เพื่อใช้ Flarial.";
+"UPDATE" = "อัปเดต";
+"Updating" = "กำลังอัปเดต";
+"Updating Flarial" = "อัปเดต Flarial";
+"enhancement-flarial-check" = "enhancement-flarial-check";

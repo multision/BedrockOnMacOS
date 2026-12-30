@@ -422,7 +422,6 @@
 "Classic launcher" = "Lansator clasic";
 "Clear" = "Șterge";
 "Clear search" = "Șterge căutarea";
-"Client mod loader" = "Încărcător de moduri pentru client";
 "Close" = "Închide";
 "Close Minecraft and finish the current launcher operation before importing content." = "Închideți Minecraft și finalizați operațiunea curentă a programului de lansare înainte de a importa conținutul.";
 "Close Minecraft before changing saves." = "Închideți Minecraft înainte de a schimba fișierele de salvare.";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "Finalizează autentificarea cu Microsoft";
 "Fix Screen Recording permission" = "Remedierea problemei legate de permisiunea de înregistrare a ecranului";
 "Fix permission" = "Corectează permisiunile";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Versiunile Flarial v3 și beta necesită autentificare prin intermediul programului de lansare propriu al Flarial, așa că nu sunt încă disponibile aici.";
 "Fog distance" = "Distanța de vizibilitate în ceață";
 "Fog, emissivity & roughness controls" = "Controlul ceții, al emisivității și al rugozității";
 "Folder" = "Dosar";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "INSTALAT DE LA";
 "INSTALLED MODS" = "MODURI INSTALATE";
 "INSTALLED PACKS" = "PACKETE INSTALATE";
-"INSTALLED · OFF" = "INSTALAT · OPRIT";
 "INSTALLING IPSW" = "INSTALAREA FIȘIERULUI IPSW";
 "INSTALLING…" = "SE INSTALEAZĂ…";
 "IT" = "IT";
@@ -2060,3 +2057,20 @@
 "” folder there." = "„” din acel folder.";
 "” from Blockintosh?" = "” de la Blockintosh?";
 "ⓘ More about this" = "ⓘ Mai multe informații despre acest subiect";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "Un mod Minecraft cu module, HUD și elemente cosmetice. Fiecare versiune este creată pentru o singură versiune Minecraft.";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh nu este partener oficial al Flarial. Unele servere nu permit moduri de client.";
+"Choose a mod loader. Only one runs at a time." = "Alege un mod loader. Rulează doar unul la un moment dat.";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial este oprit: acest build pornește fără el.";
+"Flarial moved to Mod Loader." = "Flarial se află acum în Mod Loader.";
+"Flarial’s website" = "Site-ul Flarial";
+"LeviLamina or Flarial" = "LeviLamina sau Flarial";
+"Made for" = "Creat pentru";
+"Mod Loader" = "Mod Loader";
+"OFF" = "OPRIT";
+"ON" = "PORNIT";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "Programul ajutător de injectare lipsește din acest build Blockintosh. Reinstalează Blockintosh pentru a folosi Flarial.";
+"UPDATE" = "ACTUALIZEAZĂ";
+"Updating" = "Se actualizează";
+"Updating Flarial" = "Se actualizează Flarial";
+"enhancement-flarial-check" = "enhancement-flarial-check";

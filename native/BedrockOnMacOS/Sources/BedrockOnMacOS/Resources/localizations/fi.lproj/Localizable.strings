@@ -422,7 +422,6 @@
 "Classic launcher" = "Klassinen käynnistysohjelma";
 "Clear" = "Tyhjennä";
 "Clear search" = "Tyhjennä haku";
-"Client mod loader" = "Asiakkaan mod-lataaja";
 "Close" = "Sulje";
 "Close Minecraft and finish the current launcher operation before importing content." = "Sulje Minecraft ja saat nykyisen käynnistysohjelman toiminnon päätökseen ennen sisällön tuomista.";
 "Close Minecraft before changing saves." = "Sulje Minecraft ennen tallennustiedostojen vaihtamista.";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "Viimeistele kirjautuminen Microsoftin avulla";
 "Fix Screen Recording permission" = "Korjaa näytön tallennusoikeus";
 "Fix permission" = "Korjaa käyttöoikeudet";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Flarial v3 ja beta-versio edellyttävät kirjautumista Flarialin oman käynnistysohjelman kautta, joten ne eivät ole vielä saatavilla täällä.";
 "Fog distance" = "Näkyvyys sumussa";
 "Fog, emissivity & roughness controls" = "Sumun, emissiivisyyden ja pinnan karheuden säätö";
 "Folder" = "Kansio";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "ASENNETTU KOHTEESTA";
 "INSTALLED MODS" = "ASENNETUT MODIT";
 "INSTALLED PACKS" = "ASENNETUT PAKETIT";
-"INSTALLED · OFF" = "ASENNETTU · POIS PÄÄLTÄ";
 "INSTALLING IPSW" = "IPSW:n asennus";
 "INSTALLING…" = "ASENNUS KÄYNNISSÄ…";
 "IT" = "IT";
@@ -2060,3 +2057,20 @@
 "” folder there." = "” -kansiossa.";
 "” from Blockintosh?" = "” Blockintoshilta?";
 "ⓘ More about this" = "ⓘ Lisätietoja tästä";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "Minecraft-modi moduuleilla, HUD:lla ja kosmetiikalla. Jokainen julkaisu on tehty yhtä Minecraft-versiota varten.";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh ei ole Flarialin virallinen kumppani. Jotkut palvelimet eivät salli asiakasmuokkauksia.";
+"Choose a mod loader. Only one runs at a time." = "Valitse modilataaja. Vain yksi toimii kerrallaan.";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial on pois käytöstä: tämä versio käynnistyy ilman sitä.";
+"Flarial moved to Mod Loader." = "Flarial löytyy nyt kohdasta Mod Loader.";
+"Flarial’s website" = "Flarialin verkkosivusto";
+"LeviLamina or Flarial" = "LeviLamina tai Flarial";
+"Made for" = "Tehty versiolle";
+"Mod Loader" = "Mod Loader";
+"OFF" = "POIS";
+"ON" = "PÄÄLLÄ";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "Injektoijan apuri puuttuu tästä Blockintosh-asennuksesta. Asenna Blockintosh uudelleen käyttääksesi Flarialia.";
+"UPDATE" = "PÄIVITÄ";
+"Updating" = "Päivitetään";
+"Updating Flarial" = "Flarialin päivitys";
+"enhancement-flarial-check" = "enhancement-flarial-check";

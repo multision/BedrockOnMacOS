@@ -422,7 +422,6 @@
 "Classic launcher" = "Класически стартер";
 "Clear" = "Изчисти";
 "Clear search" = "Изчистване на търсенето";
-"Client mod loader" = "Модификационен зарядно устройство за клиента";
 "Close" = "Затвори";
 "Close Minecraft and finish the current launcher operation before importing content." = "Затворете Minecraft и приключете текущата операция на стартиращия модул, преди да импортирате съдържание.";
 "Close Minecraft before changing saves." = "Затворете Minecraft, преди да промените запаметените файлове.";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "Завършете влизането с Microsoft";
 "Fix Screen Recording permission" = "Поправяне на разрешението за запис на екрана";
 "Fix permission" = "Поправка на правата за достъп";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Flarial v3 и бета версията изискват влизане в системата чрез собствения стартиращ модул на Flarial, затова все още не са достъпни тук.";
 "Fog distance" = "Видимост при мъгла";
 "Fog, emissivity & roughness controls" = "Регулиране на мъглата, емисионния коефициент и грапавостта";
 "Folder" = "Папка";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "ИНСТАЛИРАНО ОТ";
 "INSTALLED MODS" = "ИНСТАЛИРАНИ МОДИФИКАЦИИ";
 "INSTALLED PACKS" = "ИНСТАЛИРАНИ ПАКЕТИ";
-"INSTALLED · OFF" = "ИНСТАЛИРАНО · ИЗКЛЮЧЕНО";
 "INSTALLING IPSW" = "ИНСТАЛИРАНЕ НА IPSW";
 "INSTALLING…" = "ИНСТАЛИРАНЕ…";
 "IT" = "ИТ";
@@ -2060,3 +2057,20 @@
 "” folder there." = "„“ папката там.";
 "” from Blockintosh?" = "„от Blockintosh?“";
 "ⓘ More about this" = "ⓘ Повече за това";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "Мод за Minecraft с модули, HUD и козметика. Всяко издание е създадено за една версия на Minecraft.";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh не е официален партньор на Flarial. Някои сървъри не разрешават клиентски модове.";
+"Choose a mod loader. Only one runs at a time." = "Изберете mod loader. Само един работи в даден момент.";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial е изключен: тази компилация се стартира без него.";
+"Flarial moved to Mod Loader." = "Flarial вече е в Mod Loader.";
+"Flarial’s website" = "Уебсайт на Flarial";
+"LeviLamina or Flarial" = "LeviLamina или Flarial";
+"Made for" = "Създадено за";
+"Mod Loader" = "Mod Loader";
+"OFF" = "ИЗКЛ.";
+"ON" = "ВКЛ.";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "Помощната програма за инжектиране липсва в тази компилация на Blockintosh. Преинсталирайте Blockintosh, за да използвате Flarial.";
+"UPDATE" = "АКТУАЛИЗИРАНЕ";
+"Updating" = "Актуализиране";
+"Updating Flarial" = "Актуализиране на Flarial";
+"enhancement-flarial-check" = "enhancement-flarial-check";

@@ -422,7 +422,6 @@
 "Classic launcher" = "クラシックランチャー";
 "Clear" = "クリア";
 "Clear search" = "検索をクリア";
-"Client mod loader" = "クライアント用MODローダー";
 "Close" = "閉じる";
 "Close Minecraft and finish the current launcher operation before importing content." = "コンテンツをインポートする前に、Minecraftを終了し、ランチャーの現在の処理を完了させてください。";
 "Close Minecraft before changing saves." = "セーブデータを変更する前に、Minecraftを終了してください。";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "Microsoftでのサインインを完了してください";
 "Fix Screen Recording permission" = "画面録画の権限を修正する";
 "Fix permission" = "権限を修正する";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Flarial v3 およびベータ版は、Flarial 独自のランチャーを介してサインインする必要があるため、現時点ではこちらではご利用いただけません。";
 "Fog distance" = "視程";
 "Fog, emissivity & roughness controls" = "霧、放射率、および粗さの制御";
 "Folder" = "フォルダ";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "インストール元";
 "INSTALLED MODS" = "インストール済みのMOD";
 "INSTALLED PACKS" = "インストール済みのパック";
-"INSTALLED · OFF" = "インストール済み · オフ";
 "INSTALLING IPSW" = "IPSWのインストール";
 "INSTALLING…" = "インストール中…";
 "IT" = "IT";
@@ -2060,3 +2057,20 @@
 "” folder there." = "その中の「」フォルダ。";
 "” from Blockintosh?" = "「Blockintoshからのもの？」";
 "ⓘ More about this" = "ⓘ 詳細はこちら";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "モジュール、HUD、コスメティクスを備えたMinecraftのmodです。各リリースは1つのMinecraftバージョン向けに作成されています。";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "BlockintoshはFlarialの公式パートナーではありません。一部のサーバーではクライアントモッドが許可されていません。";
+"Choose a mod loader. Only one runs at a time." = "モッドローダーを選択してください。一度に1つしか実行できません。";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarialがオフになっています：このビルドはそれなしで起動します。";
+"Flarial moved to Mod Loader." = "Flarial は Mod Loader に移動しました。";
+"Flarial’s website" = "Flarial のウェブサイト";
+"LeviLamina or Flarial" = "LeviLaminaまたはFlarial";
+"Made for" = "対応バージョン";
+"Mod Loader" = "Mod Loader";
+"OFF" = "オフ";
+"ON" = "オン";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "このBlockintoshビルドにはインジェクターヘルパーが欠落しています。Flarialを使用するにはBlockintoshを再インストールしてください。";
+"UPDATE" = "アップデート";
+"Updating" = "アップデート中";
+"Updating Flarial" = "Flarial をアップデート中";
+"enhancement-flarial-check" = "enhancement-flarial-check";

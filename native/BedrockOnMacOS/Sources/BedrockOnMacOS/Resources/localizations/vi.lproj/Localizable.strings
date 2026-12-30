@@ -422,7 +422,6 @@
 "Classic launcher" = "Trình khởi chạy cổ điển";
 "Clear" = "& Xoá";
 "Clear search" = "Xoá tìm kiếm";
-"Client mod loader" = "Bộ tải trình khách";
 "Close" = "Đóng";
 "Close Minecraft and finish the current launcher operation before importing content." = "Đóng Minecraft và hoàn tất thao tác phóng hỏa tiễn hiện thời trước khi nhập nội dung.";
 "Close Minecraft before changing saves." = "Đóng mỏ trước khi đổi thùng.";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "Kết thúc việc ký với Microsoft";
 "Fix Screen Recording permission" = "Sửa sự cho phép thu màn hình";
 "Fix permission" = "Sửa quyền hạn";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Flarial v3 và beta cần một dấu hiệu thông qua bệ phóng tên lửa của Flarial, vì vậy họ chưa có mặt ở đây.";
 "Fog distance" = "Khoảng cách Sương mù";
 "Fog, emissivity & roughness controls" = "Sương mù, điều khiển độ hỗn độn và độ hỗn độn";
 "Folder" = "Thư mục";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "CÀI TỪ";
 "INSTALLED MODS" = "NHỮNG CÂU HỎI";
 "INSTALLED PACKS" = "NHỮNG CÂU CHUYỆN";
-"INSTALLED · OFF" = "CÀI TÂM TRONG TÂM";
 "INSTALLING IPSW" = "CÂU CHUYỆN";
 "INSTALLING…" = "Thật ngạc nhiên...";
 "IT" = "IT";
@@ -2060,3 +2057,20 @@
 "” folder there." = "ở đó có thư mục ”.";
 "” from Blockintosh?" = "Từ Blocktosh?";
 "ⓘ More about this" = "Tôi biết nhiều hơn về điều này.";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "Một bản mod Minecraft với các mô-đun, HUD và trang điểm. Mỗi phiên bản được tạo ra dành riêng cho một phiên bản Minecraft.";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh không phải là đối tác chính thức của Flarial. Một số máy chủ không cho phép người dùng chỉnh sửa máy chủ.";
+"Choose a mod loader. Only one runs at a time." = "Chọn một trình tải mod. Chỉ có một trình chạy cùng một lúc.";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial đã tắt: bản dựng này khởi chạy mà không có nó.";
+"Flarial moved to Mod Loader." = "Flarial hiện nằm trong Mod Loader.";
+"Flarial’s website" = "Trang web của Flarial";
+"LeviLamina or Flarial" = "LeviLamina hoặc Flarial";
+"Made for" = "Dành cho";
+"Mod Loader" = "Mod Loader";
+"OFF" = "TẮT";
+"ON" = "BẬT";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "Trình trợ giúp injector bị thiếu trong bản dựng Blockintosh này. Hãy cài đặt lại Blockintosh để sử dụng Flarial.";
+"UPDATE" = "CẬP NHẬT";
+"Updating" = "Đang cập nhật";
+"Updating Flarial" = "Cập nhật Flarial";
+"enhancement-flarial-check" = "enhancement-flarial-check";

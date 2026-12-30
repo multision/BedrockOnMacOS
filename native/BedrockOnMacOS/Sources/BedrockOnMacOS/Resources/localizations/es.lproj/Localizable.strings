@@ -422,7 +422,6 @@
 "Classic launcher" = "Iniciador clásico";
 "Clear" = "Borrar";
 "Clear search" = "Borrar búsqueda";
-"Client mod loader" = "Cargador de mods del cliente";
 "Close" = "Cerrar";
 "Close Minecraft and finish the current launcher operation before importing content." = "Cierra Minecraft y finaliza la operación actual del lanzador antes de importar contenido.";
 "Close Minecraft before changing saves." = "Cierra Minecraft antes de cambiar de partida guardada.";
@@ -624,7 +623,6 @@
 "Finish signing in with Microsoft" = "Finaliza el inicio de sesión con Microsoft";
 "Fix Screen Recording permission" = "Corregir el permiso de grabación de pantalla";
 "Fix permission" = "Corregir los permisos";
-"Flarial v3 and beta need a sign-in through Flarial’s own launcher, so they aren’t available here yet." = "Flarial v3 y la versión beta requieren iniciar sesión a través del propio lanzador de Flarial, por lo que aún no están disponibles aquí.";
 "Fog distance" = "Distancia de visibilidad con niebla";
 "Fog, emissivity & roughness controls" = "Controles de niebla, emisividad y rugosidad";
 "Folder" = "Carpeta";
@@ -736,7 +734,6 @@
 "INSTALLED FROM" = "INSTALADO DESDE";
 "INSTALLED MODS" = "MODS INSTALADOS";
 "INSTALLED PACKS" = "PAQUETES INSTALADOS";
-"INSTALLED · OFF" = "INSTALADO · APAGADO";
 "INSTALLING IPSW" = "INSTALACIÓN DEL ARCHIVO IPSW";
 "INSTALLING…" = "INSTALÁNDOSE…";
 "IT" = "TI";
@@ -2060,3 +2057,20 @@
 "” folder there." = "«» de ahí.";
 "” from Blockintosh?" = "» ¿De Blockintosh?";
 "ⓘ More about this" = "ⓘ Más información al respecto";
+"A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." = "Un mod de Minecraft con módulos, un HUD y cosméticos. Cada lanzamiento está diseñado para una sola versión de Minecraft.";
+"Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods." = "Blockintosh no es un socio oficial de Flarial. Algunos servidores no permiten modificaciones de clientes.";
+"Choose a mod loader. Only one runs at a time." = "Elige un cargador de mods. Solo uno funciona a la vez.";
+"Flarial" = "Flarial";
+"Flarial is off: this build launches without it." = "Flarial está desactivado: esta versión se lanza sin él.";
+"Flarial moved to Mod Loader." = "Flarial está ahora en Mod Loader.";
+"Flarial’s website" = "Sitio web de Flarial";
+"LeviLamina or Flarial" = "LeviLamina o Flarial";
+"Made for" = "Hecho para";
+"Mod Loader" = "Mod Loader";
+"OFF" = "DESACTIVADO";
+"ON" = "ACTIVADO";
+"The injector helper is missing from this Blockintosh build. Reinstall Blockintosh to use Flarial." = "El ayudante del inyector falta en esta versión de Blockintosh. Reinstala Blockintosh para usar Flarial.";
+"UPDATE" = "ACTUALIZAR";
+"Updating" = "Actualizando";
+"Updating Flarial" = "Actualización de Flarial";
+"enhancement-flarial-check" = "enhancement-flarial-check";

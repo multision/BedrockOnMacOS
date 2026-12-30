@@ -8,6 +8,36 @@ DirectX 12 is recommended. BetterRTX needs ray tracing and an activated RTX
 resource pack; the DirectX 11 DXMT fallback cannot run RTX shaders. Installing
 an enhancement does not change renderer, graphics preferences or pack activation.
 
+## Mod Loader
+
+The first tile is the build's mod loader: LeviLamina or Flarial. Both rewrite
+the running game, so one is on at a time. Installing or enabling one turns the
+other off; it stays installed, with its mods and settings
+(`launcher_enhancements.LOADERS`). A launch never loads both.
+
+## Flarial
+
+Blockintosh is not officially partnered with Flarial. `scripts/launcher_flarial.py`
+does what Flarial's own launcher does for public releases:
+
+1. It reads `cdn.flarial.xyz/launcher/v3/client/release.json` (`sequence`,
+   `sha256`, `signature`).
+2. It checks the Ed25519 signature over `flarial-v3-client-release-v1`, the
+   sequence and the SHA-256, each followed by a newline. The public key is
+   pinned in the script; it is the one in Flarial's own launcher. If Flarial
+   changes its key, installs are refused until the script has the new one.
+3. It downloads `<sha256>.dll` from the same folder and checks its SHA-256.
+4. It reads the DLL's `.mcver` section, four 16-bit numbers. `1, 26, 7, 1` is
+   read as Minecraft 1.26.70 to 1.26.79. A client for another version is refused.
+   The fourth number's meaning isn't documented, so it isn't used.
+
+A release older than one already seen is refused. The installed DLL is checked
+against its SHA-256 again at every launch, then loaded by DLL injection's helper
+once Minecraft runs, ahead of the player's own DLLs and with DLL Injection's
+"Load after start" delay (10 seconds unless changed). The page asks for a newer
+release at most once an hour (`flarial-release.json`) and offers Update; nothing
+updates by itself. Release builds only.
+
 ## LeviLamina
 
 Each LeviLamina release is made for one Minecraft build. Blockintosh keeps an
@@ -215,32 +245,29 @@ the game-host routing variables. It waits up to 240 seconds for
 on a remote thread. Activity shows one line per DLL (loaded, or why not); the
 helper is stopped when the game exits. A failed injection never stops the game.
 
-### Get Latite, Get Flarial
+### Get Latite
 
-`scripts/launcher_dll_clients.py` downloads two client DLLs from their own
-release pages and adds them through the same path as Add DLL…, recording where
-each came from (`source` in `settings.json`). Blockintosh hosts no copies.
+`scripts/launcher_dll_clients.py` downloads Latite from its own release page and
+adds it through the same path as Add DLL…, recording where it came from
+(`source` in `settings.json`). Blockintosh hosts no copy. It takes the latest
+release of github.com/LatiteClient/Latite (`Latite.dll`) and checks it against
+the SHA-256 digest GitHub publishes for the asset.
 
-- Latite: the latest release of github.com/LatiteClient/Latite (`Latite.dll`),
-  checked against the SHA-256 digest GitHub publishes for the asset.
-- Flarial Release: `cdn.flarial.xyz/dll/latest.dll`, checked against
-  `dll_hashes.json`'s `Release` hash, as Flarial's own launcher does.
-
-Only those URLs, and the GitHub asset storage a release download redirects to,
-are fetched; any other host or redirect is refused. A download whose hash
+Only that page, and the GitHub asset storage a release download redirects to,
+is fetched; any other host or redirect is refused. A download whose hash
 doesn't match is not installed. The page checks for updates at most once an
 hour (`dll-clients.json` in the launcher's data folder) and offers Update when
 the published hash differs from the installed DLL's.
 
-Each client says which Minecraft builds it supports: Flarial in
-`cdn.flarial.xyz/launcher/Versions.json` (`1.26.70` covers 1.26.70–1.26.79, as
-its launcher reads it), Latite through the `LatiteGetSupportedMinecraftVersion`
-export, read from the DLL without running it when its code has the shape
-Latite's releases have (`1.26.4x`). A build outside the list gets a warning;
-installing is never blocked. Flarial's beta and v3 need a signed-in Flarial
-account, whose token its launcher hands to the DLL, so they are not offered.
-Blueberry, Vesper and Onix are left out: no official public download for them
-was found.
+The Minecraft builds Latite supports come from its
+`LatiteGetSupportedMinecraftVersion` export, read from the DLL without running
+it when its code has the shape Latite's releases have (`1.26.4x`). A build
+outside the list gets a warning; installing is never blocked. Blueberry, Vesper
+and Onix are left out: no official public download for them was found.
+
+Build 85 also had Get Flarial here (`cdn.flarial.xyz/dll/latest.dll`). Where it
+is installed it keeps working and updating; installing Flarial as the mod loader
+takes it off the list.
 
 ### Client DLLs and DirectX 11
 

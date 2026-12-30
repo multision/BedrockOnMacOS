@@ -27,6 +27,7 @@ import launcher_levilamina as levilamina
 import launcher_levimc_mods as levimc_mods
 import launcher_dll_injection as dll_injection
 import launcher_dll_clients as dll_clients
+import launcher_flarial as flarial
 import launcher_metalsharp as metalsharp
 import launcher_fex_metalfx as fex_metalfx
 import launcher_fex_features as fex_features
@@ -488,7 +489,8 @@ def main():
                  'enhancement-enable', 'enhancement-mod-install', 'enhancement-mod-remove', 'enhancement-mod-candidates',
                  'enhancement-dll-add', 'enhancement-dll-remove', 'enhancement-dll-setting', 'enhancement-levilamina-versions',
                  'enhancement-mod-library', 'enhancement-mod-library-install',
-                 'enhancement-dll-client-catalogue', 'enhancement-dll-client-check-update', 'enhancement-dll-client-install'):
+                 'enhancement-dll-client-catalogue', 'enhancement-dll-client-check-update', 'enhancement-dll-client-install',
+                 'enhancement-flarial-check'):
         enhancement = commands.add_parser(name)
         enhancement.add_argument('--game-dir', type=Path, required=True)
         if name in ('enhancement-install', 'enhancement-remove', 'enhancement-enable'):
@@ -502,7 +504,7 @@ def main():
         if name == 'enhancement-install':
             enhancement.add_argument('--source', type=Path)
             enhancement.add_argument('--replace', action='store_true',
-                                     help='BetterRTX: another preset in place of the installed one; LeviLamina: another release in place of the installed one')
+                                     help='BetterRTX: another preset in place of the installed one; LeviLamina and Flarial: another release in place of the installed one')
             enhancement.add_argument('--loader-version', help='LeviLamina: the release to install (one that supports this build)')
         if name == 'enhancement-mod-library':
             enhancement.add_argument('--refresh', choices=('auto', 'force', 'never'), default='auto',
@@ -513,6 +515,9 @@ def main():
         if name == 'enhancement-levilamina-versions':
             enhancement.add_argument('--refresh', choices=('auto', 'force', 'never'), default='auto',
                                      help="check GitHub for new releases: when the index is older than six hours (auto)")
+        if name == 'enhancement-flarial-check':
+            enhancement.add_argument('--refresh', choices=('auto', 'force', 'never'), default='auto',
+                                     help='ask flarial.xyz again: when the last check is over an hour old (auto)')
         if name == 'enhancement-dll-add':
             enhancement.add_argument('--source', type=Path, required=True, help='A 64-bit Windows .dll')
         if name == 'enhancement-dll-client-install':
@@ -843,12 +848,15 @@ def main():
             raise RuntimeError('Select an installed Minecraft build first.')
         if args.command == 'enhancement-install' and args.id == 'levilamina' and selected_game['edition'] != 'release':
             raise RuntimeError('LeviLamina currently supports Release builds only.')
+        if args.command == 'enhancement-install' and args.id == 'flarial' and selected_game['edition'] != 'release':
+            raise RuntimeError('Flarial supports Release builds only.')
     if args.command == 'enhancements-status':
         snapshot = enhancements.status(prefix, game, selected_game['version'])
         snapshot['arkeDetected'] = arke_settings.detected(prefix, game)
         snapshot['dllInjection'] = dll_injection.status(prefix, game)
         if selected_game['edition'] != 'release':
             snapshot['items'][0].update(canInstall=False, detail='LeviLamina requires a supported Release build.')
+            next(i for i in snapshot['items'] if i['id'] == 'flarial').update(canInstall=False, detail='Flarial supports Release builds only.')
         print(json.dumps(snapshot))
     elif args.command == 'enhancement-mod-candidates':
         # recent mod zips in Downloads, where a browser saves them from levimc.org/mods
@@ -869,6 +877,10 @@ def main():
         receipt = enhancements.root_for(prefix, game, 'levilamina') / 'receipt.json'
         installed = enhancements.read_json(receipt).get('version') if receipt.is_file() and not receipt.is_symlink() else None
         print(json.dumps(levilamina.versions(index, selected_game['version'], installed, error)))
+    elif args.command == 'enhancement-flarial-check':
+        # Flarial's newest signed release (no operation lock: nothing in the profile changes)
+        release, error = flarial.check(args.refresh)
+        print(json.dumps({'sequence': release['sequence'] if release else None, 'error': error}))
     elif args.command in ('enhancement-dll-client-catalogue', 'enhancement-dll-client-check-update'):
         # Latite and Flarial for DLL injection: the catalogue reads the last check, check-update asks their release
         # pages (no operation lock: nothing in the profile changes)
