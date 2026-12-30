@@ -13,6 +13,9 @@ An experiment: `scripts/launcher_service.py`, one command at a time, in
 | `worlds` | `content.blood` |
 | the settings commands (`display-setting` to `uwp-setting`), `graphics-backend`, `profile-create`, `profile-rename`, `profile-recover` | `changes.blood`, `arguments.blood` |
 | `graphics` | `pacing.blood` |
+| `global-skins-list`, `global-skins-setting`, `global-skins-remove` | `skins.blood` |
+| `enhancement-folder`, `enhancement-enable`, `enhancement-mod-remove`, `enhancement-dll-setting`, `enhancement-dll-remove` | `enhancements.blood` |
+| `cache-clear` (not `shaders`), `clear-treatment-cache`, `remove-pack` | `removal.blood` |
 
 Every other command, and any case these don't cover, runs the Python service in
 this process's place with the same arguments. That includes errors, a build's

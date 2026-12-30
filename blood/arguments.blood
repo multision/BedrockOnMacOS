@@ -37,6 +37,18 @@ pub fn rules(command: str) -> Option<Vec<Rule>> {
         "graphics" => .Some([may("edition", editions), must("vsync", switch), must("fps", [])])
         "graphics-backend" => .Some([must("backend", ["d3dmetal", "d3dmetal-gptk3", "dxmt"])])
         "profile-create" | "profile-rename" => .Some([must("name", [])])
+        "global-skins-list" => .Some([])
+        "global-skins-remove" => .Some([must("pack", [])])
+        "global-skins-setting" => .Some([may("pack", []), may("enabled", switch), may("release", switch), may("preview", switch), may("touch-lru", switch)])
+        "enhancement-folder" => .Some([must("game-dir", [])])
+        "enhancement-enable" => .Some([must("game-dir", []), must("id", ["levilamina", "betterrtx", "vanillartx-tuner"]), must("enabled", switch)])
+        "enhancement-mod-remove" => .Some([must("game-dir", []), must("folder", [])])
+        "enhancement-dll-remove" => .Some([must("game-dir", []), must("dll", [])])
+        "enhancement-dll-setting" => .Some([must("game-dir", []), may("dll", []), may("enabled", switch), may("delay", ["0", "5", "10", "20", "30", "60"]),
+                                            may("dll-enabled", switch), may("directx11", switch)])
+        "remove-pack" => .Some([must("pack", []), must("edition", editions)])
+        "clear-treatment-cache" => .Some([must("edition", editions)])
+        "cache-clear" => .Some([must("kind", blockintosh.caches.kinds())])
         "profile-recover" => .Some([must("id", [])])
         _ => .None
     }

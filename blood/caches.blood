@@ -26,7 +26,7 @@ priv fn user_cache() -> Option<str> needs { std.sys.Fs, std.sys.Process } {
 }
 
 /// Finished treatment-cache backups. One still marked as moving is a recovery map and isn't a cache.
-priv fn treatment_backups(data: str) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+pub fn treatment_backups(data: str) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let out: Vec<str> = []
     let root = "$data/backups/treatment-cache"
     for profile in shown(root) {

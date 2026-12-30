@@ -27,7 +27,7 @@ priv fn require_plain(path: str, boundary: str) needs { std.sys.Fs } fails { blo
 }
 
 /// The profile folder and ID a prefix belongs to; none for a development prefix.
-priv fn context(data: str, prefix: str) -> Option<(str, str)> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+pub fn context(data: str, prefix: str) -> Option<(str, str)> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let name = blockintosh.files.name_of(prefix)
     let known = false
     for (engine, _) in blockintosh.places.engines() {

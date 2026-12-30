@@ -4,13 +4,13 @@ namespace blockintosh.changes
 
 priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
 
-priv struct Change { key: str, value: std.json.Value }
+pub struct Change { key: str, value: std.json.Value }
 
-priv fn flag(key: str, on: bool) -> Change { Change { key: key.clone(), value: blockintosh.json.flag(on) } }
+pub fn flag(key: str, on: bool) -> Change { Change { key: key.clone(), value: blockintosh.json.flag(on) } }
 priv fn word(key: str, value: str) -> Change { Change { key: key.clone(), value: blockintosh.json.text(value) } }
 
 /// A saved value as Python writes it back: numbers in Python's form.
-priv fn normal(v: std.json.Value) -> std.json.Value fails { blockintosh.json.Handoff } {
+pub fn normal(v: std.json.Value) -> std.json.Value fails { blockintosh.json.Handoff } {
     match v {
         .Number { .. } => std.json.Value.Number { value: std.json.Number { text: blockintosh.json.python_str(v)? } }
         .List { items } => {
@@ -24,7 +24,7 @@ priv fn normal(v: std.json.Value) -> std.json.Value fails { blockintosh.json.Han
 }
 
 /// `{**value, **changes}`: a changed key keeps its place, a new one goes last.
-priv fn merged(value: std.json.Value, changes: Vec<Change>) -> std.json.Value fails { blockintosh.json.Handoff } {
+pub fn merged(value: std.json.Value, changes: Vec<Change>) -> std.json.Value fails { blockintosh.json.Handoff } {
     let names: Vec<str> = []
     if value is .Object { keys, .. } { for i in 0..keys.len() { if !names.contains(keys[i]) { names.push(keys[i].clone()) } } }
     for change in changes { if !names.contains(change.key) { names.push(change.key.clone()) } }
@@ -199,8 +199,20 @@ priv fn renderer(p: blockintosh.places.Places, r: blockintosh.arguments.Request,
     "Graphics backend saved for this profile: $backend"
 }
 
+/// An object without one of its keys.
+pub fn without(value: std.json.Value, key: str) -> std.json.Value fails { blockintosh.json.Handoff } {
+    let out = std.json.object()
+    if merged(value, [])? is .Object { keys, .. } {
+        for i in 0..keys.len() { if keys[i] != key { out.push(keys[i], normal(blockintosh.json.get(value, keys[i]) ?? std.json.Value.Null)?) } }
+    }
+    out.finish()
+}
+
+/// `uuid.uuid4().hex`
+pub fn random_hex() -> str needs { std.sys.Random } fails { blockintosh.json.Handoff } { new_id()?.replace("-", "") }
+
 /// A random (version 4) UUID.
-priv fn new_id() -> str needs { std.sys.Random } fails { blockintosh.json.Handoff } {
+pub fn new_id() -> str needs { std.sys.Random } fails { blockintosh.json.Handoff } {
     let bytes = std.sys.Random.bytes(16) catch { std.os.Errno { .. } => fail no("no random numbers") }
     bytes[6] = (bytes[6] & 15) | 64
     bytes[8] = (bytes[8] & 63) | 128
@@ -248,7 +260,7 @@ priv fn recover(p: blockintosh.places.Places, r: blockintosh.arguments.Request) 
 }
 
 priv fn change(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> str
-    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Random } fails { blockintosh.json.Handoff } {
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Random, std.os.Libc } fails { blockintosh.json.Handoff } {
     if r.command == "profile-create" { return create(p, r)? }
     if r.command == "profile-recover" { return recover(p, r)? }
     let prefix = blockintosh.profiles.prefix_of(p, r)?
@@ -256,6 +268,13 @@ priv fn change(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -
         "profile-rename" => return rename(p, r)?
         "runtime-compatibility" | "preview-compatibility" => return compatibility(p, r.on("enabled"))?
         "uwp-setting" => return uwp(p, r.on("enabled"))?
+        "enhancement-enable" | "enhancement-mod-remove" | "enhancement-dll-remove" | "enhancement-dll-setting" => return blockintosh.enhancements.change(p, r, prefix)?
+        "remove-pack" => return blockintosh.removal.remove_pack(p, r, prefix)?
+        "clear-treatment-cache" => return blockintosh.removal.clear_treatment(p, r, prefix)?
+        "cache-clear" => {
+            if !blockintosh.session.dungeons_playing()?.is_empty() { fail no("another Minecraft game is running") }
+            return blockintosh.removal.clear_cache(p, r.option("kind") ?? "")?
+        }
         _ => {}
     }
     let s = blockintosh.settings.read(p, r.profile, blockintosh.settings.machine(p)?)?
@@ -289,7 +308,7 @@ pub fn game_running() -> bool needs { std.sys.Process } fails { blockintosh.json
 
 /// Run a command that changes something, under the lock every such command of either backend takes.
 pub fn command(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> str
-    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Random } fails { blockintosh.json.Handoff } {
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Random, std.os.Libc } fails { blockintosh.json.Handoff } {
     blockintosh.files.make_private_dir(p.data) catch { std.sys.IoError { .. } => fail no("the data folder can't be made") }
     let lock = std.sys.Fs.open("${p.data}/operation.lock", .Append) catch { std.sys.IoError { .. } => fail no("the operation lock can't be opened") }
     defer blockintosh.files.close_quiet(move lock)

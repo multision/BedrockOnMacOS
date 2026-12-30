@@ -1,6 +1,7 @@
 """The Blood backend (blood/) gives the Python service's exact answers: the same bytes on stdout, the same files left
 behind, on data chosen to be awkward. Skipped until the backend is built (blood/README.md)."""
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -115,7 +116,7 @@ class BloodBackendTests(unittest.TestCase):
 
     def everything(self):
         """Every file's content and mode, with dates and random names made alike."""
-        plain = lambda text: re.sub(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', '<id>', re.sub(r'launcher-\d{19}', 'launcher-<now>', text))
+        plain = lambda text: re.sub(r'\d{8}T\d{6}\.\d{6}Z-[0-9a-f]{8}|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{6})?', '<now>', re.sub(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', '<id>', re.sub(r'launcher-\d{19}', 'launcher-<now>', text)))
         return {plain(str(path.relative_to(self.data))): (oct(path.stat().st_mode & 0o777), plain(path.read_bytes().decode('latin-1')))
                 for path in sorted(self.data.rglob('*')) if path.is_file()}, plain
 
@@ -461,6 +462,106 @@ class BloodBackendTests(unittest.TestCase):
         self.metadata(self.data / 'removed-profiles' / PROFILE, {'id': PROFILE, 'name': 'Back'})
         self.same_change('profile-recover', '--id', PROFILE)
         self.same_change('profile-recover', '--id', PROFILE, refused=True)
+
+    def test_global_skins(self):
+        store = self.data / 'global-skin-packs'
+        self.same('global-skins-list')
+        self.same_change('global-skins-setting', '--touch-lru', 'on')
+        other = PROFILE[:-1] + 'f'
+        for name, record in ((PROFILE, {'uuid': PROFILE, 'name': 'beta', 'version': '1.0', 'skins': 3, 'hasGeometry': True, 'editions': {'preview': False}, 'later': 1.50}),
+                             (other, {'uuid': other, 'name': 'Alpha', 'enabled': False, 'importedAt': 5}), ('mismatched', {'uuid': other})):
+            write(store / name / '.source.json', json.dumps(record))
+            write(store / name / 'pack/manifest.json', '{}')
+        write(store / other / 'pack/pack_icon.png')
+        write(store / '.removed-x/pack/manifest.json')
+        self.assertEqual([pack['name'] for pack in self.same('global-skins-list')['packs']], ['Alpha', 'beta'])
+        self.same_change('global-skins-setting', '--pack', PROFILE.upper(), '--enabled', 'off', '--preview', 'on')
+        self.same_change('global-skins-setting', '--pack', other, '--release', 'off', '--touch-lru', 'off')
+        self.same_change('global-skins-setting', '--release', 'off', refused=True)
+        self.same_change('global-skins-setting', '--pack', 'nonsense', '--release', 'off', refused=True)
+        self.same_change('global-skins-remove', '--pack', PROFILE)
+        self.same_change('global-skins-remove', '--pack', PROFILE, refused=True)
+
+    def installed_build(self):
+        game = self.data / 'games/release/1.21.0'
+        write(game / 'Minecraft.Windows.exe')
+        write(game / '.xodus-streaming.msixvc')
+        write(game / 'AppxManifest.xml', '<Package xmlns="urn:x"><Identity Name="Microsoft.MinecraftUWP" Publisher="CN=x" Version="1.21.0.0"/></Package>')
+        return game, self.data / 'default/enhancements' / hashlib.sha256(str(game).encode()).hexdigest()[:24]
+
+    def test_enhancement_changes(self):
+        game, folder = self.installed_build()
+        here = ('--game-dir', str(game))
+        self.assertTrue(json.loads(self.python('status').stdout)['installed'])
+        self.same_change('enhancement-enable', *here, '--id', 'levilamina', '--enabled', 'off', refused=True)
+        write(folder / 'levilamina/receipt.json', '{"version": "1.0"}')
+        mods = folder / 'levilamina/payload/mods'
+        write(mods / 'LeviLamina/manifest.json', '{}')
+        self.same('enhancement-folder', *here)
+        self.same_change('enhancement-enable', *here, '--id', 'levilamina', '--enabled', 'off')
+        self.same_change('enhancement-enable', *here, '--id', 'levilamina', '--enabled', 'on')
+        self.same_change('enhancement-enable', *here, '--id', 'levilamina', '--enabled', 'on')
+        write(mods / 'Some Mod/manifest.json', '{}')
+        write(mods / 'Other/deep/file')
+        write(folder / 'levilamina/library.json', json.dumps({'Other': {'id': 'x'}, 'Kept': {'id': 1.50}}))
+        self.same_change('enhancement-mod-remove', *here, '--folder', 'Some Mod')
+        self.same_change('enhancement-mod-remove', *here, '--folder', 'Other')
+        for name in ('LeviLamina', 'Missing', '../mods', 'Other/deep'):
+            with self.subTest(refused=name):
+                self.same_change('enhancement-mod-remove', *here, '--folder', name, refused=True)
+        self.same_change('enhancement-enable', '--game-dir', str(self.top), '--id', 'levilamina', '--enabled', 'on', refused=True)
+        write(self.prefix / '.blockintosh-enhancements/older/x')
+        self.assertIn('enhancements to move', self.blood('enhancement-enable', *here, '--id', 'levilamina', '--enabled', 'off').stderr.decode())
+
+    def test_dll_injection_settings(self):
+        game, folder = self.installed_build()
+        here = ('--game-dir', str(game))
+        self.same_change('enhancement-dll-setting', *here, '--enabled', 'on')
+        for name in ('a.dll', 'b c.dll'):
+            write(folder / 'dll-injection/dlls' / name)
+        write(folder / 'dll-injection/settings.json', json.dumps({'enabled': 1, 'delaySeconds': 7, 'other': 1, 'dlls': [
+            {'file': 'a.dll', 'size': 1, 'sha256': 'x', 'source': {'client': 'latite', 'version': '2', 'n': 1, 'supports': ['1', 2]}}, 'junk',
+            {'file': 'b c.dll', 'enabled': False}, {'file': 'gone.dll'}]}))
+        self.same_change('enhancement-dll-setting', *here, '--dll', 'b c.dll', '--dll-enabled', 'on')
+        self.same_change('enhancement-dll-setting', *here, '--delay', '30', '--directx11', 'on', '--enabled', 'off')
+        self.same_change('enhancement-dll-remove', *here, '--dll', 'a.dll')
+        self.same_change('enhancement-dll-remove', *here, '--dll', 'a.dll', refused=True)
+        self.same_change('enhancement-dll-setting', *here, refused=True)
+        self.same_change('enhancement-dll-setting', *here, '--dll', 'gone.dll', '--dll-enabled', 'on', refused=True)
+
+    def test_clearing_caches(self):
+        # never shaders: those are the Mac's own, wherever this test's data is
+        self.assertIn('shader', self.blood('cache-clear', '--kind', 'shaders').stderr.decode())
+        self.fill()
+        for kind in ('downloads', 'launcher', 'logs', 'treatment-backups'):
+            with self.subTest(kind=kind):
+                self.assertIn('Cleared ' + kind, self.same_change('cache-clear', '--kind', kind))
+                self.same_change('cache-clear', '--kind', kind)
+
+    def test_clearing_treatment_caches(self):
+        command = ('clear-treatment-cache', '--edition', 'release')
+        self.same_change(*command)
+        for _ in range(5):
+            for name in ('Flighting', 'treatments'):
+                write(self.games.parents[3] / name / 'deep/file')
+            self.assertIn('Backed up', self.same_change(*command))
+        self.assertEqual(len(list((self.data / 'backups/treatment-cache/default/release').iterdir())), 3)
+        self.assertFalse((self.games.parents[3] / 'treatments').exists())
+        (self.games.parents[3] / 'treatments').symlink_to(self.top)
+        self.same_change(*command, refused=True)
+
+    def test_removing_a_pack(self):
+        self.fill()
+        packs = json.loads(self.python('content-status').stdout)['packs']
+        self.assertTrue(packs)
+        for pack in packs:
+            with self.subTest(pack=pack['id']):
+                if Path(pack['path']).is_symlink():
+                    self.same_change('remove-pack', '--pack', pack['id'], '--edition', pack['edition'], refused=True)
+                    continue
+                self.assertIn('Recovery files', self.same_change('remove-pack', '--pack', pack['id'], '--edition', pack['edition']))
+                shutil.rmtree(self.prefix / '.removed-packs')   # this test's own: every recovery folder compares under one name
+        self.same_change('remove-pack', '--pack', 'missing', '--edition', 'release', refused=True)
 
     def test_one_operation_at_a_time(self):
         with (self.data / 'operation.lock').open('a') as lock:
