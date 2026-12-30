@@ -274,8 +274,11 @@ def download_build(edition, version, env, *, side_by_side=False):
 
 def game_command(game, prefix, engine, backend, debug_channels=diagnostics.DEFAULT_DEBUG_CHANNELS):
     backend = effective_backend(engine, backend)
-    return [sys.executable, '-u', str(ROOT / 'scripts/launch-experiment.py'),
-            '--game-dir', str(Path(game).resolve()), '--prefix', str(prefix),
+    # The Blood backend names itself when it leaves a command to this service: its `launch` is the same stage, and runs
+    # launch-experiment.py itself for what it leaves to Python (blood/launch.blood).
+    blood = os.environ.get('BOM_BLOOD_BACKEND')
+    stage = [blood, 'launch'] if blood else [sys.executable, '-u', str(ROOT / 'scripts/launch-experiment.py')]
+    return [*stage, '--game-dir', str(Path(game).resolve()), '--prefix', str(prefix),
             '--engine', engine, '--graphics', backend, '--winrt', '--native-gameinput',
             '--debug-channels=' + debug_channels + ',+bomruntime', '--install-gameinput']
 
@@ -1076,7 +1079,8 @@ def main():
             elif args.command == 'onboarding-login':
                 print(json.dumps(onboarding.sign_in(args.profile, args.expected_store_scope, XODUS)))
             elif args.command == 'install-metalsharp':
-                command = [sys.executable, str(ROOT / 'scripts/install-metalsharp.py')]
+                blood = os.environ.get('BOM_BLOOD_BACKEND')
+                command = [blood, 'install-runtime'] if blood else [sys.executable, str(ROOT / 'scripts/install-metalsharp.py')]
                 if args.archive:
                     command += ['--archive', str(args.archive.resolve())]
                 run_streamed(command, check=True)

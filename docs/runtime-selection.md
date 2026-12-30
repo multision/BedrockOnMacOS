@@ -31,7 +31,8 @@ the x86_64 core. Update packaged runtimes by updating the complete launcher.
 
 Rosetta uses the bundled GPTK 4 beta 4 on macOS 27+ and defaults to bundled GPTK 3
 on earlier supported systems (macOS 15+). Explicit saved renderer choices remain
-supported within their OS requirements. The Metal 3 fallback preference is kept.
+supported within their OS requirements. New players start on Rosetta with that default, or with Mullion on
+macOS 15.0 to 15.3, which GPTK 3 doesn't support (`launcher_defaults.py`). The Metal 3 fallback preference is kept.
 The DirectX 11 compatibility lane uses the runtime’s matched Mullion libraries.
 On FEX, profiles that follow automatic defaults (new ones) start on Mullion and
 older profiles keep VKD3D-Proton (`launcher_defaults.py`). Each runtime

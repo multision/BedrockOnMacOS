@@ -1,0 +1,159 @@
+/// What each cache Settings can clear takes on disk (the reading half of scripts/launcher_caches.py).
+namespace blockintosh.caches
+
+pub fn kinds() -> Vec<str> { ["shaders", "downloads", "launcher", "logs", "treatment-backups"] }
+
+/// The games' executables, as the renderers name their cache folders.
+priv fn executables() -> Vec<str> {
+    ["Minecraft.Windows.exe", "Minecraft.Win10.DX11.exe", "MinecraftLegends.Windows.exe", "Dungeons.exe",
+     "Dungeons-Win64-Shipping.exe", "Dungeons-WinGDK-Shipping.exe"]
+}
+
+priv fn is_game_host(name: str) -> bool {
+    for host in ["dev.bedrockonmacos.minecraft", "dev.bedrockonmacos.dungeons", "dev.bedrockonmacos.dungeons2", "dev.bedrockonmacos.legends"] {
+        if name == host || name.starts_with("$host.") { return true }
+    }
+    false
+}
+
+/// macOS's per-user cache folder, where Metal and the renderers keep shaders.
+priv fn user_cache() -> Option<str> needs { std.sys.Fs, std.sys.Process } {
+    let command = std.sys.Command { args: ["DARWIN_USER_CACHE_DIR"], timeout_ns: 5_000_000_000, ..std.sys.command("/usr/bin/getconf") }
+    let result = std.sys.Process.run_status(command) catch { std.sys.IoError { .. } => return .None }
+    let value = blockintosh.text.strip(result.stdout)
+    if result.timed_out || !(result.status is .Code(0)) || !value.starts_with("/") { return .None }
+    .Some(blockintosh.files.resolve(value) catch { std.sys.IoError { .. } => return .None })
+}
+
+/// Finished treatment-cache backups. One still marked as moving is a recovery map and isn't a cache.
+pub fn treatment_backups(data: str) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let out: Vec<str> = []
+    let root = "$data/backups/treatment-cache"
+    for profile in shown(root) {
+        for edition in shown("$root/$profile") {
+            for name in shown("$root/$profile/$edition") {
+                let backup = "$root/$profile/$edition/$name"
+                if blockintosh.files.is_link(backup) || !blockintosh.files.is_dir(backup) { continue }
+                if blockintosh.files.read_json("$backup/manifest.json")? is .Some(manifest) {
+                    if blockintosh.json.get_text(manifest, "state") == .Some("backed-up") { out.push(backup) }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Names that don't start with a dot.
+priv fn shown(folder: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for name in blockintosh.files.names(folder) {
+        if !name.starts_with(".") { out.push(name.clone()) }
+    }
+    out
+}
+
+priv fn starting(folder: str, prefix: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for name in blockintosh.files.names(folder) {
+        if name.starts_with(prefix) { out.push("$folder/$name") }
+    }
+    out
+}
+
+/// Launch logs and their event files, but not the newest session's.
+priv fn old_logs(data: str) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let folder = "$data/logs/launches"
+    let logs: Vec<(str, i64)> = []
+    for name in blockintosh.files.names(folder) {
+        let path = "$folder/$name"
+        if !name.ends_with(".log") || blockintosh.files.is_link(path) { continue }
+        if name == ".log" { fail blockintosh.json.Handoff { why: "a launch log without a name" } }
+        let info = blockintosh.files.itself(path) ?? fail blockintosh.json.Handoff { why: "a launch log went away" }
+        logs.push((path, info.modified.ns))
+    }
+    let newest: u64 = 0
+    for i in 0..logs.len() {
+        if logs[i].1 > logs[newest].1 { newest = i }
+    }
+    let out: Vec<str> = []
+    for i in 0..logs.len() {
+        if i == newest { continue }
+        let path = logs[i].0
+        out.push(path.clone())
+        out.push("${path[0..path.len() - 4]}.events.jsonl")
+    }
+    out
+}
+
+/// Every path clearing `kind` would remove now.
+pub fn entries(p: blockintosh.places.Places, cache: Option<str>, kind: str) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let found: Vec<str> = []
+    if kind == "shaders" {
+        if cache is .Some(root) {
+            for renderer in ["d3dm", "mullion"] {
+                for executable in executables() { found.push("$root/$renderer/$executable") }
+            }
+            for host in blockintosh.files.names(root) {
+                if !is_game_host(host) || blockintosh.files.is_link("$root/$host") { continue }
+                for name in ["com.apple.metal", "com.apple.gpuarchiver", "com.apple.metalfe"] { found.push("$root/$host/$name") }
+            }
+        }
+    } else if kind == "downloads" {
+        for edition in shown("${p.artifacts}/games") {
+            let folder = "${p.artifacts}/games/$edition"
+            if !blockintosh.files.is_link(folder) { found.append_move(starting(folder, ".download-")) }
+        }
+        found.append_move(starting("${p.data}/runtimes", ".gptk-3-download-"))
+    } else if kind == "launcher" {
+        found = ["${p.artifacts}/launcher/news", "${p.artifacts}/launcher/catalogue.json"]
+    } else if kind == "logs" {
+        found = old_logs(p.data)?
+    } else {
+        found = treatment_backups(p.data)?
+    }
+    let out: Vec<str> = []
+    for path in found {
+        if blockintosh.files.itself(path) is .Some(_) { out.push(path.clone()) }
+    }
+    out
+}
+
+/// The space a path takes on disk, links not followed.
+pub fn size(path: str) -> i64 needs { std.sys.Fs, std.os.Libc } {
+    let info = std.os.lstat(path) catch { std.os.Errno { .. } => return 0 }
+    let total = std.sys.stat_blocks(info) * 512
+    if std.sys.stat_meta(info).kind is .Dir {
+        let inside = std.sys.Fs.list(path) catch { std.sys.IoError { .. } => return total }
+        for entry in inside { total += size("$path/${entry.name}") }
+    }
+    total
+}
+
+/// cache-status
+pub fn status_command(p: blockintosh.places.Places) -> std.json.Value needs { std.sys.Fs, std.sys.Process, std.os.Libc } fails { blockintosh.json.Handoff } {
+    let artifacts = blockintosh.files.resolve(p.artifacts) catch { std.sys.IoError { .. } => fail blockintosh.json.Handoff { why: "the artifacts folder can't be resolved" } }
+    let here = blockintosh.places.Places { artifacts, ..p.clone() }
+    let cache = user_cache()
+    let rows: Vec<std.json.Value> = []
+    for kind in kinds() {
+        let bytes: i64 = 0
+        let items: i64 = 0
+        for path in entries(here, cache, kind)? {
+            bytes += size(path)
+            if !path.ends_with(".events.jsonl") { items += 1 }
+        }
+        let row = std.json.object()
+        row.push("kind", blockintosh.json.text(kind))
+        row.push("bytes", blockintosh.json.int(bytes))
+        row.push("items", blockintosh.json.int(items))
+        rows.push(row.finish())
+    }
+    let out = std.json.object()
+    out.push("kinds", blockintosh.json.list(move rows))
+    out.finish()
+}
+
+test "only the games' own host folders count" {
+    assert is_game_host("dev.bedrockonmacos.minecraft.preview") && is_game_host("dev.bedrockonmacos.dungeons2")
+    assert !is_game_host("dev.bedrockonmacos.minecraftish") && !is_game_host("dev.bedrockonmacos.launcher")
+}

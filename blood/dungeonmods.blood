@@ -1,0 +1,105 @@
+/// The Dungeons and Dungeons II mods Blockintosh has installed, and removing one (the local half of
+/// scripts/launcher_dungeons_mods.py). Finding and downloading mods is Python's, as is telling which of Dungeons II's
+/// were made for an earlier version of the game.
+namespace blockintosh.dungeonmods
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+/// `curseforge-`, `nexus-` or `local-` and 1 to 80 letters, digits and hyphens.
+priv fn is_id(name: str) -> bool {
+    for provider in ["curseforge-", "nexus-", "local-"] {
+        if !name.starts_with(provider) { continue }
+        let rest = name[provider.len()..name.len()].clone()
+        for i in 0..rest.len() {
+            let c = rest.byte(i)
+            if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-') { return false }
+        }
+        return !rest.is_empty() && rest.len() <= 80
+    }
+    false
+}
+
+priv fn installed(library: str) -> Vec<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let out: Vec<std.json.Value> = []
+    if blockintosh.files.is_link(library) { return out }
+    for id in blockintosh.files.names(library) {
+        let folder = "$library/$id"
+        if !is_id(id) || blockintosh.files.is_link(folder) || !blockintosh.files.is_dir(folder) { continue }
+        let record = blockintosh.files.read_json("$folder/.bom-source.json")? ?? continue
+        if !blockintosh.json.is_object(record) { continue }
+        let files: Vec<str> = []
+        let size: i64 = 0
+        let named: u64 = 0
+        match blockintosh.json.get(record, "files") {
+            .None | .Some(.Null) => {}
+            .Some(.List { items }) => {
+                named = items.len()
+                for i in 0..items.len() {
+                    let name = blockintosh.json.text_of(items[i]) ?? continue
+                    if name.starts_with("/") || name.is_empty() { fail no("an unusual mod receipt") }
+                    let info = blockintosh.files.follow("$folder/$name") ?? continue
+                    if info.kind is .File { files.push(name); size += info.len.to_i64() }
+                }
+            }
+            _ => fail no("an unusual mod receipt")
+        }
+        let shown = blockintosh.json.get(record, "name") ?? std.json.Value.Null
+        let row = std.json.object()
+        row.push("id", blockintosh.json.text(id))
+        row.push("path", blockintosh.json.text(folder))
+        for key in ["provider", "project", "file"] { row.push(key, blockintosh.changes.normal(blockintosh.json.get(record, key) ?? std.json.Value.Null)?) }
+        row.push("name", if blockintosh.content.is_falsy(shown) { blockintosh.json.text(id) } else { blockintosh.changes.normal(shown)? })
+        for key in ["version", "fileName", "author", "thumbnailUrl", "websiteUrl", "installedAt"] { row.push(key, blockintosh.changes.normal(blockintosh.json.get(record, key) ?? std.json.Value.Null)?) }
+        let whole = files.len() == named
+        row.push("files", blockintosh.json.texts(files))
+        row.push("size", blockintosh.json.int(size))
+        row.push("complete", blockintosh.json.flag(whole))
+        out.push(row.finish())
+    }
+    out
+}
+
+/// Whether the player's own copy of the game has mods in its `~mods` folder, which are Python's to describe.
+priv fn has_own(p: blockintosh.places.Places, game: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let record = blockintosh.json.get(blockintosh.dungeons.status(p)?, game) ?? return false
+    if !blockintosh.json.is_object(record) || blockintosh.json.get(record, "missing") is .Some(.Bool { value: true }) { return false }
+    let root = blockintosh.json.get_text(record, "path") ?? return false
+    for name in blockintosh.files.names("$root/Dungeons/Content/Paks/~mods") { if !name.starts_with(".") { return true } }
+    false
+}
+
+/// dungeons-mods-installed
+pub fn list_command(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> std.json.Value needs { std.sys.Fs, std.sys.Process } fails { blockintosh.json.Handoff } {
+    let game = r.option("game") ?? ""
+    let mods = installed("${p.data}/dungeons/mods/$game")?
+    if game == "dungeons2" && !mods.is_empty() { fail no("mods to check against the game") }
+    if has_own(p, game)? { fail no("mods in the game's own folder") }
+    let out = std.json.object()
+    out.push("mods", blockintosh.json.list(move mods))
+    out.push("gameFolder", blockintosh.json.list([]))
+    out.push("running", blockintosh.json.flag(blockintosh.session.dungeon_running(game)?))
+    out.finish()
+}
+
+/// dungeons-mods-remove: the mod's files move to dungeons/mods/.removed.
+pub fn remove(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> str
+    needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random } fails { blockintosh.json.Handoff } {
+    let game = r.option("game") ?? ""
+    let id = r.option("mod") ?? ""
+    if blockintosh.session.dungeon_running(game)? { fail no("the game is running") }
+    let store = "${p.data}/dungeons/mods"
+    let name = ""
+    for one in installed("$store/$game")? { if blockintosh.json.get_text(one, "id") == .Some(id.clone()) { name = blockintosh.json.get_text(one, "name") ?? fail no("an unusual mod receipt") } }
+    if name.is_empty() { fail no("a mod that isn't installed") }
+    let removed = "$store/.removed"
+    if blockintosh.files.is_link(store) || blockintosh.files.is_link(removed) { fail no("a linked mod folder") }
+    let destination = "$removed/${blockintosh.changes.new_id()?}"
+    let note = std.json.object()
+    note.push("game", blockintosh.json.text(game))
+    note.push("name", blockintosh.json.text(name))
+    note.push("originalPath", blockintosh.json.text("$game/$id"))
+    note.push("removedAt", blockintosh.json.text(blockintosh.removal.local_now()?))
+    blockintosh.files.make_private_dir(removed) catch { std.sys.IoError { .. } => fail no("the recovery folder can't be made") }
+    blockintosh.removal.set_aside("$store/$game/$id", destination, note.finish())?
+    "Removed $name. Its files are kept in $destination."
+}

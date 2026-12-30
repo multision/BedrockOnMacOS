@@ -1,0 +1,177 @@
+/// Removing and deleting profiles and builds (remove_profile and delete_profile in scripts/launcher_profile_lifecycle.py,
+/// delete_build in launcher_installation.py). A profile with a Wine prefix that has been used is Python's: it also
+/// clears a sign-in left in the prefix's registry, which Blood never reads.
+namespace blockintosh.lifecycle
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+priv fn valid(v: Option<std.json.Value>) -> bool {
+    let id = match v { .Some(.Str { value }) => value.clone(), _ => return false }
+    id == "default" || blockintosh.profiles.is_uuid(id)
+}
+
+/// Who plays what, as launcher_accounts.state reads it. A damaged file, and a sign-in it doesn't list yet, are Python's.
+priv fn accounts(p: blockintosh.places.Places) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let path = "${p.data}/account-selection.json"
+    let bad = no("an unusual account selection")
+    if blockintosh.files.is_link(path) { fail bad }
+    let known: Vec<str> = []
+    let value = std.json.object().finish()
+    if blockintosh.files.itself(path) is .None {
+        let fresh = std.json.object()
+        fresh.push("version", blockintosh.json.int(1))
+        fresh.push("accounts", blockintosh.json.list([]))
+        fresh.push("selected", std.json.Value.Null)
+        fresh.push("profiles", std.json.object().finish())
+        fresh.push("removed", blockintosh.json.list([]))
+        value = fresh.finish()
+    } else {
+        value = blockintosh.files.read_json(path)? ?? fail bad
+        if !(blockintosh.json.get_int(value, "version") == .Some(1)) { fail bad }
+        match blockintosh.json.get(value, "accounts") {
+            .Some(.List { items }) => {
+                for i in 0..items.len() {
+                    let id = blockintosh.json.get_text(items[i], "id") ?? ""
+                    if !valid(blockintosh.json.get(items[i], "id")) || !valid(blockintosh.json.get(items[i], "storeScope")) || known.contains(id) { fail bad }
+                    known.push(id)
+                }
+            }
+            _ => fail bad
+        }
+        match blockintosh.json.get(value, "removed") {
+            .None => {}
+            .Some(.List { items }) => { for i in 0..items.len() { if !valid(.Some(items[i].clone())) { fail bad }; known.push(blockintosh.json.text_of(items[i]) ?? "") } }
+            _ => fail bad
+        }
+        for key in ["selected", "storeGlobal"] {
+            match blockintosh.json.get(value, key) { .None => { if key == "selected" { fail bad } }, .Some(.Null) => {}, other => { if !valid(other) { fail bad } } }
+        }
+        for key in ["profiles", "storeProfiles"] {
+            match blockintosh.json.get(value, key) {
+                .None => { if key == "profiles" { fail bad } }
+                .Some(.Object { keys, values }) => {
+                    for i in 0..keys.len() {
+                        let kept = key == "profiles" && blockintosh.json.text_of(values[i]) is .Some("inherit" | "offline")
+                        if !valid(.Some(blockintosh.json.text(keys[i]))) || (!kept && !valid(.Some(values[i].clone()))) { fail bad }
+                    }
+                }
+                _ => fail bad
+            }
+        }
+    }
+    for profile in blockintosh.profiles.inventory(p)?.profiles {
+        if known.contains(profile.id) { continue }
+        let folder = "${p.data}/accounts/${profile.id}"
+        if blockintosh.files.is_link(folder) || blockintosh.files.itself("$folder/account.json") is .Some(_) { fail no("a sign-in to list first") }
+    }
+    value
+}
+
+priv fn save(p: blockintosh.places.Places, value: std.json.Value) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let plain = blockintosh.changes.normal(value)?
+    blockintosh.files.write_json("${p.data}/account-selection.json", plain) catch { std.sys.IoError { .. } => fail no("the account selection can't be written") }
+}
+
+/// `<data>/<kind>/<id>`, when neither is a link.
+priv fn own(p: blockintosh.places.Places, kind: str, id: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let folder = "${p.data}/$kind/$id"
+    if blockintosh.files.is_link(folder) || blockintosh.files.is_link("${p.data}/$kind") { fail no("linked profile storage") }
+    folder
+}
+
+/// A managed profile's name, when none of its prefixes was ever used.
+priv fn unused(p: blockintosh.places.Places, id: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    for profile in blockintosh.profiles.inventory(p)?.profiles {
+        if profile.id != id || id == "default" { continue }
+        if blockintosh.files.is_link("${own(p, "profiles", id)?}/prefixes") { fail no("linked profile storage") }
+        for (_, prefix) in profile.prefixes {
+            if blockintosh.files.is_link(prefix) { fail no("linked profile storage") }
+            if blockintosh.files.itself("$prefix/system.reg") is .Some(_) { fail no("a prefix whose registry may hold a sign-in") }
+        }
+        return profile.name.clone()
+    }
+    fail no("a profile that can't be removed")
+}
+
+priv fn done(id: str, name: str) -> str {
+    let out = std.json.object()
+    out.push("id", blockintosh.json.text(id))
+    out.push("name", blockintosh.json.text(name))
+    blockintosh.json.dumps(out.finish(), false)
+}
+
+/// profile-remove: the profile goes to removed-profiles, where it can be recovered from.
+pub fn remove(p: blockintosh.places.Places, id: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let name = unused(p, id)?
+    let source = own(p, "profiles", id)?
+    let destination = own(p, "removed-profiles", id)?
+    if blockintosh.files.exists(destination) { fail no("a removed copy is already there") }
+    save(p, accounts(p)?)?
+    blockintosh.files.make_private_dir(blockintosh.files.parent_of(destination)) catch { std.sys.IoError { .. } => fail no("the removed profiles' folder can't be made") }
+    std.sys.Fs.rename(source, destination) catch { std.sys.IoError { .. } => fail no("the profile can't be moved") }
+    done(id, name)
+}
+
+/// profile-delete, with `--removed` for one that was removed before.
+pub fn delete(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let id = r.profile
+    let name = ""
+    if r.has("removed") {
+        for (known, called) in blockintosh.profiles.removed(p)? { if known == id { name = called.clone() } }
+        if name.is_empty() { fail no("a removed profile that isn't there") }
+    } else { name = unused(p, id)? }
+    let source = own(p, if r.has("removed") { "removed-profiles" } else { "profiles" }, id)?
+    let backups = own(p, "backups", id)?
+    let value = accounts(p)?
+    let choices = blockintosh.changes.without(blockintosh.json.get(value, "profiles") ?? std.json.object().finish(), id)?
+    let stores = blockintosh.changes.without(blockintosh.json.get(value, "storeProfiles") ?? std.json.object().finish(), id)?
+    save(p, blockintosh.changes.merged(value, [blockintosh.changes.Change { key: "profiles", value: choices }, blockintosh.changes.Change { key: "storeProfiles", value: stores }])?)?
+    for folder in [backups, source] { std.sys.Fs.remove_tree(folder) catch { std.sys.IoError { .. } => fail no("profile files that can't be deleted") } }
+    done(id, name)
+}
+
+priv fn file_bytes(folder: str) -> i64 needs { std.sys.Fs } {
+    let total: i64 = 0
+    let inside = std.sys.Fs.list(folder) catch { std.sys.IoError { .. } => return 0 }
+    for entry in inside {
+        let path = "$folder/${entry.name}"
+        match entry.kind {
+            .Dir => total += file_bytes(path)
+            .File => { if blockintosh.files.itself(path) is .Some(info) { total += info.len.to_i64() } }
+            _ => {}
+        }
+    }
+    total
+}
+
+/// delete-build: a shared Minecraft build from the launcher's own library. Profiles, worlds and packs are elsewhere.
+pub fn delete_build(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
+    let game = blockintosh.enhancements.game_folder(r)?
+    let build = blockintosh.enhancements.build(p, r)?
+    let edition = blockintosh.json.get_text(build, "edition") ?? ""
+    if !(edition is "release" | "preview") { fail no("another edition's build") }
+    let inside = false
+    for library in ["games", "Minecraft"] {
+        let root = blockintosh.files.resolve("${p.artifacts}/$library") catch { std.sys.IoError { .. } => continue }
+        if game == root || blockintosh.files.parent_of(game) == root || blockintosh.files.parent_of(blockintosh.files.parent_of(game)) == root { inside = true }
+    }
+    if !inside { fail no("a build outside the launcher's library") }
+    let freed = file_bytes(game)
+    let hidden = "${blockintosh.files.parent_of(game)}/.deleting-${blockintosh.files.name_of(game)}"
+    if blockintosh.files.is_link(hidden) { fail no("a link where the build is deleted") }
+    std.sys.Fs.remove_tree(hidden) catch { std.sys.IoError { .. } => fail no("an earlier build that can't be deleted") }
+    std.sys.Fs.rename(game, hidden) catch { std.sys.IoError { .. } => fail no("a build that can't be moved") }
+    std.sys.Fs.remove_tree(hidden) catch {
+        std.sys.IoError { .. } => {
+            // back under its own name, for Python to try and to say what is in the way
+            std.sys.Fs.rename(hidden, game) catch { std.sys.IoError { .. } => {} }
+            fail no("a build that can't be deleted")
+        }
+    }
+    let out = std.json.object()
+    out.push("path", blockintosh.json.text(game))
+    out.push("version", blockintosh.json.get(build, "version") ?? std.json.Value.Null)
+    out.push("edition", blockintosh.json.text(edition))
+    out.push("freedBytes", blockintosh.json.int(freed))
+    blockintosh.json.dumps(out.finish(), false)
+}

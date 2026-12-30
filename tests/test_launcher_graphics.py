@@ -8,6 +8,7 @@ from unittest import mock
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import launcher_defaults
 import launcher_graphics as graphics
 import launcher_gptk as gptk3
 import launcher_profiles as profiles
@@ -51,8 +52,8 @@ class GraphicsTests(unittest.TestCase):
         self.assertEqual(json.loads(path.read_text()), {'futureSetting': True, 'graphicsBackend': 'd3dmetal'})
         self.assertEqual(metadata.read_bytes(), original)
         self.assertEqual(save.read_bytes(), b'precious legacy data')
-        # a profile without settings follows the automatic defaults: Mullion
-        self.assertEqual(graphics.read_backend(other['id']), 'dxmt')
+        # a profile without settings follows the automatic defaults
+        self.assertEqual(graphics.read_backend(other['id']), launcher_defaults.rosetta_renderer())
         self.assertFalse(graphics.settings_path(other['id']).exists())
         self.assertEqual(profiles.SUPPORTED_ENGINES, ('mcsoda-x64', 'metalsharp-fex'))
         self.assertIn('gamehub-fex', profiles.find_profile(self.profile['id'])['prefixes'])
@@ -77,7 +78,7 @@ class GraphicsTests(unittest.TestCase):
                 if name == 'GPTK 3.0 stable version metadata':
                     continue
                 path = Path(name); path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(b'component')
-            if backend == 'd3dmetal-gptk3':
+            if 'GPTK 3.0 stable version metadata' in plan['missing']:
                 import plistlib
                 (gptk3.installed_root() / gptk3.VERSION_PLIST).write_bytes(plistlib.dumps({'CFBundleVersion': '3.0'}))
             env = {'WINE_GPTK_LIBD3DSHARED_PATH': 'old-gptk', 'WINEDLLPATH': 'old-gptk',

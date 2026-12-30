@@ -1,0 +1,167 @@
+/// The packs the RTX tuner can change, what they are tuned to, and the worlds that show ray tracing (tunable_packs,
+/// saved_tuning and rtx_worlds in scripts/launcher_enhancements.py). Tuning itself stays Python's.
+namespace blockintosh.raytracing
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+priv struct Pack { id: str, name: str, uuid: str }
+
+/// A name without Minecraft's formatting codes (§ and a character), else the folder's.
+priv fn plain_name(header: std.json.Value, folder: str) -> str fails { blockintosh.json.Handoff } {
+    let own = blockintosh.files.name_of(folder)
+    let given = blockintosh.json.get(header, "name") ?? std.json.Value.Null
+    let name = if blockintosh.content.is_falsy(given) { own.clone() } else { blockintosh.json.python_str(given)? }
+    let parts = name.split("§")
+    let out = parts[0].clone()
+    for i in 1..parts.len() {
+        if parts[i].is_empty() || parts[i].starts_with("\n") { fail no("an unusual pack name") }
+        out.push(blockintosh.text.drop(parts[i], 1))
+    }
+    let shown = blockintosh.text.strip(out)
+    if shown.is_empty() { own } else { shown }
+}
+
+/// A pack's header when it has one of the capabilities.
+priv fn capable(folder: str, wanted: Vec<str>) -> Option<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if !blockintosh.files.is_dir(folder) { return .None }
+    let about = blockintosh.content.manifest(folder)? ?? return .None
+    let has = false
+    match blockintosh.json.get(about, "capabilities") ?? std.json.Value.Null {
+        .List { items } => { for i in 0..items.len() { if blockintosh.json.text_of(items[i]) is .Some(name) { if wanted.contains(name) { has = true } } else { fail no("unusual pack capabilities") } } }
+        .Null => {}
+        _ => fail no("unusual pack capabilities")
+    }
+    let header = blockintosh.json.get(about, "header") ?? std.json.Value.Null
+    if !has { return .None }
+    if blockintosh.json.is_object(header) { .Some(header) } else if blockintosh.content.is_falsy(header) { .Some(std.json.object().finish()) } else { .None }
+}
+
+priv fn tunable(roots: Vec<str>, saves: Vec<std.json.Value>) -> Vec<Pack> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let out: Vec<Pack> = []
+    for pack in blockintosh.content.packs(roots)? {
+        let kind = blockintosh.json.get_text(pack, "kind") ?? ""
+        if !(kind is "resource_packs" | "development_resource_packs") || blockintosh.json.get(pack, "linked") is .Some(.Bool { value: true }) { continue }
+        out.push(Pack { id: blockintosh.json.get_text(pack, "id") ?? "", name: blockintosh.json.get_text(pack, "name") ?? "", uuid: blockintosh.json.get_text(pack, "uuid") ?? "" })
+    }
+    for world in saves {
+        let folder = blockintosh.json.get_text(world, "path") ?? ""
+        if blockintosh.files.is_link(folder) { continue }
+        for name in blockintosh.files.names("$folder/resource_packs") {
+            let path = "$folder/resource_packs/$name"
+            if blockintosh.files.is_link(path) { continue }
+            let header = capable(path, ["raytraced", "pbr"])? ?? continue
+            let shown = "${plain_name(header, path)?} · ${blockintosh.json.get_text(world, "name") ?? ""}"
+            out.push(Pack { id: path, name: blockintosh.text.take(shown, 200), uuid: blockintosh.content.header_text(header, "uuid")? })
+        }
+    }
+    out
+}
+
+/// The ray-traced packs directly in a folder, by lowercase ID; a later one takes an ID over.
+priv fn raytraced(folder: str, mut found: Map<str, str>) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    for name in blockintosh.files.names(folder) {
+        let header = capable("$folder/$name", ["raytraced"])? ?? continue
+        if blockintosh.content.is_falsy(blockintosh.json.get(header, "uuid") ?? std.json.Value.Null) { continue }
+        found.insert(std.text.lower(blockintosh.content.header_text(header, "uuid")?), blockintosh.text.take(plain_name(header, "$folder/$name")?, 200))
+    }
+}
+
+/// The IDs in a world's list of active packs.
+priv fn active(path: str) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let out: Vec<str> = []
+    let text = blockintosh.files.read_text(path) ?? return out
+    if blockintosh.json.parse(blockintosh.content.without_bom(text))? is .Some(.List { items }) {
+        for i in 0..items.len() { if blockintosh.json.is_object(items[i]) { out.push(std.text.lower(blockintosh.content.header_text(items[i], "pack_id")?)) } }
+    }
+    out
+}
+
+/// `float(value)` as Python prints it.
+priv fn decimal(tuning: std.json.Value, key: str, otherwise: str) -> std.json.Value fails { blockintosh.json.Handoff } {
+    let value = blockintosh.json.get(tuning, key) ?? return std.json.Value.Number { value: std.json.Number { text: otherwise.clone() } }
+    if !(value is .Number { .. }) { fail no("an unusual tuning value") }
+    let text = blockintosh.json.python_str(value)?
+    if blockintosh.json.is_int(text) {
+        if text.len() > 15 { fail no("an unusual tuning value") }
+        text.push(".0")
+    }
+    std.json.Value.Number { value: std.json.Number { text } }
+}
+
+/// What each pack was last tuned to.
+priv fn saved(root: str) -> Vec<(str, std.json.Value)> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let out: Vec<(str, std.json.Value)> = []
+    if blockintosh.files.is_link(root) { fail no("a link in the enhancements") }
+    if !blockintosh.files.is_file("$root/receipt.json") { return out }
+    for name in blockintosh.files.names("$root/backups") {
+        let info = blockintosh.files.read_json("$root/backups/$name/pack.json")? ?? continue
+        let tuning = blockintosh.json.get(info, "tuning") ?? std.json.Value.Null
+        let id = blockintosh.json.get_text(info, "id") ?? continue
+        if !blockintosh.json.is_object(tuning) { continue }
+        for (known, _) in out { if known == id { fail no("a pack tuned twice") } }
+        let row = std.json.object()
+        for key in ["fog", "emissivity", "roughness"] { row.push(key, decimal(tuning, key, "1.0")?) }
+        row.push("applied", decimal(tuning, "applied", "0.0")?)
+        out.push((id, row.finish()))
+    }
+    out
+}
+
+priv fn tuned(values: Vec<(str, std.json.Value)>, id: str) -> std.json.Value {
+    for (known, value) in values { if known == id { return value.clone() } }
+    std.json.Value.Null
+}
+
+/// Add `packs` and `rtxWorlds` to the enhancements page.
+pub fn describe(p: blockintosh.places.Places, prefix: str, store: str, mut out: std.json.ObjectBuilder) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let roots = blockintosh.shared.content_roots(p.data, prefix, .None)?
+    let saves = blockintosh.content.worlds(prefix, roots)
+    let values = saved("$store/pack-tuner")?
+    let packs = tunable(roots, saves)?
+    let rows: Vec<std.json.Value> = []
+    for pack in packs {
+        let row = std.json.object()
+        row.push("id", blockintosh.json.text(pack.id))
+        row.push("name", blockintosh.json.text(pack.name))
+        row.push("tuning", tuned(values, pack.id))
+        rows.push(row.finish())
+    }
+    out.push("packs", blockintosh.json.list(move rows))
+    let everywhere: Vec<str> = []
+    let found: Vec<(f64, u64, std.json.Value)> = []
+    for root in roots { everywhere.append_move(active("$root/minecraftpe/global_resource_packs.json")?) }
+    for world in saves {
+        let folder = blockintosh.json.get_text(world, "path") ?? ""
+        let available: Map<str, str> = Map.new()
+        for root in roots { for kind in ["resource_packs", "development_resource_packs"] { raytraced("$root/$kind", mut available)? } }
+        raytraced("$folder/resource_packs", mut available)?
+        let on = active("$folder/world_resource_packs.json")?
+        for id in everywhere { on.push(id.clone()) }
+        let names: Vec<str> = []
+        for id in on { if available.lookup(id) is .Some(name) { if !names.contains(name) { names.push(name.clone()) } } }
+        if names.is_empty() { continue }
+        let carried = "$folder/resource_packs/"
+        let own: Vec<std.json.Value> = []
+        for pack in packs {
+            let inside = pack.id.starts_with(carried)
+            if !inside && !on.contains(std.text.lower(pack.uuid)) { continue }
+            let row = std.json.object()
+            row.push("id", blockintosh.json.text(pack.id))
+            row.push("name", blockintosh.json.text(if inside { blockintosh.text.before(pack.name, " · ") } else { pack.name.clone() }))
+            row.push("shared", blockintosh.json.flag(!inside))
+            row.push("tuning", tuned(values, pack.id))
+            own.push(row.finish())
+        }
+        let row = std.json.object()
+        for key in ["id", "name", "path", "edition", "modified"] { row.push(key, blockintosh.json.get(world, key) ?? std.json.Value.Null) }
+        row.push("tunablePacks", blockintosh.json.list(move own))
+        row.push("packs", blockintosh.json.texts(names))
+        let icon = "$folder/world_icon.jpeg"
+        row.push("iconPath", if blockintosh.files.is_file(icon) { blockintosh.json.text(icon) } else { std.json.Value.Null })
+        found.push((blockintosh.json.get_number(world, "modified") ?? 0.0, found.len(), row.finish()))
+    }
+    found.sort_by { a, b => if a.0 == b.0 { a.1.cmp(b.1) } else if a.0 > b.0 { Ordering.Less } else { Ordering.Greater } }
+    let worlds: Vec<std.json.Value> = []
+    for (_, _, row) in found { if worlds.len() < 12 { worlds.push(row.clone()) } }
+    out.push("rtxWorlds", blockintosh.json.list(move worlds))
+}

@@ -1,0 +1,29 @@
+/// transition-list: the snapshots kept when a different build first opened this data (scripts/launcher_transition.py).
+namespace blockintosh.transition
+
+pub fn list_command(p: blockintosh.places.Places) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let found: Vec<(f64, std.json.Value)> = []
+    let parent = "${p.data}/transition-backups"
+    for name in blockintosh.files.names(parent) {
+        let manifest = blockintosh.files.read_json("$parent/$name/manifest.json")? ?? continue
+        if !blockintosh.json.is_object(manifest) { fail blockintosh.json.Handoff { why: "an unusual snapshot manifest" } }
+        let count: u64 = match blockintosh.json.get(manifest, "files") {
+            .Some(.Object { keys, .. }) => keys.len()
+            .Some(_) => fail blockintosh.json.Handoff { why: "an unusual snapshot manifest" }
+            .None => 0
+        }
+        let created: f64 = match blockintosh.json.get(manifest, "created") {
+            .Some(.Number { .. }) => blockintosh.json.get_number(manifest, "created") ?? 0.0
+            .Some(.Null) | .None => 0.0
+            .Some(_) => fail blockintosh.json.Handoff { why: "an unusual snapshot date" }
+        }
+        let out = std.json.object()
+        out.push("name", blockintosh.json.text(name))
+        for key in ["reason", "created", "from", "to"] { out.push(key, blockintosh.json.get(manifest, key) ?? std.json.Value.Null) }
+        out.push("files", blockintosh.json.int(count.to_i64()))
+        let at: u64 = 0
+        while at < found.len() && found[at].0 >= created { at += 1 }
+        found.insert(at, (created, out.finish())) catch { NotFound { .. } => {} }
+    }
+    blockintosh.json.list([row.clone() for (_, row) in found])
+}

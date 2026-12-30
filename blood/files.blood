@@ -1,0 +1,151 @@
+/// Files and paths as Python's `pathlib` treats them: a path that can't be read is absent, and listings are sorted.
+namespace blockintosh.files
+
+/// The file a path leads to, links followed.
+pub fn follow(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } {
+    let st = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { std.sys.IoError { .. } => return .None }
+    .Some(st)
+}
+
+/// The path itself, a link not followed.
+pub fn itself(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } {
+    let st = std.sys.Fs.lstat(path) catch { std.sys.IoError { .. } => return .None }
+    .Some(st)
+}
+
+pub fn is_link(path: str) -> bool needs { std.sys.Fs } {
+    if itself(path) is .Some(st) { st.kind is .Symlink } else { false }
+}
+
+pub fn is_file(path: str) -> bool needs { std.sys.Fs } {
+    if follow(path) is .Some(st) { st.kind is .File } else { false }
+}
+
+pub fn is_dir(path: str) -> bool needs { std.sys.Fs } {
+    if follow(path) is .Some(st) { st.kind is .Dir } else { false }
+}
+
+/// `Path.exists`: false for a link that leads nowhere.
+pub fn exists(path: str) -> bool needs { std.sys.Fs } { follow(path) is .Some(_) }
+
+/// Names in a folder, sorted; none when it can't be listed.
+pub fn names(dir: str) -> Vec<str> needs { std.sys.Fs } {
+    let found = std.sys.Fs.list(dir) catch { std.sys.IoError { .. } => return [] }
+    let out: Vec<str> = []
+    for entry in found { out.push(entry.name.clone()) }
+    out.sort()
+    out
+}
+
+/// UTF-8 text with Python's line endings, or none.
+pub fn read_text(path: str) -> Option<str> needs { std.sys.Fs } {
+    let raw = std.sys.Fs.read_text(path) catch { _ => return .None }
+    .Some(blockintosh.text.universal_newlines(raw))
+}
+
+/// A JSON file's value; none when it is missing, unreadable or invalid.
+pub fn read_json(path: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    match read_text(path) {
+        .Some(raw) => blockintosh.json.parse(raw)?
+        .None => .None
+    }
+}
+
+pub fn join(dir: str, name: str) -> str { "$dir/$name" }
+
+/// `Path.name`.
+pub fn name_of(path: str) -> str {
+    let at = path.rfind("/") catch { NotFound { .. } => return path.clone() }
+    path[at + 1..path.len()].clone()
+}
+
+/// `Path.parent` of an absolute path.
+pub fn parent_of(path: str) -> str {
+    let at = path.rfind("/") catch { NotFound { .. } => return "." }
+    if at == 0 { "/" } else { path[0..at].clone() }
+}
+
+/// `Path.suffix`: from the last dot, unless the name starts or ends with it.
+pub fn suffix_of(name: str) -> str {
+    let at = name.rfind(".") catch { NotFound { .. } => return "" }
+    if at == 0 || at + 1 == name.len() { "" } else { name[at..name.len()].clone() }
+}
+
+/// `Path.is_relative_to`.
+pub fn is_under(path: str, base: str) -> bool { path == base || path.starts_with("$base/") }
+
+/// `Path.resolve` for an absolute path, which allows one whose end doesn't exist.
+pub fn resolve(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let walk = std.path.resolve_start("", path)
+    while std.path.resolve_next(mut walk) is .Some(step) {
+        if is_link(step) { std.path.resolve_link(mut walk, std.sys.Fs.read_link(step)?, path)? }
+    }
+    std.path.resolve_finish(walk)
+}
+
+/// `launcher_profiles.atomic_json`: a private file, replaced whole.
+pub fn write_json(path: str, value: std.json.Value) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let folder = parent_of(path)
+    make_private_dir(folder)?
+    let temporary = "$folder/.${name_of(path)}.tmp"
+    if itself(temporary) is .Some(_) { std.sys.Fs.remove(temporary)? }
+    errdefer remove_quiet(temporary)
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(temporary), .CreateNew, 0x180)?
+    let text = "${blockintosh.json.dumps(value, true)}\n"
+    let wrote = try std.sys.Fs.write_all(fd, std.bytes.of_str(text))
+    std.sys.Fs.close(move fd)?
+    wrote?
+    std.sys.Fs.rename(temporary, path)?
+}
+
+/// Replace a file through a temporary one beside it, so nothing reads half of it.
+pub fn replace_text(path: str, text: str, temporary: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    replace_bytes(path, std.bytes.of_str(text).view_of(), temporary)?
+}
+
+pub fn replace_bytes(path: str, content: [u8], temporary: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if itself(temporary) is .Some(_) { std.sys.Fs.remove(temporary)? }
+    errdefer remove_quiet(temporary)
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(temporary), .CreateNew, 0x1B6)?
+    let wrote = try std.sys.Fs.write_all(fd, content)
+    std.sys.Fs.close(move fd)?
+    wrote?
+    std.sys.Fs.rename(temporary, path)?
+}
+
+pub fn remove_quiet(path: str) needs { std.sys.Fs } {
+    std.sys.Fs.remove(path) catch { std.sys.IoError { .. } => {} }
+}
+
+pub fn close_quiet(move fd: std.os.Fd) needs { std.sys.Fs } {
+    std.sys.Fs.close(move fd) catch { std.sys.IoError { .. } => {} }
+}
+
+/// `mkdir(parents=True, exist_ok=True, mode=0o700)`: only the last folder is private.
+pub fn make_private_dir(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if is_dir(path) { return }
+    std.sys.Fs.make_dir_all(parent_of(path))?
+    std.sys.Fs.create_dir_mode(path, 0x1C0) catch {
+        std.sys.IoError { kind: .Exists, .. } if true => {}
+        e => fail e
+    }
+}
+
+/// `sorted` for paths: folder by folder, so `a/b` comes before `a-b`.
+pub fn compare(a: str, b: str) -> Ordering {
+    let left = a.split("/")
+    let right = b.split("/")
+    for i in 0..std.num.min(left.len(), right.len()) {
+        let order = left[i].cmp(right[i])
+        if !(order is .Equal) { return order }
+    }
+    left.len().cmp(right.len())
+}
+
+test "names, suffixes and containment" {
+    assert name_of("/a/b.c") == "b.c"
+    assert parent_of("/a/b") == "/a" && parent_of("/a") == "/"
+    assert suffix_of("x.tar.gz") == ".gz" && suffix_of(".log") == ""
+    assert is_under("/a/b", "/a") && !is_under("/ab", "/a")
+    assert compare("/a/b", "/a-b") is .Less
+}

@@ -459,10 +459,8 @@ final class LauncherModel: ObservableObject {
         let version = LauncherRelease.isPackaged ? nil : ProcessInfo.processInfo.environment["BOM_MACOS_MAJOR"].flatMap(Int.init)
         return (version ?? ProcessInfo.processInfo.operatingSystemVersion.majorVersion) >= 27
     }()
-    /// The runtime a new player starts on: FEX from macOS 28, Rosetta before it (scripts/launcher_defaults.py).
-    static var defaultEngine: String {
-        !compiledForIntel && ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 28 ? fexEngineID : engineID
-    }
+    /// The runtime a new player starts on: Rosetta, with GPTK (scripts/launcher_defaults.py).
+    static var defaultEngine: String { engineID }
     var supportedRuntime: Bool { engine == Self.engineID || engine == Self.fexEngineID }
     @Published var metalHUD: Bool { didSet { if !preview { UserDefaults.standard.set(metalHUD, forKey: "metalHUD") } } }
     // Wine debug channels for the next launch. Every launch already writes a
@@ -666,7 +664,7 @@ final class LauncherModel: ObservableObject {
         onboardingPresented = !preview && direct == nil && !UserDefaults.standard.bool(forKey: "onboardingCompleted.v1")
         selectedProfileID = direct?["profile"] as? String ?? UserDefaults.standard.string(forKey: "profile") ?? "default"
         // A new player: nothing saved yet (every run saves the runtime). They start on this Mac's automatic defaults
-        // (scripts/launcher_defaults.py): the runtime for its macOS, and the Metal HUD off.
+        // (scripts/launcher_defaults.py): Rosetta, and the Metal HUD off.
         let newPlayer = direct == nil && UserDefaults.standard.object(forKey: "engine") == nil
         let requestedEngine = Self.canonicalEngine(direct?["engine"] as? String ?? UserDefaults.standard.string(forKey: "engine") ?? Self.defaultEngine)
         // Retain either supported runtime while recovering stale legacy preferences. Intel Macs have no FEX:
@@ -735,10 +733,21 @@ final class LauncherModel: ObservableObject {
         let task = Process()
         let interpreter = try python()
         task.executableURL = URL(fileURLWithPath: interpreter)
-        task.arguments = ["-u", "-B", workspace + "/scripts/" + script, "--profile", selectedProfileID, "--runtime", engine] + arguments
+        let options = ["--profile", selectedProfileID, "--runtime", engine] + arguments
+        task.arguments = ["-u", "-B", workspace + "/scripts/" + script] + options
         task.currentDirectoryURL = URL(fileURLWithPath: workspace)
         var env = ProcessInfo.processInfo.environment
         if LauncherRelease.hasUnifiedAuthEngine { env["BOM_UNIFIED_AUTH"] = "1" }
+        // The backend in Blood, in an app that carries it: it answers what it can, and runs the same Python script in its
+        // own place for the rest (blood/main.blood). `defaults write dev.bedrockonmacos.launcher pythonBackend -bool YES`
+        // goes back to Python alone.
+        let blood = workspace + "/bin/blockintosh-backend"
+        if script == "launcher_service.py", !UserDefaults.standard.bool(forKey: "pythonBackend"), FileManager.default.isExecutableFile(atPath: blood) {
+            task.executableURL = URL(fileURLWithPath: blood)
+            task.arguments = options
+            env["BOM_BACKEND_ROOT"] = workspace
+            env["BOM_PYTHON"] = interpreter
+        }
         env["BOM_SIGN_IN_MODE"] = unifiedSignInEnabled ? "unified" : "separate"
         if LauncherRelease.unifiedAuthSharesData { env["BOM_UNIFIED_AUTH_DATA"] = "shared" }
         // The backend's own python3 comes first, so the scripts it starts through `#!/usr/bin/env python3` (Xodus runs

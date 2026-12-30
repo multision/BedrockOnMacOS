@@ -1,0 +1,152 @@
+/// Controllers in a Wine session: SDL's settings and mappings, and how Wine reads pads (scripts/launcher_controllers.py,
+/// which says why each setting is needed).
+namespace blockintosh.controllers
+
+priv const LIBRARY: str = "libSDL2-2.0.0.dylib"
+priv const PLATFORM: str = "platform:Mac OS X"
+priv const LATE: str = "The selected Wine session could not restart for its controller settings."
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+/// The mapping lines SDL loads on a Mac: a line that names no platform gets this one.
+priv fn mappings_in(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for raw in blockintosh.text.lines(text) {
+        let line = blockintosh.text.strip(raw)
+        if line.len() < 33 || line.byte(32) != ',' { continue }
+        let is_id = true
+        for i in 0..32 {
+            let c = line.byte(i)
+            if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) { is_id = false }
+        }
+        if !is_id { continue }
+        if !line.contains("platform:") {
+            while line.ends_with(",") { line = line[0..line.len() - 1].clone() }
+            line = "$line,$PLATFORM,"
+        }
+        if line.contains("$PLATFORM,") { out.push(line) }
+    }
+    out
+}
+
+/// A file's text, with anything that isn't UTF-8 shown as Python shows it.
+priv fn loose(path: str) -> str needs { std.sys.Fs } {
+    let raw = std.sys.Fs.read(path) catch { std.sys.IoError { .. } => return "" }
+    std.text.from_utf8_lossy(raw.view_of())
+}
+
+/// OpenJoystickDriver's virtual pads, when its command-line tool is installed.
+priv fn virtual_pads(env: blockintosh.environment.Environment) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.os.Libc } {
+    let places: Vec<str> = []
+    for folder in env.text("PATH").split(":") { if folder.starts_with("/") { places.push("$folder/ojd") } }
+    places.push("/usr/local/bin/ojd")
+    places.push("/opt/homebrew/bin/ojd")
+    for tool in places {
+        if !blockintosh.files.is_file(tool) || !blockintosh.userpaths.may(tool, std.os.X_OK) { continue }
+        let said = blockintosh.session.output(tool, ["virtual", "export-mapping"], 5_000_000_000) ?? return []
+        return if said.status is .Code(0) { mappings_in(said.stdout) } else { [] }
+    }
+    []
+}
+
+/// One mapping file for SDL: the bundled database, virtual pads, then the player's own, which wins.
+priv fn mappings(p: blockintosh.places.Places, mut env: blockintosh.environment.Environment) needs { std.sys.Fs, std.sys.Process, std.os.Libc } {
+    if env.has("SDL_GAMECONTROLLERCONFIG_FILE") { return }
+    let lines: Vec<str> = []
+    for (source, found) in [("bundled", mappings_in(loose("${p.root}/assets/controllers/gamecontrollerdb.txt"))), ("OpenJoystickDriver", virtual_pads(env)),
+                            ("player", mappings_in(loose("${p.data}/controllers/gamecontrollerdb.txt")))] {
+        if found.is_empty() { continue }
+        lines.push("# $source")
+        for line in found { lines.push(line.clone()) }
+    }
+    if lines.is_empty() { return }
+    let text = "${std.text.join(lines, "\n")}\n"
+    let folder = "${p.data}/controller-sdl"
+    let target = "$folder/gamecontrollerdb.txt"
+    if !blockintosh.files.is_file(target) || loose(target) != text {
+        try {
+            std.sys.Fs.make_dir_all(folder)?
+            blockintosh.files.replace_text(target, text, "$folder/.gamecontrollerdb.txt.${std.sys.Process.pid()}")?
+        } catch { std.sys.IoError { .. } => return }
+    }
+    env.set("SDL_GAMECONTROLLERCONFIG_FILE", target)
+}
+
+/// The runtime's own SDL, inside the signed app its folder leads to.
+priv fn library(wine: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let real = blockintosh.files.resolve(wine) catch { std.sys.IoError { .. } => fail no("a runtime that can't be resolved") }
+    "${blockintosh.files.parent_of(blockintosh.files.parent_of(real))}/lib/$LIBRARY"
+}
+
+/// Wine loads SDL by its bare name: a folder with only a link to the runtime's own goes first where macOS looks.
+priv fn search_path(p: blockintosh.places.Places, mut env: blockintosh.environment.Environment, wine: str) needs { std.sys.Fs, std.sys.Process } fails { blockintosh.json.Handoff } {
+    let sdl = library(wine)?
+    if !blockintosh.files.is_file(sdl) { return }
+    let folder = "${p.data}/controller-sdl/${std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(sdl)))[0..16]}"
+    let link = "$folder/$LIBRARY"
+    try {
+        let leads = if blockintosh.files.is_link(link) { std.sys.Fs.read_link(link)? } else { "" }
+        if leads != sdl {
+            std.sys.Fs.make_dir_all(folder)?
+            let staged = "$folder/.$LIBRARY.${std.sys.Process.pid()}"
+            if blockintosh.files.itself(staged) is .Some(_) { std.sys.Fs.remove(staged)? }
+            std.sys.Fs.symlink(sdl, staged)?
+            std.sys.Fs.rename(staged, link)?
+        }
+    } catch { std.sys.IoError { .. } => fail no("the controller library can't be linked") }
+    let parts: Vec<str> = [folder.clone()]
+    for part in env.text("DYLD_FALLBACK_LIBRARY_PATH").split(":") { if !part.is_empty() && part != folder { parts.push(part.clone()) } }
+    // macOS's own places count only while the variable is unset
+    if parts.len() == 1 { for part in ["${env.text("HOME")}/lib", "/usr/local/lib", "/usr/lib"] { parts.push(part.clone()) } }
+    env.set("DYLD_FALLBACK_LIBRARY_PATH", std.text.join(parts, ":"))
+}
+
+pub fn environment(p: blockintosh.places.Places, mut env: blockintosh.environment.Environment, wine: str) needs { std.sys.Fs, std.sys.Process, std.os.Libc } fails { blockintosh.json.Handoff } {
+    if !env.has("HOME") { fail no("HOME is not set") }
+    for name in ["PS4", "PS5", "SWITCH", "JOY_CONS", "NINTENDO_CLASSIC"] { env.set("SDL_JOYSTICK_HIDAPI_$name", "1") }
+    env.set_default("SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS", "1")
+    env.set_default("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "0")
+    env.set_default("SDL_JOYSTICK_MFI", "0")
+    env.set_default("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1")
+    mappings(p, mut env)
+    search_path(p, mut env, wine)?
+}
+
+pub fn apply(wine: blockintosh.steps.Wine, env: blockintosh.environment.Environment)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio } fails { blockintosh.json.Handoff, blockintosh.steps.Stopped } {
+    let service = "System\\CurrentControlSet\\Services\\WineBus"
+    let keys: Vec<blockintosh.steps.Key> = [blockintosh.steps.Key { path: service.clone(), values: [("Enable SDL", blockintosh.steps.number(1)), ("Map Controllers", blockintosh.steps.number(1))] }]
+    // Raw reports are turned off only for pads SDL can give the game instead
+    let sdl = (env.get("SDL_JOYSTICK_HIDAPI") ?? "1") != "0" && blockintosh.files.is_file(library(wine.program)?)
+    for product in ["05c4", "09cc", "0ba0", "0ce6", "0df2"] {
+        keys.push(blockintosh.steps.Key { path: "$service\\Devices\\054c/$product", values: [("Hidraw", blockintosh.steps.number(if sdl { 0 } else { 1 }))] })
+    }
+    if sdl {
+        for product in ["2006", "2007", "2009", "200e", "2017", "2019", "201e"] {
+            keys.push(blockintosh.steps.Key { path: "$service\\Devices\\057e/$product", values: [("Hidraw", blockintosh.steps.number(0))] })
+        }
+    }
+    let pending = "${wine.prefix}/.blockintosh-controllers-pending"
+    let changed = blockintosh.steps.configure(wine, env, keys, false)?
+    if changed && !blockintosh.files.exists(pending) {
+        blockintosh.steps.write_plain(pending, []) catch { std.sys.IoError { .. } => fail no("a controller marker that can't be written") }
+    }
+    if changed || blockintosh.files.is_file(pending) {
+        // WineBus reads this when it starts. The marker stays until that worked, so a failed restart is tried again
+        blockintosh.steps.restart(wine, env, LATE, LATE)?
+        if blockintosh.files.itself(pending) is .Some(_) { std.sys.Fs.remove(pending) catch { std.sys.IoError { .. } => fail no("a controller marker that can't be removed") } }
+    }
+    if !sdl {
+        blockintosh.steps.say("Controllers: SDL mapping unavailable; Sony pads keep raw HID.")
+        return
+    }
+    let file = env.text("SDL_GAMECONTROLLERCONFIG_FILE")
+    let with = if file.is_empty() { "" } else { ", with ${blockintosh.files.name_of(file)}" }
+    let by = if env.text("SDL_GAMECONTROLLER_USE_BUTTON_LABELS") == "0" { "by button position (Xbox layout)." } else { "by button label." }
+    blockintosh.steps.say("Controllers: SDL maps pads to Xbox controls$with; DualShock 4, DualSense and Nintendo pads through SDL, $by")
+}
+
+test "mappings are kept for this platform" {
+    let id = "030000005e0400008e02000000000000"
+    assert mappings_in("# x\n$id,Pad,a:b0,\n$id,Pad,platform:Windows,\n$id,Pad,platform:Mac OS X,\nshort,a\n") == ["$id,Pad,a:b0,platform:Mac OS X,", "$id,Pad,platform:Mac OS X,"]
+}

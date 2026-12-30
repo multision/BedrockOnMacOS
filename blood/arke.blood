@@ -1,0 +1,191 @@
+/// Arke's one-time renderer settings and their notices (scripts/launcher_arke_settings.py).
+namespace blockintosh.arke
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+/// Whether this build launches Arke: in an enabled LeviLamina, or beside the game.
+pub fn detected(p: blockintosh.places.Places, prefix: str, game: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let levi = "${blockintosh.enhancements.folder_for(p, prefix, game)?}/levilamina"
+    if blockintosh.files.is_link(levi) { fail no("a link in the enhancements") }
+    (blockintosh.files.is_file("$levi/receipt.json") && !blockintosh.files.exists("$levi/disabled") && blockintosh.files.is_file("$levi/payload/mods/arke/arke.dll"))
+        || blockintosh.files.is_file("$game/mods/arke/arke.dll")
+}
+
+priv fn family(backend: str) -> str {
+    match backend {
+        "fex-vkd3d" | "fex-mullion" => "fex"
+        "dxmt" => "mullion"
+        "d3dmetal" | "fex-d3dmetal" => "gptk4"
+        "d3dmetal-gptk3" => "gptk3"
+        _ => ""
+    }
+}
+
+priv fn renderer(backend: str) -> str {
+    match backend {
+        "fex-vkd3d" => "VKD3D"
+        "fex-mullion" | "dxmt" => "Mullion"
+        "d3dmetal" | "fex-d3dmetal" => "GPTK 4"
+        _ => "GPTK 3"
+    }
+}
+
+/// What the notice says about a changed setting.
+priv fn row(key: str) -> std.json.Value {
+    let (title, value, symbol, detail) = if key.ends_with("RayTracing") {
+        ("Ray tracing", "Enabled", "sun.max", "Arke needs Minecraft’s RTX rendering path to render shaders correctly.")
+    } else if key.ends_with("DLSS") {
+        ("DLSS via MetalFX", "Enabled", "sparkles.tv", "Enables the renderer’s DLSS-to-MetalFX bridge.")
+    } else if key.ends_with("MetalFXScale") {
+        ("Spatial upscaling", "Off", "arrow.up.left.and.arrow.down.right", "The separate spatial scaler is turned off so DLSS handles upscaling.")
+    } else {
+        ("Metal 3 fallback", "Enabled", "square.3.layers.3d", "GPTK 4 runs Arke on Metal 3 instead of its Metal 4 path.")
+    }
+    let out = std.json.object()
+    out.push("id", blockintosh.json.text(key))
+    out.push("title", blockintosh.json.text(title))
+    out.push("value", blockintosh.json.text(value))
+    out.push("symbol", blockintosh.json.text(symbol))
+    out.push("detail", blockintosh.json.text(detail))
+    out.finish()
+}
+
+priv fn change(key: str, value: std.json.Value) -> blockintosh.changes.Change { blockintosh.changes.Change { key: key.clone(), value: value.clone() } }
+
+priv fn is_true(v: Option<std.json.Value>) -> bool { v is .Some(.Bool { value: true }) }
+
+/// The saved notices; any but an object is Python's to refuse.
+priv fn notices(s: blockintosh.settings.Settings) -> std.json.Value fails { blockintosh.json.Handoff } {
+    let saved = blockintosh.json.get(s.values, "arkeSettingsNotices") ?? return std.json.object().finish()
+    if !blockintosh.json.is_object(saved) { fail no("a damaged Arke notice record") }
+    saved
+}
+
+/// A renderer family's setting names: ray tracing, DLSS, spatial scale and its sharpness.
+priv fn names(group: str) -> (str, str, str, str) {
+    match group {
+        "fex" => ("fexRayTracing", "fexDLSS", "fexMetalFXScale", "fexMetalFXSharpness")
+        "mullion" => ("mullionRayTracing", "mullionDLSS", "mullionMetalFXScale", "mullionMetalFXSharpness")
+        "gptk4" => ("gptk4RayTracing", "gptkDLSS", "gptkMetalFXScale", "gptkMetalFXSharpness")
+        _ => ("gptk3RayTracing", "gptkDLSS", "gptkMetalFXScale", "gptkMetalFXSharpness")
+    }
+}
+
+priv fn notice(id: str, backend: str, changes: std.json.Value) -> std.json.Value {
+    let out = std.json.object()
+    out.push("id", blockintosh.json.text(id))
+    out.push("backend", blockintosh.json.text(backend))
+    out.push("renderer", blockintosh.json.text(renderer(backend)))
+    out.push("updated", blockintosh.json.flag(true))
+    out.push("changes", changes)
+    out.finish()
+}
+
+priv fn reply(present: bool, backend: str, changes: std.json.Value, shown: std.json.Value) -> std.json.Value {
+    let out = std.json.object()
+    out.push("detected", blockintosh.json.flag(present))
+    out.push("backend", blockintosh.json.text(backend))
+    out.push("changes", changes)
+    out.push("notice", shown)
+    out.finish()
+}
+
+/// arke-prepare: turn on what Arke needs, once, unless the player has chosen their own settings.
+priv fn prepare(p: blockintosh.places.Places, r: blockintosh.arguments.Request, s: blockintosh.settings.Settings, prefix: str, game: str) -> std.json.Value
+    needs { std.sys.Fs, std.sys.Random } fails { blockintosh.json.Handoff } {
+    let backend = r.option("graphics-backend") ?? ""
+    if r.engine == "metalsharp-fex" {
+        if !backend.starts_with("fex-") { backend = blockintosh.settings.backend(p, s, r.engine)? }
+    } else if backend.starts_with("fex-") { fail no("a FEX renderer on Rosetta") }
+    let present = detected(p, prefix, game)?
+    let nothing = blockintosh.json.list([])
+    let quiet = reply(present, backend, nothing, std.json.Value.Null)
+    if !present { return quiet }
+    let saved = notices(s)?
+    let group = family(backend)
+    let state = blockintosh.json.get(saved, group) ?? std.json.object().finish()
+    if !blockintosh.json.is_object(state) { fail no("a damaged Arke notice record") }
+    if is_true(blockintosh.json.get(s.values, "arkeSettingsCustomized")) { return quiet }
+    let (rays, dlss, scale, sharpness) = names(group)
+    let traced = s.new_flag(rays, group == "gptk3")?
+    let known = match blockintosh.json.get(state, "id") {
+        .None | .Some(.Null) => ""
+        .Some(.Str { value }) => value.clone()
+        _ => fail no("a damaged Arke notice record")
+    }
+    if !known.is_empty() {
+        if blockintosh.json.get_text(state, "policy") == .Some("dlss-v1") {
+            let rows = blockintosh.json.get(state, "changes") ?? std.json.Value.Null
+            let some = match rows { .List { items } => items.len() > 0, .Null => false, _ => fail no("a damaged Arke notice record") }
+            let seen = match blockintosh.json.get(state, "acknowledged") { .None | .Some(.Null) => false, .Some(.Bool { value }) => value, _ => fail no("a damaged Arke notice record") }
+            return if !seen && some { reply(present, backend, nothing, notice(known, backend, blockintosh.changes.normal(rows)?)) } else { quiet }
+        }
+        // only the launcher's own older preset is corrected
+        if !(traced && !s.new_flag(dlss, false)? && s.scale(scale)? == "1.75" && s.sharpness(sharpness)? == "0") { return quiet }
+    }
+    let updates: Vec<blockintosh.changes.Change> = []
+    if !traced { updates.push(blockintosh.changes.flag(rays, true)) }
+    if !s.new_flag(dlss, false)? { updates.push(blockintosh.changes.flag(dlss, true)) }
+    if s.scale(scale)? != "off" { updates.push(change(scale, blockintosh.json.text("off"))) }
+    if group == "gptk4" && !s.flag("metal3Fallback", s.machine.macos >= 27)? { updates.push(blockintosh.changes.flag("metal3Fallback", true)) }
+    let rows: Vec<std.json.Value> = []
+    for update in updates { rows.push(row(update.key)) }
+    let changed = !rows.is_empty()
+    let listed = blockintosh.json.list(move rows)
+    let id = blockintosh.changes.random_hex()?
+    let entry = std.json.object()
+    entry.push("id", blockintosh.json.text(id))
+    entry.push("initialized", blockintosh.json.flag(true))
+    entry.push("policy", blockintosh.json.text("dlss-v1"))
+    entry.push("changes", listed)
+    entry.push("acknowledged", blockintosh.json.flag(!changed))
+    updates.push(change("arkeSettingsNotices", blockintosh.changes.merged(saved, [change(group, entry.finish())])?))
+    blockintosh.changes.save(p, r.profile, s, updates)?
+    reply(present, backend, listed, if changed { notice(id, backend, listed) } else { std.json.Value.Null })
+}
+
+priv fn acknowledge(p: blockintosh.places.Places, r: blockintosh.arguments.Request, s: blockintosh.settings.Settings) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let saved = notices(s)?
+    let group = family(r.option("graphics-backend") ?? "")
+    let state = blockintosh.json.get(saved, group) ?? std.json.Value.Null
+    let id = r.option("notice") ?? ""
+    if group.is_empty() || id.is_empty() || !(blockintosh.json.get_text(state, "id") == .Some(id)) { fail no("another Arke notice") }
+    let seen = blockintosh.changes.merged(state, [blockintosh.changes.flag("acknowledged", true)])?
+    blockintosh.changes.save(p, r.profile, s, [change("arkeSettingsNotices", blockintosh.changes.merged(saved, [change(group, seen)])?)])?
+    single("acknowledged", true)
+}
+
+priv fn single(key: str, on: bool) -> std.json.Value {
+    let out = std.json.object()
+    out.push(key, blockintosh.json.flag(on))
+    out.finish()
+}
+
+/// Whether to warn before the player changes a setting Arke relies on.
+priv fn warning(p: blockintosh.places.Places, r: blockintosh.arguments.Request, s: blockintosh.settings.Settings, prefix: str) -> std.json.Value needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
+    if r.has("acknowledge") {
+        blockintosh.changes.save(p, r.profile, s, [blockintosh.changes.flag("arkeSettingsCustomizationWarningAcknowledged", true)])?
+        return single("required", false)
+    }
+    let known = match notices(s)? { .Object { keys, .. } => keys.len() > 0, _ => false }
+    if !known {
+        for game in blockintosh.games.installed(p, blockintosh.games.editions(p)?)? {
+            if !known && detected(p, prefix, blockintosh.json.get_text(game, "path") ?? "")? { known = true }
+        }
+    }
+    single("required", known && !is_true(blockintosh.json.get(s.values, "arkeSettingsCustomizationWarningAcknowledged")))
+}
+
+pub fn command(p: blockintosh.places.Places, r: blockintosh.arguments.Request, prefix: str) -> str
+    needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random } fails { blockintosh.json.Handoff } {
+    if r.command == "arke-prepare" || r.command == "arke-detected" {
+        let game = blockintosh.enhancements.game_folder(r)?
+        let installed = blockintosh.games.record(p, blockintosh.games.editions(p)?, game)? is .Some(_)
+        if r.command == "arke-detected" { return blockintosh.json.dumps(single("detected", installed && detected(p, prefix, game)?), false) }
+        if !installed { fail no("a build that isn't installed") }
+        let s = blockintosh.settings.read(p, r.profile, blockintosh.settings.machine(p)?)?
+        return blockintosh.json.dumps(prepare(p, r, s, prefix, game)?, false)
+    }
+    let s = blockintosh.settings.read(p, r.profile, blockintosh.settings.machine(p)?)?
+    blockintosh.json.dumps(if r.command == "arke-settings-ack" { acknowledge(p, r, s)? } else { warning(p, r, s, prefix)? }, false)
+}

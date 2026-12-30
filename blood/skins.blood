@@ -1,0 +1,129 @@
+/// The launcher's own library of skin packs: listing it, choosing where a pack goes, and removing one
+/// (scripts/launcher_global_skins.py). Importing a pack and copying packs at launch stay Python's.
+namespace blockintosh.skins
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+priv fn is_true(v: Option<std.json.Value>) -> bool { v is .Some(.Bool { value: true }) }
+/// `record.get(key, True) is not False`
+priv fn not_false(v: Option<std.json.Value>) -> bool { !(v is .Some(.Bool { value: false })) }
+
+/// A pack's record with its choices filled in; none for a folder that isn't a pack's.
+priv fn source(folder: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let record = blockintosh.files.read_json("$folder/.source.json")? ?? return .None
+    if !(blockintosh.json.get_text(record, "uuid") == .Some(blockintosh.files.name_of(folder))) { return .None }
+    let chosen = blockintosh.json.get(record, "editions") ?? std.json.Value.Null
+    let editions = std.json.object()
+    for edition in ["release", "preview"] { editions.push(edition, blockintosh.json.flag(not_false(blockintosh.json.get(chosen, edition)))) }
+    let enabled = not_false(blockintosh.json.get(record, "enabled"))
+    .Some(blockintosh.changes.merged(record, [blockintosh.changes.Change { key: "editions", value: editions.finish() }, blockintosh.changes.flag("enabled", enabled)])?)
+}
+
+pub fn packs(store: str) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if !blockintosh.files.is_dir(store) || blockintosh.files.is_link(store) { return blockintosh.json.list([]) }
+    let found: Vec<(str, u64, std.json.Value)> = []
+    let plain = true
+    for id in blockintosh.files.names(store) {
+        let folder = "$store/$id"
+        if id.starts_with(".") || blockintosh.files.is_link(folder) || !blockintosh.files.is_dir(folder) { continue }
+        let record = source(folder)? ?? continue
+        let payload = "$folder/pack"
+        if blockintosh.files.is_link(payload) || !blockintosh.files.is_file("$payload/manifest.json") { continue }
+        let name = match blockintosh.json.get(record, "name") {
+            .None | .Some(.Null) => id.clone()
+            .Some(.Str { value }) => if value.is_empty() { id.clone() } else { value.clone() }
+            _ => fail no("a skin pack whose name isn't text")
+        }
+        for i in 0..name.len() { if name.byte(i) >= 128 { plain = false } }
+        let editions = blockintosh.json.get(record, "editions") ?? std.json.Value.Null
+        let icon = "$payload/pack_icon.png"
+        let row = std.json.object()
+        row.push("uuid", blockintosh.json.text(id))
+        row.push("name", blockintosh.json.text(name))
+        row.push("version", blockintosh.json.get(record, "version") ?? blockintosh.json.text(""))
+        row.push("skins", blockintosh.json.get(record, "skins") ?? std.json.Value.Null)
+        row.push("hasGeometry", blockintosh.json.flag(is_true(blockintosh.json.get(record, "hasGeometry"))))
+        row.push("enabled", blockintosh.json.flag(is_true(blockintosh.json.get(record, "enabled"))))
+        row.push("release", blockintosh.json.flag(is_true(blockintosh.json.get(editions, "release"))))
+        row.push("preview", blockintosh.json.flag(is_true(blockintosh.json.get(editions, "preview"))))
+        row.push("path", blockintosh.json.text(payload))
+        row.push("iconPath", if blockintosh.files.is_file(icon) { blockintosh.json.text(icon) } else { std.json.Value.Null })
+        row.push("importedAt", blockintosh.json.get(record, "importedAt") ?? std.json.Value.Null)
+        found.push((std.text.ascii_lower_str(name), found.len(), row.finish()))
+    }
+    // Python orders other alphabets by its own case folding
+    if !plain && found.len() > 1 { fail no("skin pack names beyond ASCII") }
+    found.sort_by { a, b => if a.0 == b.0 { a.1.cmp(b.1) } else { a.0.cmp(b.0) } }
+    let rows: Vec<std.json.Value> = []
+    for (_, _, row) in found { rows.push(row.clone()) }
+    blockintosh.json.list(move rows)
+}
+
+priv fn touches(store: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    match blockintosh.files.read_json("$store/settings.json")? {
+        .Some(value) => is_true(blockintosh.json.get(value, "touchLRU"))
+        .None => false
+    }
+}
+
+priv fn answer(store: str, with_settings: bool, with_path: bool) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let out = std.json.object()
+    out.push("packs", packs(store)?)
+    if with_settings { out.push("touchLRU", blockintosh.json.flag(touches(store)?)) }
+    if with_path { out.push("path", blockintosh.json.text(store)) }
+    blockintosh.json.dumps(out.finish(), false)
+}
+
+priv fn save(path: str, value: std.json.Value) needs { std.sys.Fs, std.sys.Random } fails { blockintosh.json.Handoff } {
+    let temporary = "${blockintosh.files.parent_of(path)}/.${blockintosh.files.name_of(path)}-${blockintosh.changes.random_hex()?}"
+    blockintosh.files.replace_text(path, "${blockintosh.json.dumps(value, true)}\n", temporary) catch { std.sys.IoError { .. } => fail no("the skin library can't be written") }
+}
+
+priv fn configure(store: str, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs, std.sys.Random } fails { blockintosh.json.Handoff } {
+    let record: Option<std.json.Value> = .None
+    let path = ""
+    if r.option("pack") is .Some(asked) {
+        let folder = "$store/${blockintosh.options.uuid(asked) ?? fail no("not a pack ID")}"
+        if blockintosh.files.is_link(folder) { fail no("a link in the skin library") }
+        let known = source(folder)? ?? fail no("a pack that isn't in the library")
+        let editions: Vec<blockintosh.changes.Change> = []
+        for edition in ["release", "preview"] { if r.option(edition) is .Some(_) { editions.push(blockintosh.changes.flag(edition, r.on(edition))) } }
+        let chosen = blockintosh.changes.merged(blockintosh.json.get(known, "editions") ?? std.json.Value.Null, editions)?
+        let changes: Vec<blockintosh.changes.Change> = [blockintosh.changes.Change { key: "editions", value: chosen }]
+        if r.option("enabled") is .Some(_) { changes.push(blockintosh.changes.flag("enabled", r.on("enabled"))) }
+        record = .Some(blockintosh.changes.merged(known, changes)?)
+        path = "$folder/.source.json"
+    } else if r.option("enabled").is_some() || r.option("release").is_some() || r.option("preview").is_some() { fail no("no pack was named") }
+    if r.option("touch-lru") is .Some(_) {
+        save("$store/settings.json", blockintosh.changes.merged(std.json.object().finish(), [blockintosh.changes.flag("touchLRU", r.on("touch-lru"))])?)?
+    }
+    if record is .Some(value) { save(path, value)? }
+    answer(store, true, false)?
+}
+
+priv fn remove(store: str, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs, std.sys.Random } fails { blockintosh.json.Handoff } {
+    let folder = "$store/${blockintosh.options.uuid(r.option("pack") ?? "") ?? fail no("not a pack ID")}"
+    if blockintosh.files.is_link(folder) || !blockintosh.files.is_dir(folder) { fail no("a pack that isn't in the library") }
+    // renamed first, so a half-deleted pack never reaches a profile
+    let trash = "$store/.removed-${blockintosh.changes.random_hex()?}"
+    std.sys.Fs.rename(folder, trash) catch { std.sys.IoError { .. } => fail no("the pack can't be moved") }
+    std.sys.Fs.remove_tree(trash) catch {
+        std.sys.IoError { .. } => {
+            // back under its name, for Python to remove or explain
+            std.sys.Fs.rename(trash, folder) catch { std.sys.IoError { .. } => {} }
+            fail no("the pack can't be deleted")
+        }
+    }
+    answer(store, false, false)?
+}
+
+pub fn command(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs, std.sys.Random } fails { blockintosh.json.Handoff } {
+    let store = "${p.data}/global-skin-packs"
+    if r.command == "global-skins-list" { return answer(store, true, true)? }
+    if blockintosh.files.is_link(store) { fail no("the skin library is a link") }
+    blockintosh.files.make_private_dir(store) catch { std.sys.IoError { .. } => fail no("the skin library can't be made") }
+    let lock = std.sys.Fs.open("$store/.lock", .Append) catch { std.sys.IoError { .. } => fail no("the skin library's lock can't be opened") }
+    defer blockintosh.files.close_quiet(move lock)
+    std.sys.Fs.lock(lock, .Exclusive) catch { std.sys.IoError { .. } => fail no("the skin library's lock can't be taken") }
+    if r.command == "global-skins-remove" { remove(store, r)? } else { configure(store, r)? }
+}

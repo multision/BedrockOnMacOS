@@ -1,0 +1,420 @@
+/// Changes to a build's installed enhancements that only touch files here: turning one on or off, removing a mod, and
+/// the DLL injection list (scripts/launcher_enhancements.py and launcher_dll_injection.py).
+namespace blockintosh.enhancements
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+/// The game folder a command names.
+pub fn game_folder(r: blockintosh.arguments.Request) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let asked = r.option("game-dir") ?? ""
+    if !asked.starts_with("/") { fail no("a relative game folder") }
+    blockintosh.files.resolve(asked) catch { std.sys.IoError { .. } => fail no("a game folder that can't be resolved") }
+}
+
+/// The profile's enhancements. A runtime's own older folder is Python's to move there first.
+priv fn store(p: blockintosh.places.Places, prefix: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let (root, _) = blockintosh.shared.context(p.data, prefix)? ?? fail no("a development prefix")
+    let runtimes: Vec<str> = [prefix.clone()]
+    for name in blockintosh.files.names("$root/prefixes") { runtimes.push("$root/prefixes/$name") }
+    for runtime in runtimes {
+        if blockintosh.files.itself("$runtime/.blockintosh-enhancements") is .Some(_) { fail no("a runtime's own enhancements to move") }
+    }
+    if blockintosh.files.is_link("$root/enhancements") { fail no("a link in the enhancements") }
+    "$root/enhancements"
+}
+
+/// A build's folder in the profile's enhancements.
+pub fn folder_for(p: blockintosh.places.Places, prefix: str, game: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let real = blockintosh.files.resolve(game) catch { std.sys.IoError { .. } => fail no("a game folder that can't be resolved") }
+    let digest = std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(real)))
+    let folder = "${store(p, prefix)?}/${digest[0..24]}"
+    if blockintosh.files.is_link(folder) { fail no("a link in the enhancements") }
+    folder
+}
+
+/// The installed build a command names.
+pub fn build(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> std.json.Value needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
+    let game = game_folder(r)?
+    for build in blockintosh.games.installed(p, blockintosh.games.editions(p)?)? {
+        let path = blockintosh.json.get_text(build, "path") ?? continue
+        if (blockintosh.files.resolve(path) catch { std.sys.IoError { .. } => continue }) == game { return build.clone() }
+    }
+    fail no("a build that isn't installed")
+}
+
+priv fn base(p: blockintosh.places.Places, r: blockintosh.arguments.Request, prefix: str) -> str needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
+    let _ = build(p, r)?
+    folder_for(p, prefix, game_folder(r)?)?
+}
+
+/// LeviLamina's folder for a build that has it.
+priv fn levi(base: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let root = "$base/levilamina"
+    if blockintosh.files.is_link(root) || !blockintosh.files.is_file("$root/receipt.json") { fail no("LeviLamina isn't installed") }
+    for part in ["payload", "payload/mods"] { if blockintosh.files.is_link("$root/$part") { fail no("a link in the enhancements") } }
+    root
+}
+
+/// enhancement-folder
+pub fn folder(p: blockintosh.places.Places, r: blockintosh.arguments.Request, prefix: str) -> std.json.Value needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
+    let mods = "${base(p, r, prefix)?}/levilamina/payload/mods"
+    if blockintosh.files.is_link("${blockintosh.files.parent_of(blockintosh.files.parent_of(mods))}") || !blockintosh.files.is_file("$mods/LeviLamina/manifest.json") { fail no("LeviLamina isn't installed") }
+    let out = std.json.object()
+    out.push("path", blockintosh.json.text(mods))
+    out.finish()
+}
+
+priv fn enable(base: str, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let id = r.option("id") ?? ""
+    if id == "vanillartx-tuner" { fail no("the tuner changes packs") }
+    let root = "$base/$id"
+    let marker = "$root/disabled"
+    if blockintosh.files.is_link(root) || !blockintosh.files.is_file("$root/receipt.json") || blockintosh.files.is_link(marker) { fail no("an enhancement that isn't installed") }
+    if r.on("enabled") {
+        if blockintosh.files.exists(marker) { std.sys.Fs.remove(marker) catch { std.sys.IoError { .. } => fail no("the enhancement can't be turned on") } }
+        return "Enabled $id for this build."
+    }
+    blockintosh.files.replace_text(marker, "Left out of launches until enabled in Add-ons → Enhancements.\n", "$root/.disabled.tmp") catch {
+        std.sys.IoError { .. } => fail no("the enhancement can't be turned off")
+    }
+    "Disabled $id for this build."
+}
+
+/// One folder or file name, with nothing in it Python refuses.
+priv fn is_plain(name: str) -> bool {
+    !name.is_empty() && name != "." && name != ".." && !name.contains("/") && !name.contains("\\") && !name.contains(":")
+}
+
+priv fn remove_mod(base: str, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let root = levi(base)?
+    let name = r.option("folder") ?? ""
+    let path = "$root/payload/mods/$name"
+    if !is_plain(name) || std.text.lower(name) == "levilamina" || blockintosh.files.is_link(path) || !blockintosh.files.is_dir(path) { fail no("a mod that isn't installed") }
+    let records = blockintosh.files.read_json("$root/library.json")? ?? std.json.Value.Null
+    // its record first: Python can still finish from there
+    if blockintosh.json.get(records, name) is .Some(_) {
+        let rest = blockintosh.changes.without(records, name)?
+        blockintosh.files.write_json("$root/library.json", rest) catch { std.sys.IoError { .. } => fail no("the mod's record can't be removed") }
+    }
+    std.sys.Fs.remove_tree(path) catch { std.sys.IoError { .. } => fail no("the mod can't be deleted") }
+    "Removed mod: $name."
+}
+
+/// A client DLL's origin as Python keeps it (launcher_dll_injection._source).
+priv fn origin(value: std.json.Value) -> Option<std.json.Value> {
+    if blockintosh.json.get_text(value, "client") is .None { return .None }
+    let out = std.json.object()
+    for key in ["client", "label", "version", "origin", "sha256"] {
+        if blockintosh.json.get_text(value, key) is .Some(text) { out.push(key, blockintosh.json.text(text)) }
+    }
+    if blockintosh.json.get(value, "supports") is .Some(.List { items }) {
+        let kept: Vec<std.json.Value> = []
+        for i in 0..items.len() { if items[i] is .Str { .. } { kept.push(items[i].clone()) } }
+        out.push("supports", blockintosh.json.list(move kept))
+    }
+    .Some(out.finish())
+}
+
+priv struct Injection { on: bool, delay: i64, eleven: bool, names: Vec<str>, dlls: Vec<std.json.Value> }
+
+priv fn Injection.as_json(i: Injection) -> std.json.ObjectBuilder {
+    let out = std.json.object()
+    out.push("enabled", blockintosh.json.flag(i.on))
+    out.push("delaySeconds", blockintosh.json.int(i.delay))
+    out.push("directx11", blockintosh.json.flag(i.eleven))
+    out.push("dlls", blockintosh.json.list([dll.clone() for dll in i.dlls]))
+    out
+}
+
+/// The saved DLL list as Python reads it: only the DLLs still there, and a value it knows for each setting.
+priv fn injected(folder: str) -> Injection needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if blockintosh.files.is_link(folder) || blockintosh.files.is_link("$folder/dlls") { fail no("a link in the enhancements") }
+    let saved = blockintosh.files.read_json("$folder/settings.json")? ?? std.json.object().finish()
+    if !blockintosh.json.is_object(saved) { fail no("damaged DLL injection settings") }
+    let names: Vec<str> = []
+    let dlls: Vec<std.json.Value> = []
+    match blockintosh.json.get(saved, "dlls") {
+        .None => {}
+        .Some(.List { items }) => {
+            for i in 0..items.len() {
+                let file = blockintosh.json.get_text(items[i], "file") ?? continue
+                if !is_plain(file) { fail no("an unusual DLL name") }
+                if !blockintosh.files.is_file("$folder/dlls/$file") { continue }
+                let row = std.json.object()
+                row.push("file", blockintosh.json.text(file))
+                row.push("enabled", blockintosh.json.flag(!(blockintosh.json.get(items[i], "enabled") is .Some(.Bool { value: false }))))
+                row.push("size", blockintosh.changes.normal(blockintosh.json.get(items[i], "size") ?? blockintosh.json.int(0))?)
+                row.push("sha256", blockintosh.changes.normal(blockintosh.json.get(items[i], "sha256") ?? blockintosh.json.text(""))?)
+                if origin(blockintosh.json.get(items[i], "source") ?? std.json.Value.Null) is .Some(from) { row.push("source", from) }
+                names.push(file)
+                dlls.push(row.finish())
+            }
+        }
+        _ => fail no("damaged DLL injection settings")
+    }
+    let delay: i64 = 10
+    if blockintosh.json.get(saved, "delaySeconds") is .Some(value) {
+        // Python also takes true and 5.0 for a delay
+        if value is .Bool { .. } { fail no("an unusual delay") }
+        if value is .Number { .. } {
+            let seconds = blockintosh.json.get_int(saved, "delaySeconds") ?? fail no("an unusual delay")
+            if seconds is 0 | 5 | 10 | 20 | 30 | 60 { delay = seconds }
+        }
+    }
+    Injection { on: blockintosh.json.get(saved, "enabled") is .Some(.Bool { value: true }), delay, eleven: blockintosh.json.get(saved, "directx11") is .Some(.Bool { value: true }), names, dlls }
+}
+
+priv fn save_injection(folder: str, list: Injection) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    // Python makes this folder without making it private
+    std.sys.Fs.make_dir_all(folder) catch { std.sys.IoError { .. } => fail no("the DLL folder can't be made") }
+    blockintosh.files.write_json("$folder/settings.json", list.as_json().finish()) catch { std.sys.IoError { .. } => fail no("the DLL list can't be written") }
+}
+
+priv const MAX_DLL_BYTES: u64 = 268_435_456
+
+priv fn little(data: [u8], at: u64, size: u64) -> u64 {
+    let value: u64 = 0
+    for i in 0..size { value = value | (data[at + i].to_u64() << (8 * i)) }
+    value
+}
+
+/// A 64-bit (x86-64) Windows DLL, the only kind Minecraft for Windows can load.
+priv fn is_dll(data: [u8]) -> bool {
+    if data.len() < 64 || data[0] != 'M' || data[1] != 'Z' { return false }
+    let at = little(data, 60, 4)
+    at + 24 <= data.len() && little(data, at, 4) == 0x4550 && little(data, at + 4, 2) == 0x8664 && little(data, at + 22, 2) & 0x2000 != 0
+}
+
+/// A name with only letters, digits, dots, spaces, hyphens and underscores: every run of others becomes one underscore.
+priv fn safe_name(stem: str) -> str {
+    let out = ""
+    let from: u64 = 0
+    let replaced = false
+    for i in 0..stem.len() {
+        let c = stem.byte(i)
+        if (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '_' || c == ' ' || c == '-' {
+            out.push(stem[i..i + 1])
+            replaced = false
+        } else if !replaced { out.push("_"); replaced = true }
+    }
+    let to = out.len()
+    while from < to && (out.byte(from) == ' ' || out.byte(from) == '.') { from += 1 }
+    while to > from && (out.byte(to - 1) == ' ' || out.byte(to - 1) == '.') { to -= 1 }
+    let kept = if from == to { "mod" } else { out[from..to].clone() }
+    "${blockintosh.text.take(kept, 80)}.dll"
+}
+
+/// enhancement-dll-add. A file that isn't a DLL Minecraft can load is Python's to refuse.
+priv fn add_dll(base: str, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let source = r.option("source") ?? ""
+    let own = blockintosh.files.name_of(source)
+    if !source.starts_with("/") || own.starts_with(".") || !std.text.ascii_lower_str(own).ends_with(".dll") { fail no("a file that isn't a DLL") }
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(source, MAX_DLL_BYTES) catch { std.sys.IoError { .. } => fail no("a DLL that can't be read") }
+    if !is_dll(bytes.view_of()) { fail no("a file Minecraft can't load") }
+    let folder = "$base/dll-injection"
+    let list = injected(folder)?
+    let name = safe_name(own[0..own.len() - 4].clone())
+    let target = "$folder/dlls/$name"
+    if blockintosh.files.is_link(target) { fail no("a link in the enhancements") }
+    let temporary = "$folder/dlls/.$name.partial"
+    std.sys.Fs.make_dir_all("$folder/dlls") catch { std.sys.IoError { .. } => fail no("the DLL folder can't be made") }
+    blockintosh.files.replace_bytes(target, bytes.view_of(), temporary) catch { std.sys.IoError { .. } => fail no("the DLL can't be copied") }
+    let known = false
+    let on = true
+    for i in 0..list.names.len() {
+        if list.names[i] == name {
+            known = true
+            if blockintosh.json.get(list.dlls[i], "enabled") is .Some(.Bool { value: false }) { on = false }
+        }
+    }
+    let row = std.json.object()
+    row.push("file", blockintosh.json.text(name))
+    row.push("enabled", blockintosh.json.flag(on))
+    row.push("size", blockintosh.json.int(bytes.len().to_i64()))
+    row.push("sha256", blockintosh.json.text(std.enc.hex_str(std.crypto.sha256(bytes.view_of()))))
+    let record = row.finish()
+    for i in 0..list.names.len() { if list.names[i] == name { list.dlls[i] = record.clone() } }
+    if !known {
+        list.dlls.push(record)
+        // the first DLL turns injection on; later ones keep the player's choice
+        if list.dlls.len() == 1 { list.on = true }
+    }
+    save_injection(folder, list)?
+    "${if known { "Replaced" } else { "Added" }} $name for DLL injection. Loads into Minecraft on its next launch."
+}
+
+/// enhancement-remove. The player's own mods and their configuration are kept; restoring tuned packs is Python's.
+priv fn uninstall(base: str, r: blockintosh.arguments.Request, prefix: str) -> str needs { std.sys.Fs, std.sys.Random } fails { blockintosh.json.Handoff } {
+    let id = r.option("id") ?? ""
+    let root = "$base/$id"
+    if blockintosh.files.is_link(root) { fail no("a link in the enhancements") }
+    let said = ""
+    if id == "levilamina" {
+        let moves: Vec<(str, str)> = []
+        for name in blockintosh.files.names("$root/payload/mods") { if name != "LeviLamina" { moves.push(("$root/payload/mods/$name", "mods/$name")) } }
+        let mods = !moves.is_empty()
+        if blockintosh.files.is_dir("$root/config") { moves.push(("$root/config", "config")) }
+        if !moves.is_empty() {
+            let backups = "$prefix/.blockintosh-enhancement-backups"
+            let kept = "$backups/${blockintosh.changes.new_id()?}"
+            if blockintosh.files.is_link("$root/config") || blockintosh.files.is_link("$root/payload") || blockintosh.files.is_link("$root/payload/mods") || blockintosh.files.is_link(backups) { fail no("a link in the enhancements") }
+            std.sys.Fs.make_dir_all(if mods { "$kept/mods" } else { kept.clone() }) catch { std.sys.IoError { .. } => fail no("the backup folder can't be made") }
+            for i in 0..moves.len() {
+                std.sys.Fs.rename(moves[i].0, "$kept/${moves[i].1}") catch {
+                    std.sys.IoError { .. } => {
+                        for j in 0..i { std.sys.Fs.rename("$kept/${moves[j].1}", moves[j].0) catch { std.sys.IoError { .. } => {} } }
+                        for folder in ["$kept/mods", kept.clone()] { blockintosh.files.remove_quiet(folder) }
+                        fail no("mods that can't be kept")
+                    }
+                }
+            }
+            said = "Kept client mods and configuration at: $kept\n"
+        }
+    }
+    std.sys.Fs.remove_tree(root) catch { std.sys.IoError { .. } => fail no("an enhancement that can't be deleted") }
+    "${said}Removed optional enhancement: $id"
+}
+
+/// enhancement-dll-remove
+priv fn remove_dll(base: str, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let folder = "$base/dll-injection"
+    let list = injected(folder)?
+    let file = r.option("dll") ?? ""
+    if !list.names.contains(file) { fail no("a DLL that isn't in the list") }
+    let rest: Vec<std.json.Value> = []
+    for i in 0..list.names.len() { if list.names[i] != file { rest.push(list.dlls[i].clone()) } }
+    list.dlls = rest
+    std.sys.Fs.remove("$folder/dlls/$file") catch { std.sys.IoError { .. } => fail no("the DLL can't be deleted") }
+    save_injection(folder, list)?
+    "Removed $file from DLL injection."
+}
+
+/// enhancement-dll-setting
+priv fn set_dlls(base: str, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let folder = "$base/dll-injection"
+    let list = injected(folder)?
+    if !r.has("enabled") && !r.has("delay") && !r.has("dll-enabled") && !r.has("directx11") { fail no("no DLL setting was named") }
+    if r.has("dll-enabled") && !r.has("dll") { fail no("no DLL was named") }
+    if r.option("dll") is .Some(file) {
+        if !list.names.contains(file) { fail no("a DLL that isn't in the list") }
+        for i in 0..list.names.len() {
+            if list.names[i] == file { list.dlls[i] = blockintosh.changes.merged(list.dlls[i], [blockintosh.changes.flag("enabled", !(r.option("dll-enabled") == .Some("off")))])? }
+        }
+    }
+    if r.has("enabled") { list.on = r.on("enabled") }
+    if r.has("directx11") { list.eleven = r.on("directx11") }
+    if r.option("delay") is .Some(chosen) { list.delay = std.num.parse_i64(chosen) catch { _ => fail no("an unusual delay") } }
+    save_injection(folder, list)?
+    "DLL injection settings saved. Apply on the next launch."
+}
+
+/// A record's value as Python prints it; null when absent.
+priv fn field(record: std.json.Value, key: str) -> std.json.Value fails { blockintosh.json.Handoff } { blockintosh.changes.normal(blockintosh.json.get(record, key) ?? std.json.Value.Null)? }
+
+priv fn optional(v: Option<str>) -> std.json.Value { if v is .Some(text) { blockintosh.json.text(text) } else { std.json.Value.Null } }
+
+priv fn receipt(root: str) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let path = "$root/receipt.json"
+    if blockintosh.files.is_link(root) { fail no("a link in the enhancements") }
+    if !blockintosh.files.is_file(path) || blockintosh.files.is_link(path) { return std.json.object().finish() }
+    let record = blockintosh.files.read_json(path)? ?? fail no("an unreadable enhancement receipt")
+    if !blockintosh.json.is_object(record) { fail no("an unreadable enhancement receipt") }
+    record
+}
+
+/// The Minecraft versions of the profile's builds that have an enhancement.
+priv fn installed_on(store: str, id: str) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let versions: Vec<str> = []
+    for name in blockintosh.files.names(store) {
+        let record = blockintosh.files.read_json("$store/$name/$id/receipt.json")? ?? continue
+        if !blockintosh.json.is_object(record) { fail no("an unreadable enhancement receipt") }
+        if blockintosh.json.get_text(record, "gameVersion") is .Some(version) { if !versions.contains(version) { versions.push(version) } }
+    }
+    blockintosh.json.texts(versions)
+}
+
+/// What one enhancement's row says.
+priv fn item(id: str, store: str, folder: str, build: std.json.Value, known: Vec<blockintosh.levilamina.Release>) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let root = if id == "vanillartx-tuner" { "$store/pack-tuner" } else { "$folder/$id" }
+    let record = receipt(root)?
+    let have = !blockintosh.content.is_falsy(record)
+    let version = blockintosh.json.get_text(build, "version") ?? ""
+    let package = blockintosh.json.get_text(build, "packageVersion")
+    let levi = id == "levilamina"
+    let pick: Option<str> = .None
+    if levi { pick = blockintosh.levilamina.recommended(known, version) }
+    let newest = blockintosh.levilamina.newest_game(known)
+    let reason: Option<str> = .None
+    if levi && pick is .None && !have {
+        reason = .Some(match newest {
+            .Some(game) => "No LeviLamina release supports Minecraft $version. The newest LeviLamina supports Minecraft $game. Select a supported build to install it."
+            .None => "No LeviLamina releases are known yet. Check your connection and try again. Select a supported build to install it."
+        })
+    }
+    if have && id != "vanillartx-tuner" {
+        let made = blockintosh.json.get(record, "packageVersion") ?? std.json.Value.Null
+        let game = blockintosh.json.get_text(record, "gameVersion")
+        let matches = if made is .Null { game is .Some(_) && (game == .Some(version.clone()) || game == package) } else { blockintosh.json.text_of(made) == package }
+        if !matches { reason = .Some("This build changed. Remove this enhancement and install it again for the new version.") }
+    }
+    let out = std.json.object()
+    out.push("id", blockintosh.json.text(id))
+    out.push("installed", blockintosh.json.flag(have))
+    out.push("version", field(record, "version")?)
+    out.push("enabled", blockintosh.json.flag(!blockintosh.files.exists("$root/disabled")))
+    out.push("preset", field(record, "preset")?)
+    // LeviLamina is for Release builds only
+    let only_release = levi && !(blockintosh.json.get_text(build, "edition") == .Some("release"))
+    out.push("detail", if only_release { blockintosh.json.text("LeviLamina requires a supported Release build.") } else { optional(reason) })
+    out.push("canInstall", blockintosh.json.flag(reason is .None && !only_release))
+    out.push("requiresGame", if levi && reason is .Some(_) && !have { optional(newest) } else { std.json.Value.Null })
+    out.push("installedOn", if id != "vanillartx-tuner" && !have { installed_on(store, id)? } else { blockintosh.json.list([]) })
+    if levi {
+        let update = false
+        if have && pick is .Some(best) {
+            let current = blockintosh.json.get(record, "version") ?? std.json.Value.Null
+            if !blockintosh.content.is_falsy(current) {
+                update = blockintosh.levilamina.version(best).compare(blockintosh.levilamina.version(blockintosh.json.python_str(current)?)) is .Greater
+            }
+        }
+        out.push("recommended", optional(pick))
+        out.push("loaderGameVersion", field(record, "loaderGameVersion")?)
+        out.push("updateAvailable", blockintosh.json.flag(update))
+    }
+    out.finish()
+}
+
+/// enhancements-status
+pub fn status(p: blockintosh.places.Places, r: blockintosh.arguments.Request, prefix: str) -> std.json.Value needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
+    let build = build(p, r)?
+    if !(blockintosh.json.get_text(build, "edition") is .Some("release" | "preview")) { fail no("another edition's build") }
+    let game = game_folder(r)?
+    let store = store(p, prefix)?
+    let folder = folder_for(p, prefix, game)?
+    let known = blockintosh.levilamina.releases(p)?
+    let items: Vec<std.json.Value> = []
+    for id in ["levilamina", "betterrtx", "vanillartx-tuner"] { items.push(item(id, store, folder, build, known)?) }
+    let out = std.json.object()
+    out.push("items", blockintosh.json.list(move items))
+    blockintosh.raytracing.describe(p, prefix, store, mut out)?
+    out.push("mods", blockintosh.levimods.installed("$folder/levilamina")?)
+    out.push("moddedWorlds", blockintosh.levimods.worlds("$folder/levilamina", blockintosh.content.worlds(prefix, blockintosh.shared.content_roots(p.data, prefix, .None)?))?)
+    out.push("arkeDetected", blockintosh.json.flag(blockintosh.arke.detected(p, prefix, game)?))
+    let dlls = injected("$folder/dll-injection")?.as_json()
+    dlls.push("helperAvailable", blockintosh.json.flag(blockintosh.files.is_file("${p.root}/artifacts/dll-injector/blockintosh-injector.exe")))
+    dlls.push("folder", if blockintosh.files.is_dir("$folder/dll-injection/dlls") { blockintosh.json.text("$folder/dll-injection/dlls") } else { std.json.Value.Null })
+    out.push("dllInjection", dlls.finish())
+    out.finish()
+}
+
+pub fn change(p: blockintosh.places.Places, r: blockintosh.arguments.Request, prefix: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Random } fails { blockintosh.json.Handoff } {
+    let folder = base(p, r, prefix)?
+    match r.command {
+        "enhancement-dll-add" => add_dll(folder, r)?
+        "enhancement-remove" => uninstall(folder, r, prefix)?
+        "enhancement-enable" => enable(folder, r)?
+        "enhancement-mod-remove" => remove_mod(folder, r)?
+        "enhancement-dll-remove" => remove_dll(folder, r)?
+        _ => set_dlls(folder, r)?
+    }
+}

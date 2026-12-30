@@ -1,0 +1,168 @@
+/// graphics: VSync and the frame limit, written to the game's own options files and the profile (apply_graphics in
+/// scripts/launcher_service.py, and launcher_video.py).
+namespace blockintosh.pacing
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+/// The value of `key:` replaced on every line that starts with it; none when no line does.
+priv fn replaced(text: str, key: str, value: str) -> Option<str> {
+    let lines: Vec<str> = []
+    let found = false
+    for line in text.split("\n") {
+        if line.starts_with("$key:") {
+            found = true
+            // a lone carriage return ends the value, as it does for Python's pattern
+            let rest = line.find("\r") catch { NotFound { .. } => line.len() }
+            lines.push("$key:$value${line[rest..line.len()]}")
+        } else { lines.push(line.clone()) }
+    }
+    if found { .Some(std.text.join(lines, "\n")) } else { .None }
+}
+
+/// launcher_video.rewrite. The game's own limiter stays off: Blockintosh paces the Metal layer.
+pub fn rewrite(original: str, vsync: bool) -> str fails { blockintosh.json.Handoff } {
+    if blockintosh.text.strip(original).is_empty() { return original.clone() }
+    let text = replaced(original, "gfx_vsync", if vsync { "1" } else { "0" }) ?? fail no("options.txt has no VSync setting")
+    text = replaced(text, "gfx_max_framerate", "0") ?? fail no("options.txt has no frame limit")
+    text = replaced(text, "gfx_max_framerate_advanced", "0") ?? text
+    if original.contains("\r\n") { text.replace("\r\n", "\n").replace("\n", "\r\n") } else { text }
+}
+
+priv struct Edit { path: str, before: str, after: str }
+
+priv fn apply(edits: Vec<Edit>, mut done: Vec<u64>) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    for i in 0..edits.len() {
+        let folder = blockintosh.files.parent_of(edits[i].path)
+        // the player's original stays beside it
+        blockintosh.files.replace_text("$folder/options.before-launcher-${std.sys.Clock.wall().ns}.txt", edits[i].before, "$folder/.options-launcher-backup.tmp")?
+        blockintosh.files.replace_text(edits[i].path, edits[i].after, "$folder/.options-launcher.tmp")?
+        done.push(i)
+    }
+}
+
+/// Write a launch's settings to the game's options files, or put back every one already written and leave them to Python.
+priv fn write_all(edits: Vec<Edit>) needs { std.sys.Fs, std.sys.Clock } fails { blockintosh.json.Handoff } {
+    let done: Vec<u64> = []
+    apply(edits, mut done) catch {
+        std.sys.IoError { .. } => {
+            for i in done {
+                blockintosh.files.replace_text(edits[i].path, edits[i].before, "${blockintosh.files.parent_of(edits[i].path)}/.options-launcher-rollback.tmp") catch { std.sys.IoError { .. } => {} }
+            }
+            fail no("options.txt can't be written")
+        }
+    }
+}
+
+priv fn options_text(path: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    std.sys.Fs.read_text(path) catch { _ => fail no("an unreadable options.txt") }
+}
+
+/// What the Metal helper paces and shows in this launch (prepare in launcher_video.py).
+pub fn at_launch(p: blockintosh.places.Places, mut env: blockintosh.environment.Environment, prefix: str, edition: str)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { blockintosh.json.Handoff } {
+    let helper = "${p.root}/artifacts/libBlockintoshMetal.dylib"
+    let saved = env.get("BOM_VIDEO_SETTINGS") ?? "{}"
+    env.unset(["D3DM_MAX_FPS", "BOM_METAL_VSYNC", "BOM_METAL_MAX_FPS", "BOM_METAL_FULLSCREEN", "BOM_METAL_FRAME_PACING_LIBRARY", "BOM_VIDEO_SETTINGS"])
+    let injected: Vec<str> = []
+    for library in env.text("DYLD_INSERT_LIBRARIES").split(":") {
+        if !library.is_empty() && blockintosh.files.name_of(library) != "libBlockintoshMetal.dylib" { injected.push(library.clone()) }
+    }
+    if injected.is_empty() { env.unset(["DYLD_INSERT_LIBRARIES"]) } else { env.set("DYLD_INSERT_LIBRARIES", std.text.join(injected, ":")) }
+    if !blockintosh.files.is_file(helper) { fail no("the Metal helper is missing") }
+    env.set("BOM_METAL_FRAME_PACING_LIBRARY", helper)
+    env.set("BOM_METAL_OPAQUE", "1")
+    if env.text("BOM_FULLSCREEN_AT_LAUNCH") != "0" { env.set("BOM_METAL_FULLSCREEN", "1") }
+    let settings = blockintosh.json.parse(saved)? ?? fail no("damaged launch frame pacing")
+    if !blockintosh.json.is_object(settings) { fail no("damaged launch frame pacing") }
+    let mine = blockintosh.json.get(settings, edition) ?? return
+    let fps = blockintosh.json.get_int(mine, "fps") ?? -1
+    let fields: u64 = match mine { .Object { keys, .. } => keys.len(), _ => 0 }
+    let vsync = match blockintosh.json.get(mine, "vsync") {
+        .Some(.Bool { value }) => value
+        _ => fail no("damaged launch frame pacing")
+    }
+    if fields != 2 || fps < 0 || fps > 1000 { fail no("damaged launch frame pacing") }
+    let paths = blockintosh.options.files(p.data, prefix, .Some(edition.clone()))?
+    let edits: Vec<Edit> = []
+    for path in paths {
+        let before = options_text(path)?
+        let after = rewrite(before, vsync)?
+        if after != before { edits.push(Edit { path: path.clone(), before, after }) }
+    }
+    write_all(edits)?
+    env.set("BOM_METAL_VSYNC", if vsync { "1" } else { "0" })
+    env.set("BOM_METAL_MAX_FPS", "$fps")
+    let limit = if fps > 0 { "$fps FPS limit" } else { "Unlimited" }
+    let files = if paths.is_empty() { "; paced natively, no options file written yet." } else { "; checked ${paths.len()} options file(s), ${edits.len()} updated." }
+    blockintosh.steps.say("Frame pacing: VSync ${if vsync { "on" } else { "off" }}, $limit$files")
+}
+
+/// Minecraft's own upscaling is off while MetalFX scales GPTK's frames, and back on after (prepare_options in
+/// launcher_metalfx.py, which says why). A marker beside options.txt says Blockintosh turned it off.
+pub fn upscaling(p: blockintosh.places.Places, env: blockintosh.environment.Environment, prefix: str, edition: str, gptk: bool)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { blockintosh.json.Handoff } {
+    let spatial = gptk && env.has("BOM_METALFX_SPATIAL_FACTOR")
+    let changed: u64 = 0
+    for path in blockintosh.options.files(p.data, prefix, .Some(edition.clone()))? {
+        let marker = "${blockintosh.files.parent_of(path)}/.blockintosh-game-upscaling-off"
+        if !spatial && !blockintosh.files.exists(marker) { continue }
+        let before = options_text(path)?
+        let after = replaced(before, "gfx_upscaling", if spatial { "0" } else { "1" }) ?? before.clone()
+        if after != before {
+            write_all([Edit { path: path.clone(), before, after: after.clone() }])?
+            changed += 1
+            if spatial {
+                blockintosh.steps.write_plain(marker, std.bytes.of_str("Blockintosh turned gfx_upscaling off for GPTK's MetalFX spatial upscaling.\n").view_of()) catch {
+                    std.sys.IoError { .. } => fail no("the upscaling marker can't be written")
+                }
+            }
+        }
+        if !spatial { std.sys.Fs.remove(marker) catch { std.sys.IoError { .. } => fail no("the upscaling marker can't be removed") } }
+    }
+    if spatial {
+        blockintosh.steps.say("MetalFX spatial upscaling replaces Minecraft's own upscaling${if changed > 0 { " (turned off in $changed options file(s))." } else { "." }}")
+    } else if changed > 0 {
+        blockintosh.steps.say("Minecraft's own upscaling (and DLSS) turned back on in $changed options file(s).")
+    }
+}
+
+pub fn command(p: blockintosh.places.Places, r: blockintosh.arguments.Request, s: blockintosh.settings.Settings, prefix: str) -> str
+    needs { std.sys.Fs, std.sys.Clock } fails { blockintosh.json.Handoff } {
+    let edition = r.option("edition") ?? "release"
+    let vsync = r.on("vsync")
+    let asked = r.option("fps") ?? ""
+    for i in 0..asked.len() { if asked.byte(i) < '0' || asked.byte(i) > '9' { fail no("an unusual frame limit") } }
+    let fps = std.num.parse_i64(asked) catch { _ => fail no("an unusual frame limit") }
+    if fps > 1000 { fail no("an unusual frame limit") }
+    // settings Python would refuse, before anything is written
+    let _ = blockintosh.settings.backend(p, s, "mcsoda-x64")?
+    let _ = s.pacing(edition)?
+    let edits: Vec<Edit> = []
+    for path in blockintosh.options.files(p.data, prefix, .Some(edition.clone()))? {
+        let before = std.sys.Fs.read_text(path) catch { _ => fail no("an unreadable options.txt") }
+        let after = rewrite(before, vsync)?
+        if after != before { edits.push(Edit { path: path.clone(), before, after }) }
+    }
+    let done: Vec<u64> = []
+    try {
+        apply(edits, mut done)?
+        blockintosh.changes.save_pacing(p, r.profile, s, edition, vsync, fps)?
+    } catch {
+        _ => {
+            // put back what was changed, so Python starts from the player's own files
+            for i in done {
+                blockintosh.files.replace_text(edits[i].path, edits[i].before, "${blockintosh.files.parent_of(edits[i].path)}/.options-launcher-rollback.tmp") catch { std.sys.IoError { .. } => {} }
+            }
+            fail no("the frame pacing can't be written")
+        }
+    }
+    "Frame pacing saved for $edition and will be reapplied before launch. Original options backups retained."
+}
+
+test "only the three video settings change" {
+    let text = "a:1\r\ngfx_vsync:1\r\ngfx_max_framerate:60\r\nxgfx_vsync:1\r\n"
+    assert rewrite(text, false)? == "a:1\r\ngfx_vsync:0\r\ngfx_max_framerate:0\r\nxgfx_vsync:1\r\n"
+    assert rewrite(" \n", true)? == " \n"
+    let handed = try { rewrite("a:1\n", true)?; false } catch { blockintosh.json.Handoff { .. } => true }
+    assert handed
+}
