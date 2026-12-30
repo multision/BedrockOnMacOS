@@ -1,0 +1,273 @@
+diff --git a/crates/xodus-cli/src/license.rs b/crates/xodus-cli/src/license.rs
+index 1871bef..bb01c42 100644
+--- a/crates/xodus-cli/src/license.rs
++++ b/crates/xodus-cli/src/license.rs
+@@ -24,12 +24,6 @@ pub async fn get_license(
+     content_id: String,
+     market: String,
+ ) -> std::result::Result<(DeviceKey, SPLicense), String> {
+-    let dev_token = tokens
+-        .get_device_sts_token()
+-        .map_err(|err| missing("this device's Microsoft session", err))?;
+-    let Token::Legacy(dev_token) = dev_token else {
+-        return Err("Invalid STS token".to_string());
+-    };
+     let user = tokens
+         .get_user()
+         .map_err(|err| missing("the signed-in Microsoft account", err))?;
+@@ -40,15 +34,15 @@ pub async fn get_license(
+         return Err("Unspported user token".to_string());
+     };
+ 
+-    let ms_device_token = xodus::api::live::exchange_device_token(
++    let (dev_token, ms_device_token) = xodus::tokens::device::exchange_device_token(
+         client,
+-        dev_token.clone(),
+-        "{d6d5a677-0872-4ab0-9442-bb792fce85c5}".to_string(),
+-        "www.microsoft.com".to_owned(),
++        tokens,
++        "{d6d5a677-0872-4ab0-9442-bb792fce85c5}",
++        "www.microsoft.com",
+         Some(soap::PolicyReference::mbi_ssl()),
+     )
+     .await
+-    .unwrap();
++    .map_err(|err| err.to_string())?;
+ 
+     let user_token = xodus::api::live::exchange_user_token(
+         client,
+diff --git a/crates/xodus/src/api/live/mod.rs b/crates/xodus/src/api/live/mod.rs
+index f9abc32..9aca84b 100644
+--- a/crates/xodus/src/api/live/mod.rs
++++ b/crates/xodus/src/api/live/mod.rs
+@@ -10,6 +10,8 @@ use crate::models::soap;
+ mod rst;
+ mod utils;
+ 
++pub use rst::RSTError;
++
+ pub const XML_HEADER: &str = r#"<?xml version="1.0" encoding="UTF-8"?>"#;
+ 
+ pub async fn login_device_credential(
+@@ -69,13 +71,19 @@ pub async fn exchange_device_token(
+         .build()?;
+ 
+     let envelope = request.request(client).await?;
++    issued_token(envelope.body.body)
++}
+ 
+-    match envelope.body.body {
++fn issued_token(
++    body: soap::BodyContent,
++) -> Result<soap::RequestSecurityTokenResponse, rst::RSTError> {
++    match body {
+         soap::BodyContent::RequestSecurityTokenResponse(res) => Ok(*res),
+         soap::BodyContent::RequestSecurityTokenResponseCollection(mut collection) => {
+             let token = collection.security_tokens.remove(0);
+             Ok(token)
+         }
++        soap::BodyContent::Fault(_) => Err(rst::RSTError::Refused),
+         b => unimplemented!("Exchange token supports only singular token right now {b:?}"),
+     }
+ }
+@@ -137,6 +145,13 @@ mod test {
+     use crate::tokens::TokenManager;
+     use crate::tokens::device::ensure_device_credentials;
+ 
++    #[test]
++    fn a_fault_is_a_refusal_not_a_panic() {
++        let result = super::issued_token(soap::BodyContent::Fault(soap::Fault {}));
++
++        assert!(matches!(result, Err(super::RSTError::Refused)));
++    }
++
+     #[tokio::test]
+     async fn test_get_xbox_live_dev_token() {
+         let client = reqwest::Client::new();
+diff --git a/crates/xodus/src/api/live/rst/error.rs b/crates/xodus/src/api/live/rst/error.rs
+index b105134..daa9ee8 100644
+--- a/crates/xodus/src/api/live/rst/error.rs
++++ b/crates/xodus/src/api/live/rst/error.rs
+@@ -13,6 +13,8 @@ pub enum RSTError {
+     #[error("Error building RST request {0:?}")]
+     Builder(#[from] RSTBuilderError),
+ 
++    #[error("Microsoft refused the token")]
++    Refused,
+     #[error("Response is malformed, unable to find nonce for decryption")]
+     MissingNonce,
+     #[error("Unexpected error deriving hmac key")]
+diff --git a/crates/xodus/src/auth.rs b/crates/xodus/src/auth.rs
+index 9756d6b..ce3cee5 100644
+--- a/crates/xodus/src/auth.rs
++++ b/crates/xodus/src/auth.rs
+@@ -87,21 +87,14 @@ pub async fn do_sisu(
+         )));
+     };
+     let scope = "xboxlive.signin";
+-    let Token::Legacy(device_token) = manager.get_device_sts_token()? else {
+-        return Err(Box::new(std::io::Error::new(
+-            std::io::ErrorKind::BrokenPipe,
+-            "error",
+-        )));
+-    };
+-    let device_token_resp: soap::RequestSecurityTokenResponse =
+-        crate::api::live::exchange_device_token(
+-            client,
+-            device_token.clone(),
+-            "{28C08266-F973-4AE6-FFE4-409B249F138F}".to_string(),
+-            "scope=service::user.auth.xboxlive.com::MBI_SSL&api-version=2.0".to_owned(),
+-            Some(soap::PolicyReference::token_broker()),
+-        )
+-        .await?;
++    let (device_token, device_token_resp) = crate::tokens::device::exchange_device_token(
++        client,
++        manager,
++        "{28C08266-F973-4AE6-FFE4-409B249F138F}",
++        "scope=service::user.auth.xboxlive.com::MBI_SSL&api-version=2.0",
++        Some(soap::PolicyReference::token_broker()),
++    )
++    .await?;
+ 
+     let Token::Compact(ms_device_token) = device_token_resp.into() else {
+         return Err(Box::new(std::io::Error::new(
+diff --git a/crates/xodus/src/tokens/device.rs b/crates/xodus/src/tokens/device.rs
+index ec363e4..4899bf4 100644
+--- a/crates/xodus/src/tokens/device.rs
++++ b/crates/xodus/src/tokens/device.rs
+@@ -1,10 +1,81 @@
++use crate::api::live::RSTError;
+ use crate::hardware;
+ use crate::licensing::splicense::SPLicense;
+ use crate::licensing::utils::{generate_string, parse_bcrypt_rsa_private};
+ use crate::models::devicecredential::{Authentication, ClientInfo, DeviceAddRequest, DeviceInfo};
+-use crate::models::secrets::Device;
+-use crate::models::soap::BodyContent;
++use crate::models::secrets::{Device, LegacyToken, Token};
++use crate::models::soap::{BodyContent, PolicyReference, RequestSecurityTokenResponse};
+ use crate::tokens::manager::TokenManager;
++use crate::tokens::store::TokenStoreError;
++
++#[derive(Debug, thiserror::Error)]
++pub enum DeviceSessionError {
++    #[error("not logged in: this device's Microsoft session is missing ({0}); sign in again")]
++    Missing(#[from] TokenStoreError),
++    #[error("this device's Microsoft session has an unsupported format")]
++    Unsupported,
++    #[error("could not get a ticket for this device's Microsoft session: {0}")]
++    Exchange(RSTError),
++    // Not "not logged in": the launcher answers that by forgetting the
++    // account's sign-in, and a new one keeps the same device license.
++    #[error("this device's Microsoft session expired and could not be renewed: {0}")]
++    Renewal(RSTError),
++}
++
++/// Exchanges this device's STS token for a ticket. If Microsoft refuses the
++/// token, renews it with the device license and tries once more.
++///
++/// `ensure_device_credentials` only replaces a missing token, so an expired one
++/// was sent, and refused, on every launch. Renewing needs no sign-in.
++///
++/// Returns the STS token that was accepted along with the ticket, because a
++/// user token exchange that follows has to be signed with the same one.
++pub async fn exchange_device_token(
++    client: &reqwest::Client,
++    tokens: &TokenManager,
++    hosting_app: &str,
++    scope: &str,
++    policy: Option<PolicyReference>,
++) -> Result<(LegacyToken, RequestSecurityTokenResponse), DeviceSessionError> {
++    let saved = saved_session(tokens)?;
++    let first = crate::api::live::exchange_device_token(
++        client,
++        saved.clone(),
++        hosting_app.to_owned(),
++        scope.to_owned(),
++        policy.clone(),
++    )
++    .await;
++    match first {
++        Ok(ticket) => return Ok((saved, ticket)),
++        // Only a refusal calls for a new session; a network failure does not.
++        Err(RSTError::Refused) => {}
++        Err(err) => return Err(DeviceSessionError::Exchange(err)),
++    }
++
++    let license = tokens.get_device_license()?;
++    reauthenticate_device(client, tokens, license)
++        .await
++        .map_err(DeviceSessionError::Renewal)?;
++    let renewed = saved_session(tokens)?;
++    let ticket = crate::api::live::exchange_device_token(
++        client,
++        renewed.clone(),
++        hosting_app.to_owned(),
++        scope.to_owned(),
++        policy,
++    )
++    .await
++    .map_err(DeviceSessionError::Exchange)?;
++    Ok((renewed, ticket))
++}
++
++fn saved_session(tokens: &TokenManager) -> Result<LegacyToken, DeviceSessionError> {
++    match tokens.get_device_sts_token()? {
++        Token::Legacy(token) => Ok(token),
++        Token::Compact(_) => Err(DeviceSessionError::Unsupported),
++    }
++}
+ 
+ /// Provisions a device (if none is stored yet) or re-authenticates an existing one
+ /// (if its STS token is missing/expired), persisting the result through `tokens`.
+@@ -12,7 +83,7 @@ pub async fn ensure_device_credentials(client: &reqwest::Client, tokens: &TokenM
+     match tokens.get_device_license() {
+         Err(_) => provision_device(client, tokens).await,
+         Ok(license) if tokens.get_device_sts_token().is_err() => {
+-            reauthenticate_device(client, tokens, license).await
++            authenticate_device(client, tokens, license).await
+         }
+         Ok(_) => {}
+     }
+@@ -48,22 +119,34 @@ async fn provision_device(client: &reqwest::Client, tokens: &TokenManager) {
+         .save_device_license(&device)
+         .expect("Failed to save device license");
+ 
+-    reauthenticate_device(client, tokens, device).await;
++    authenticate_device(client, tokens, device).await;
++}
++
++async fn authenticate_device(client: &reqwest::Client, tokens: &TokenManager, license: Device) {
++    match reauthenticate_device(client, tokens, license).await {
++        // The command that needs the session reports that it is missing.
++        Ok(()) | Err(RSTError::Refused) => {}
++        Err(err) => panic!("Failed to auth device: {err:?}"),
++    }
+ }
+ 
+-async fn reauthenticate_device(client: &reqwest::Client, tokens: &TokenManager, license: Device) {
++async fn reauthenticate_device(
++    client: &reqwest::Client,
++    tokens: &TokenManager,
++    license: Device,
++) -> Result<(), RSTError> {
+     let sp_license =
+         SPLicense::parse_base64(&license.splicense).expect("Failed to parse SPLicense");
+     let clep_sign_state = sp_license.clep_sign_state.expect("Missing clep sign state");
+     let key = clep_sign_state.get_rsa_key();
+     let private_key = parse_bcrypt_rsa_private(&key).unwrap();
+-    let resp = crate::api::live::authenticate_device(client, license.username, private_key)
+-        .await
+-        .expect("Failed to auth device");
++    let resp = crate::api::live::authenticate_device(client, license.username, private_key).await?;
+ 
+-    if let BodyContent::RequestSecurityTokenResponse(resp) = resp.body.body {
+-        save_device_sts_token(tokens, resp);
+-    }
++    let BodyContent::RequestSecurityTokenResponse(resp) = resp.body.body else {
++        return Err(RSTError::Refused);
++    };
++    save_device_sts_token(tokens, resp);
++    Ok(())
+ }
+ 
+ fn save_device_sts_token(
