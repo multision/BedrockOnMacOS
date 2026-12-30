@@ -185,6 +185,10 @@ rebuilds its graphics.
   so UIKit's automatic effect snapped the cursor onto them; the module gives its view
   controller `pointerInteraction:styleForRegion:` returning the system pointer.
   `BOM_QUIET_KEYS=0`, `BOM_POINTER_LOCK=0` and `BOM_SYSTEM_POINTER=0` turn the parts off.
+  Since build 86 the lock is checked right after every key and click as well as ten times a
+  second, and while `GCMouse` stays silent (some trackpads and mice) the game's movement
+  handler gets AppKit's movement, as PearRuntime's virtual gamepad does. Both are covered
+  by `tests/ios_input_probe.mm` against a stand-in; not yet played with in the game.
 - **Scroll wheel.** The game's scroll handler reads only the x value of `GCMouse`'s scroll
   input (above 0 is one notch up, below 0 one down) and drops y, where a Mac's vertical
   scrolling is, so the wheel did nothing. `BlockintoshInput.mm` keeps that handler and

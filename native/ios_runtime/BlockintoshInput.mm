@@ -9,7 +9,11 @@
 // The game asks to lock the pointer in play (-prefersPointerLocked), which Mac Catalyst doesn't grant in a window.
 // While the game asks for it and its window is the key window of the active app, this hides the cursor, holds it in
 // the middle of the game's window and detaches it from the mouse; the game keeps reading the mouse's movement from
-// GCMouse. It lets go as soon as the game stops asking (a menu, the inventory, Esc) or the window loses focus.
+// GCMouse. It lets go as soon as the game stops asking (a menu, the inventory, Esc) or the window loses focus. Every key
+// and click checks again right after the game has handled it, so opening the inventory frees the cursor at once.
+// Some trackpads and mice move the cursor without GCMouse reporting them, and with the cursor held the camera would stand
+// still. While GCMouse is silent, the game's own movement handler gets AppKit's movement instead (after PearRuntime's
+// virtual gamepad, modules/input/VirtualGamepadShim.mm, MIT).
 //
 // The game marks its buttons as pointer regions (-pointerInteraction:regionForRequest:defaultRegion:) without a pointer
 // style, so UIKit gives them its automatic effect, which on the Mac snaps the cursor onto each button like an iPad's.
@@ -141,6 +145,16 @@ static BOOL BOMGameAsksForPointer(void) {
     return [controller respondsToSelector:@selector(prefersPointerLocked)] && controller.prefersPointerLocked;
 }
 
+/// Holds the hidden cursor in the middle of the window for the game's clicks. Only when it isn't there already (the window
+/// moved): macOS holds back mouse events for a moment after each warp.
+static void BOMHoldPointer(id window) {
+    CGPoint center = BOMWindowCenter(window);
+    CGEventRef now = CGEventCreate(NULL);
+    CGPoint at = now ? CGEventGetLocation(now) : CGPointMake(-1e6, -1e6);
+    if (now) CFRelease(now);
+    if (fabs(at.x - center.x) > 1 || fabs(at.y - center.y) > 1) gWarp(center);
+}
+
 static void BOMUpdatePointerLock(void) {
     id window = BOMKeyGameWindow();
     BOOL asked = BOMGameAsksForPointer();
@@ -152,7 +166,69 @@ static void BOMUpdatePointerLock(void) {
     }
     BOOL wanted = window && asked;
     BOMSetLocked(wanted, window);
-    if (gLocked) gWarp(BOMWindowCenter(window));   // keep the hidden cursor over the game for its clicks
+    if (gLocked) BOMHoldPointer(window);
+}
+
+/// Checks the lock again shortly after a key or click: the game handles it on its next frames.
+static void BOMPointerLockSoon(void) {
+    for (int milliseconds = 0; milliseconds <= 50; milliseconds += 25)
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, milliseconds * NSEC_PER_MSEC), dispatch_get_main_queue(),
+                       ^{ BOMUpdatePointerLock(); });
+}
+
+#pragma mark Mouse movement without GCMouse
+
+typedef void (^BOMMoveHandler)(GCMouseInput *mouse, float dx, float dy);
+static BOMMoveHandler gGameMove;                          // the game's own handler, main thread only
+static __weak GCMouseInput *gMoveMouse;
+static double gUnreported;                                // when AppKit's movement without GCMouse's began, or 0
+static int gUnreportedEvents;
+static BOOL gMoveFallback;
+
+/// GCMouse reported a movement: AppKit's isn't needed.
+static void BOMMouseReported(void) {
+    if (gMoveFallback) PearLog(@"[Blockintosh][input] GCMouse reports movement again");
+    gUnreported = 0; gUnreportedEvents = 0; gMoveFallback = NO;
+}
+
+/// An AppKit movement while the pointer is locked. The game gets it only once GCMouse has stayed silent through a quarter
+/// second and several events of movement, so no movement counts twice.
+static void BOMMouseMoved(double dx, double dy, double now) {
+    if (!gLocked || !gGameMove || (dx == 0 && dy == 0) || !isfinite(dx) || !isfinite(dy)) return;
+    if (!gMoveFallback) {
+        if (!gUnreported) gUnreported = now;
+        if (++gUnreportedEvents < 5 || now - gUnreported < 0.25) return;
+        gMoveFallback = YES;
+        PearLog(@"[Blockintosh][input] GCMouse doesn't report this pointer: the camera follows AppKit's movement");
+    }
+    gGameMove(gMoveMouse, (float)dx, (float)-dy);   // AppKit's y grows downwards, GCMouse's upwards
+}
+
+static void BOMStartMouseMovement(void) {
+    Class input = GCMouseInput.class, event = NSClassFromString(@"NSEvent");
+    SEL set = @selector(setMouseMovedHandler:);
+    SEL monitor = NSSelectorFromString(@"addLocalMonitorForEventsMatchingMask:handler:");
+    Method method = class_getInstanceMethod(input, set);
+    if (!method || ![event respondsToSelector:monitor]) return;
+    IMP original = method_getImplementation(method);
+    IMP replacement = imp_implementationWithBlock(^(GCMouseInput *self, BOMMoveHandler handler) {
+        BOMMoveHandler kept = [handler copy];
+        dispatch_async(dispatch_get_main_queue(), ^{ gGameMove = kept; gMoveMouse = self; });
+        BOMMoveHandler wrapped = ^(GCMouseInput *mouse, float dx, float dy) {
+            if (NSThread.isMainThread) BOMMouseReported();
+            else dispatch_async(dispatch_get_main_queue(), ^{ BOMMouseReported(); });
+            kept(mouse, dx, dy);
+        };
+        ((void (*)(id, SEL, id))original)(self, set, kept ? (id)wrapped : nil);
+    });
+    if (!class_addMethod(input, set, replacement, method_getTypeEncoding(method))) method_setImplementation(method, replacement);
+    // NSEventMask: mouse moved, and dragged with the left, right or another button
+    ((id (*)(id, SEL, unsigned long long, id))objc_msgSend)(event, monitor, 1ULL << 5 | 1ULL << 6 | 1ULL << 7 | 1ULL << 27, ^id(id moved) {
+        if (gLocked) BOMMouseMoved(((CGFloat (*)(id, SEL))objc_msgSend)(moved, NSSelectorFromString(@"deltaX")),
+                                   ((CGFloat (*)(id, SEL))objc_msgSend)(moved, NSSelectorFromString(@"deltaY")),
+                                   NSProcessInfo.processInfo.systemUptime);
+        return moved;
+    });
 }
 
 static void BOMStartPointerLock(void) {
@@ -162,6 +238,15 @@ static void BOMStartPointerLock(void) {
     CFRunLoopTimerRef timer = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + 1, 0.1, 0, 0,
                                                               ^(__unused CFRunLoopTimerRef t) { BOMUpdatePointerLock(); });
     CFRunLoopAddTimer(CFRunLoopGetMain(), timer, kCFRunLoopCommonModes);
+    // NSEventMask: left and right mouse up, key down and up, other mouse up
+    Class event = NSClassFromString(@"NSEvent");
+    SEL monitor = NSSelectorFromString(@"addLocalMonitorForEventsMatchingMask:handler:");
+    if ([event respondsToSelector:monitor])
+        ((id (*)(id, SEL, unsigned long long, id))objc_msgSend)(event, monitor, 1ULL << 2 | 1ULL << 4 | 1ULL << 10 | 1ULL << 11 | 1ULL << 26, ^id(id used) {
+            BOMPointerLockSoon();
+            return used;
+        });
+    BOMStartMouseMovement();
     // Let go of the mouse the moment the app goes to the background or another app is chosen.
     for (NSString *name in @[ @"NSApplicationWillResignActiveNotification", @"NSWindowDidResignKeyNotification" ]) {
         [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue

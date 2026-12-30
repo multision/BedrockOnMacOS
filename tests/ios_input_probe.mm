@@ -89,6 +89,24 @@ int main(void) {
         Scroll(45, YES, 0); CHECK(x == 2 && y == 2);
         Scroll(300, YES, 1); CHECK(x == 2);
 
+        // Movement GCMouse doesn't report: only while locked, only after it stayed silent, and never twice.
+        __block float mx = 0, my = 0;
+        gGameMove = ^(__unused GCMouseInput *mouse, float dx, float dy) { mx += dx; my += dy; };
+        for (int index = 0; index < 10; index++) BOMMouseMoved(1, 1, 100 + index);
+        CHECK(mx == 0 && !gMoveFallback);   // not locked
+        gLocked = YES;
+        for (int index = 0; index < 20; index++) { BOMMouseMoved(1, 1, 200 + index * 0.1); BOMMouseReported(); }
+        CHECK(mx == 0 && !gMoveFallback);   // a reported mouse
+        for (int index = 0; index < 20; index++) BOMMouseMoved(1, 1, 300 + index * 0.01);
+        CHECK(mx == 0);                     // silent for less than a quarter second
+        BOMMouseMoved(3, 2, 300.3);
+        CHECK(mx == 3 && my == -2 && Logged(@"camera follows AppKit's movement"));
+        BOMMouseMoved(1, -1, 300.31); CHECK(mx == 4 && my == -1);
+        BOMMouseReported();
+        BOMMouseMoved(1, 1, 300.32);
+        CHECK(mx == 4 && !gMoveFallback && Logged(@"reports movement again"));
+        gLocked = NO;
+
         // Chat focus.
         BOMKeyHandler game = ^(__unused GCKeyboardInput *keyboard, __unused GCControllerButtonInput *key, GCKeyCode code, BOOL pressed) {
             if (!pressed) return;
