@@ -72,11 +72,15 @@ priv fn mappings(p: blockintosh.places.Places, mut env: blockintosh.environment.
     env.set("SDL_GAMECONTROLLERCONFIG_FILE", target)
 }
 
-priv fn library(wine: str) -> str { "${blockintosh.files.parent_of(blockintosh.files.parent_of(wine))}/lib/$LIBRARY" }
+/// The runtime's own SDL, inside the signed app its folder leads to.
+priv fn library(wine: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let real = blockintosh.files.resolve(wine) catch { std.sys.IoError { .. } => fail no("a runtime that can't be resolved") }
+    "${blockintosh.files.parent_of(blockintosh.files.parent_of(real))}/lib/$LIBRARY"
+}
 
 /// Wine loads SDL by its bare name: a folder with only a link to the runtime's own goes first where macOS looks.
 priv fn search_path(p: blockintosh.places.Places, mut env: blockintosh.environment.Environment, wine: str) needs { std.sys.Fs, std.sys.Process } fails { blockintosh.json.Handoff } {
-    let sdl = library(wine)
+    let sdl = library(wine)?
     if !blockintosh.files.is_file(sdl) { return }
     let folder = "${p.data}/controller-sdl/${std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(sdl)))[0..16]}"
     let link = "$folder/$LIBRARY"
@@ -113,7 +117,7 @@ pub fn apply(wine: blockintosh.steps.Wine, env: blockintosh.environment.Environm
     let service = "System\\CurrentControlSet\\Services\\WineBus"
     let keys: Vec<blockintosh.steps.Key> = [blockintosh.steps.Key { path: service.clone(), values: [("Enable SDL", blockintosh.steps.number(1)), ("Map Controllers", blockintosh.steps.number(1))] }]
     // Raw reports are turned off only for pads SDL can give the game instead
-    let sdl = (env.get("SDL_JOYSTICK_HIDAPI") ?? "1") != "0" && blockintosh.files.is_file(library(wine.program))
+    let sdl = (env.get("SDL_JOYSTICK_HIDAPI") ?? "1") != "0" && blockintosh.files.is_file(library(wine.program)?)
     for product in ["05c4", "09cc", "0ba0", "0ce6", "0df2"] {
         keys.push(blockintosh.steps.Key { path: "$service\\Devices\\054c/$product", values: [("Hidraw", blockintosh.steps.number(if sdl { 0 } else { 1 }))] })
     }

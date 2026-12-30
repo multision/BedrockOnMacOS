@@ -129,6 +129,11 @@ class BloodLaunchTests(unittest.TestCase):
         self.artifacts = self.root / 'artifacts'
         for engine in ('x86_64', 'arm64'):
             runtime = self.artifacts / 'runtime/engines' / ('blockintosh-wine-' + VERSION + '-' + engine)
+            # as installed: a folder of links into the signed app
+            app = 'Blockintosh Wine' + (' x86_64' if engine == 'x86_64' else '') + '.app'
+            for name in ('bin', 'lib', 'share'):
+                (runtime / app / 'Contents' / name).mkdir(parents=True)
+                os.symlink(app + '/Contents/' + name, runtime / name)
             for name in RENDERERS[engine]:
                 write(runtime / name, engine + ' ' + name)
             self.stand_in(runtime / 'bin/wine')
