@@ -48,6 +48,20 @@ off. Blockintosh Intel always starts on DXVK.
 
 Bedrock Edition's **Settings** tab, from top to bottom.
 
+### Language
+
+- **Translation** is the master switch and is off by default. Off, the launcher is exactly
+  what it was before: your Mac's language, nothing applied, nothing fetched. On, the **App
+  language** is applied to the whole app — window, menu bar and dialogs — strictly using the
+  translations the app ships; nothing is downloaded. The menu starts with **English**, which
+  applies English; picking a language relaunches the launcher at once onto the Bedrock play
+  screen. There is no Follow System.
+- **Game language** is the language games start in, for every game launched from here. Games
+  render only the languages they ship: the menu's **In Minecraft** section lists the ones
+  Minecraft, Dungeons and Legends carry; a language outside that section is marked **not in
+  Minecraft** and stays on the game's default (usually English), the same as on Windows.
+  Minecraft keeps its own in-game language setting, which wins once you change it there.
+
 ### Display & performance
 
 These control how Minecraft's frames are drawn and paced.

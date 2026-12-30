@@ -157,7 +157,7 @@ struct JavaContentPage: View {
                             }
                             .buttonStyle(LauncherIconButtonStyle())
                             .accessibilityLabel(library ? "Back to installed content" : "Back to results")
-                            .help(library ? "Back to installed content" : "Back to results")
+                            .help(L(library ? "Back to installed content" : "Back to results"))
                             .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity),
                                                     removal: .move(edge: .leading).combined(with: .opacity)))
                         }
@@ -178,7 +178,7 @@ struct JavaContentPage: View {
                             if installedHere(hit) {
                                 Label("Installed", systemImage: "checkmark").foregroundStyle(LauncherTheme.mint)
                             } else {
-                                Button(working == hit.id ? "Installing…" : "INSTALL") { install(hit) }
+                                Button(L(working == hit.id ? "Installing…" : "INSTALL")) { install(hit) }
                                     .buttonStyle(MintButtonStyle())
                                     .disabled(missing != nil || working != nil || java.running && java.status?.running?.instance == instance?.id)
                             }
@@ -188,7 +188,7 @@ struct JavaContentPage: View {
                             LauncherField(placeholder: "Find installed " + noun, text: $libraryQuery)
                             if identifying {
                                 ProgressView().controlSize(.small)
-                                Text("Identifying files…").font(.system(size: 11)).foregroundStyle(LauncherTheme.muted)
+                                TText("Identifying files…").font(.system(size: 11)).foregroundStyle(LauncherTheme.muted)
                             }
                         }
                         installedPanel
@@ -217,7 +217,7 @@ struct JavaContentPage: View {
                 }
                 pendingRemoval = nil
             }
-        } message: { Text("This moves the file out of this installation.") }
+        } message: { TText("This moves the file out of this installation.") }
         .onChange(of: sort) { offset = 0; Task { await search() } }
         .onChange(of: source) { offset = 0; Task { await search() } }
         .onChange(of: query) {
@@ -447,7 +447,7 @@ struct JavaContentPage: View {
                 Toggle("", isOn: Binding(get: { entry.enabled }, set: { on in
                     change(["java-content-toggle", "--instance", instance?.id ?? "", "--kind", currentKind, "--file", entry.file,
                             "--enabled", on ? "on" : "off"])
-                })).toggleStyle(.switch).controlSize(.mini).labelsHidden().help(entry.enabled ? "Turn off" : "Turn on")
+                })).toggleStyle(.switch).controlSize(.mini).labelsHidden().help(L(entry.enabled ? "Turn off" : "Turn on"))
             }
             if !entry.managed {
                 Button { pendingRemoval = entry } label: {
@@ -658,7 +658,7 @@ struct JavaProjectOverview<Actions: View>: View {
             } else if let error {
                 LauncherNote("Project details unavailable: " + error)
             } else {
-                HStack { ProgressView().controlSize(.small); Text("Loading project details…") }
+                HStack { ProgressView().controlSize(.small); TText("Loading project details…") }
             }
         }
         .task(id: project) {

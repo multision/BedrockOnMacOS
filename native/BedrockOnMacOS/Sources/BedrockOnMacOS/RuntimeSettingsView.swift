@@ -289,11 +289,11 @@ struct RuntimeSettingsView: View {
     private func sharpeningPicker(selection: Binding<String>, enabled: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("MetalFX sharpening").font(.system(size: 12, weight: .semibold))
+                TText("MetalFX sharpening").font(.system(size: 12, weight: .semibold))
                 Spacer()
                 Picker("MetalFX sharpening", selection: selection) {
-                    Text("Automatic").tag("auto")
-                    Text("Off").tag("0")
+                    TText("Automatic").tag("auto")
+                    TText("Off").tag("0")
                     Text("10%").tag("10")
                     Text("15%").tag("15")
                     Text("25%").tag("25")
@@ -309,13 +309,13 @@ struct RuntimeSettingsView: View {
     private func dlssQualityPicker(selection: Binding<String>, enabled: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("DLSS quality").font(.system(size: 12, weight: .semibold))
+                TText("DLSS quality").font(.system(size: 12, weight: .semibold))
                 Spacer()
                 Picker("DLSS quality", selection: selection) {
-                    Text("Ultra Performance").tag("ultra_performance")
-                    Text("Performance").tag("performance")
-                    Text("Balanced").tag("balanced")
-                    Text("Quality").tag("quality")
+                    TText("Ultra Performance").tag("ultra_performance")
+                    TText("Performance").tag("performance")
+                    TText("Balanced").tag("balanced")
+                    TText("Quality").tag("quality")
                 }
                 .labelsHidden().frame(width: 190)
                 .disabled(!model.canOperate || !enabled)
@@ -328,13 +328,13 @@ struct RuntimeSettingsView: View {
     private func metalFXPicker(selection: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("MetalFX spatial upscaling").font(.system(size: 12, weight: .semibold))
+                TText("MetalFX spatial upscaling").font(.system(size: 12, weight: .semibold))
                 Spacer()
                 Picker("MetalFX scale", selection: selection) {
-                    Text("Off").tag("off")
-                    Text("1.5× · Quality").tag("1.5")
-                    Text("1.75× · Balanced").tag("1.75")
-                    Text("2× · Performance").tag("2")
+                    TText("Off").tag("off")
+                    TText("1.5× · Quality").tag("1.5")
+                    TText("1.75× · Balanced").tag("1.75")
+                    TText("2× · Performance").tag("2")
                 }
                 .labelsHidden().frame(width: 190)
                 .disabled(!model.canOperate)
@@ -420,7 +420,7 @@ struct TransitionRestoreView: View {
             Button("Restore") { if let pending { model.restoreTransitionSnapshot(pending) }; pending = nil }
             Button("Cancel", role: .cancel) { pending = nil }
         } message: {
-            Text("Account selection, profiles, settings and prefix registries go back to how that build left them. Your current state is saved first, so this can be undone. Worlds and games are not touched.")
+            TText("Account selection, profiles, settings and prefix registries go back to how that build left them. Your current state is saved first, so this can be undone. Worlds and games are not touched.")
         }
     }
 }

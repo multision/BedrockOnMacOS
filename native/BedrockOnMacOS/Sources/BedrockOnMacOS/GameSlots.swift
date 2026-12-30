@@ -60,7 +60,7 @@ enum LauncherGame: String, CaseIterable, Identifiable {
     var managesInstallation: Bool { self == .dungeons || self == .dungeons2 || self == .legends }
     /// The header's name for a tab: a Dungeons game's add-ons, and Java Edition's, are its Mods.
     func tabTitle(_ tab: LauncherPage) -> String {
-        tab == .mods && (hasMods || self == .java) ? "Mods" : tab == .builds && managesInstallation ? "Manage installation" : tab.tabTitle
+        tab == .mods && (hasMods || self == .java) ? L("Mods") : tab == .builds && managesInstallation ? L("Manage installation") : tab.tabTitle
     }
     /// Where a Dungeons game's mods come from.
     var modProvider: String { self == .dungeons2 ? "NEXUS MODS" : "CURSEFORGE" }
@@ -148,18 +148,18 @@ extension LauncherModel {
     /// DOWNLOAD: from the Microsoft Store, with a purchase or with Xbox Game Pass. A Game Pass member chooses which.
     func downloadDungeons(_ game: LauncherGame) {
         guard canOperate else { return }
-        busy = true; status = "Checking your Microsoft account…"
+        busy = true; status = L("Checking your Microsoft account…")
         Task {
             let access: DungeonsAccess
             do {
                 access = try await request(["dungeons-access", "--game", game.rawValue], as: DungeonsAccess.self)
                 busy = false
             } catch {
-                busy = false; status = "Couldn’t check your Microsoft account"
+                busy = false; status = L("Couldn’t check your Microsoft account")
                 self.error = error.localizedDescription
                 return
             }
-            guard let method = chooseDungeonsMethod(access), let folder = chooseDungeonsFolder(access) else { status = "Ready"; return }
+            guard let method = chooseDungeonsMethod(access), let folder = chooseDungeonsFolder(access) else { status = L("Ready"); return }
             run(["dungeons-download", "--game", game.rawValue, "--method", method, "--folder", folder.path],
                 label: "Downloading " + access.name + (method == "gamepass" ? " with " + access.passName : " from the Microsoft Store"))
         }
@@ -265,7 +265,7 @@ extension LauncherModel {
         }
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        busy = true; status = "Uninstalling " + game.accessibilityName + "…"
+        busy = true; status = L("Uninstalling ") + game.accessibilityName + "…"
         Task {
             struct Result: Decodable { let action: String; let installs: [String: DungeonsInstall?] }
             do {
@@ -273,10 +273,10 @@ extension LauncherModel {
                 dungeonsInstalls = result.installs.compactMapValues { $0 }
                 log += "\n" + game.accessibilityName + (result.action == "deleted" ? " uninstalled; its download was deleted.\n"
                                                                                   : " removed from Blockintosh.\n")
-                status = "Ready"
+                status = L("Ready")
             } catch {
                 self.error = error.localizedDescription
-                status = "Uninstall failed"
+                status = L("Uninstall failed")
             }
             busy = false
         }
@@ -376,8 +376,8 @@ struct GameSlotPage: View {
                     Image(systemName: "folder").font(.system(size: 15, weight: .semibold)).foregroundStyle(LauncherTheme.mint)
                         .frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Locate installation…").font(.system(size: 12, weight: .semibold))
-                        Text("Your Steam or Xbox PC copy").font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
+                        TText("Locate installation…").font(.system(size: 12, weight: .semibold))
+                        TText("Your Steam or Xbox PC copy").font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
                     }
                     Spacer(minLength: 0)
                 }.padding(10).frame(width: 250, alignment: .leading).contentShape(Rectangle())
@@ -399,7 +399,7 @@ struct GameSlotPage: View {
                     } else if let install {
                         Text(install.problem ?? "The located folder is gone.")
                     } else {
-                        Text("Download it from the Microsoft Store or with Xbox Game Pass, or locate your Steam or Xbox PC installation.")
+                        TText("Download it from the Microsoft Store or with Xbox Game Pass, or locate your Steam or Xbox PC installation.")
                     }
                 }.font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).lineLimit(1)
                 // its folder, Steam and uninstalling are on the Manage installation tab
@@ -416,7 +416,7 @@ struct GameSlotPage: View {
                     if model.dungeonsRunning.contains(game.rawValue) {
                         // The game is open: Play becomes Stop (its Cmd+Opt+Q), red whatever the theme
                         Button { model.stopDungeons(game) } label: {
-                            Text("STOP").frame(width: 236, height: 52)
+                            TText("STOP").frame(width: 236, height: 52)
                         }.buttonStyle(PlayButtonStyle(stop: true))
                             .help("Stop " + game.accessibilityName + " now (Cmd+Opt+Q)")
                     } else if model.canCancelLaunch(game.rawValue) || model.cancellingLaunch(game.rawValue) {
@@ -439,7 +439,7 @@ struct GameSlotPage: View {
                     Button { model.downloadDungeons(game) } label: {
                         HStack(spacing: 10) {
                             if model.busy { LauncherProgressRing(symbol: "arrow.down", tint: .white, size: 20) }
-                            Text("DOWNLOAD")
+                            TText("DOWNLOAD")
                         }.frame(width: 188, height: 52)
                     }.buttonStyle(PlayButtonStyle()).disabled(!model.canOperate)
                         .help("Download " + game.accessibilityName + " from the Microsoft Store or with Xbox Game Pass")
@@ -588,7 +588,7 @@ struct ClassicGamePage: View {
                 Button { model.stopDungeons(game) } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "stop.circle.fill").font(.system(size: 13))
-                        Text("STOP")
+                        TText("STOP")
                     }.padding(.vertical, 3)
                 }.buttonStyle(MintButtonStyle(stop: true))
                     .help("Stop " + game.accessibilityName + " now (Cmd+Opt+Q)")
@@ -608,7 +608,7 @@ struct ClassicGamePage: View {
                 Button { model.downloadDungeons(game) } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "arrow.down.circle.fill").font(.system(size: 13))
-                        Text(model.busy ? "WORKING" : "DOWNLOAD")
+                        Text(L(model.busy ? "WORKING" : "DOWNLOAD"))
                     }.padding(.vertical, 3)
                 }.buttonStyle(MintButtonStyle()).disabled(!model.canOperate)
                     .help("Download " + game.accessibilityName + " from the Microsoft Store or with Xbox Game Pass")
@@ -630,7 +630,7 @@ struct ClassicGamePage: View {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack(alignment: .firstTextBaseline) {
                         Text("\(Int((summary.percent ?? 0).rounded()))%").font(.system(size: 22, weight: .bold)).monospacedDigit()
-                        Text("complete").font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
+                        TText("complete").font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
                         Spacer(minLength: 0)
                         if let score = summary.gamerscore {
                             Text("\(score)" + (summary.totalGamerscore.map { " / \($0)" } ?? "") + " G")
@@ -668,7 +668,7 @@ struct ClassicGamePage: View {
                             }.accessibilityElement(children: .combine)
                         }
                         if stats?.source == "steam" {
-                            Text("Your Xbox progress. Steam keeps its own achievements for the Steam edition.")
+                            TText("Your Xbox progress. Steam keeps its own achievements for the Steam edition.")
                                 .font(.system(size: 8)).foregroundStyle(LauncherTheme.muted)
                                 .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                         }
@@ -724,7 +724,7 @@ struct ClassicGamePage: View {
             Spacer(minLength: 0)
             if let date = last.flatMap(Self.date) {
                 VStack(alignment: .trailing, spacing: 3) {
-                    Text("LAST PLAYED").font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
+                    TText("LAST PLAYED").font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
                     Text(date, format: .relative(presentation: .named)).font(.system(size: 10, weight: .semibold)).lineLimit(1)
                 }
             }
@@ -746,7 +746,7 @@ struct ClassicGamePage: View {
                 } else if let install {
                     Text(install.problem ?? "The located folder is gone.")
                 } else {
-                    Text("Download it from the Microsoft Store or with Xbox Game Pass, or locate your Steam or Xbox PC installation.")
+                    TText("Download it from the Microsoft Store or with Xbox Game Pass, or locate your Steam or Xbox PC installation.")
                 }
             }.font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).lineLimit(1)
             Spacer(minLength: 10)

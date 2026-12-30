@@ -16,15 +16,16 @@ struct OnboardingStatus: Decodable {
 }
 
 enum OnboardingStep: Int, CaseIterable {
-    case signIn, compatibility, ready
+    case language, signIn, compatibility, ready
     var title: String {
-        switch self { case .signIn: "Microsoft sign-in"; case .compatibility: "Your Mac"; case .ready: "Ready to go" }
+        switch self { case .language: L("App language"); case .signIn: L("Microsoft sign-in"); case .compatibility: L("Your Mac"); case .ready: L("Ready to go") }
     }
     var subtitle: String {
         switch self {
-        case .signIn: "Connect the account that owns Minecraft."
-        case .compatibility: "Make sure everything can run smoothly."
-        case .ready: "Your next adventure starts here."
+        case .language: L("The language the launcher itself shows. macOS applies it to the whole app at its next start.")
+        case .signIn: L("Connect the account that owns Minecraft.")
+        case .compatibility: L("Make sure everything can run smoothly.")
+        case .ready: L("Your next adventure starts here.")
         }
     }
 }
@@ -32,7 +33,7 @@ enum OnboardingStep: Int, CaseIterable {
 @MainActor
 final class LauncherOnboardingModel: ObservableObject {
     private let defaults: UserDefaults
-    @Published var step: OnboardingStep = .signIn
+    @Published var step: OnboardingStep = .language  // the first thing setup asks
     @Published private(set) var snapshot: OnboardingStatus?
     @Published private(set) var working = false
     @Published private(set) var operation = ""
@@ -41,7 +42,7 @@ final class LauncherOnboardingModel: ObservableObject {
 
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    func check(_ model: LauncherModel) async { await perform(["onboarding-status"], label: "Checking your setup…", model: model) }
+    func check(_ model: LauncherModel) async { await perform(["onboarding-status"], label: L("Checking your setup…"), model: model) }
     func signIn(_ model: LauncherModel) async {
         guard let snapshot else { return }
         await perform(["onboarding-login", "--expected-store-scope", snapshot.storeScope], label: "Finish signing in with Microsoft", model: model)
@@ -59,13 +60,14 @@ final class LauncherOnboardingModel: ObservableObject {
         do {
             let result = try await model.request(arguments, as: OnboardingStatus.self)
             guard profile == model.selectedProfileID else {
-                snapshot = nil; step = .signIn
+                snapshot = nil; step = .language  // setup restarts at its first question
                 message = "Your profile changed. Check setup again to continue."
                 return
             }
             snapshot = result
             let signedIn = result.isSignedIn(unified: model.unifiedSignInEnabled)
-            if !signedIn { step = .signIn }
+            if !signedIn && step.rawValue > OnboardingStep.language.rawValue { step = .signIn }
+            // unsigned users sitting on the language step stay there — it comes first
             if step == .ready && !result.isReady(unified: model.unifiedSignInEnabled) {
                 step = signedIn ? .compatibility : .signIn
             }
@@ -115,9 +117,9 @@ struct LauncherOnboardingView: View {
     private var topBar: some View {
         HStack(spacing: 12) {
             BedrockMark().frame(width: 30, height: 30)
-            Text("Blockintosh").font(.system(size: 17, weight: .heavy))
+            TText("Blockintosh").font(.system(size: 17, weight: .heavy))
             Spacer()
-            Text("LET’S GET YOU SET UP").font(.system(size: 9, weight: .heavy)).tracking(1.8)
+            TText("LET’S GET YOU SET UP").font(.system(size: 9, weight: .heavy)).tracking(1.8)
                 .foregroundStyle(LauncherTheme.wallpaperSecondary)
         }
     }
@@ -126,12 +128,12 @@ struct LauncherOnboardingView: View {
         VStack(alignment: .leading, spacing: 24) {
             HStack(spacing: 8) {
                 Circle().fill(LauncherTheme.mint).frame(width: 6, height: 6)
-                Text("MINECRAFT. MEET MAC.").font(.system(size: 9, weight: .heavy)).tracking(2)
+                TText("MINECRAFT. MEET MAC.").font(.system(size: 9, weight: .heavy)).tracking(2)
             }.foregroundStyle(LauncherTheme.mint)
             Text(setup.step == .ready ? "Your world.\nYour Mac." : "A little setup.\nA lot of adventure.")
                 .font(.system(size: 40, weight: .heavy)).tracking(-1.4).lineSpacing(-1)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Let’s get Minecraft Bedrock ready for your Mac. We’ll walk you through the important bits.")
+            TText("Let’s get Minecraft Bedrock ready for your Mac. We’ll walk you through the important bits.")
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(LauncherTheme.text.opacity(0.58))
                 .lineSpacing(5).frame(maxWidth: 320, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -161,6 +163,7 @@ struct LauncherOnboardingView: View {
 
     private func completed(_ step: OnboardingStep) -> Bool {
         switch step {
+        case .language: setup.step.rawValue > OnboardingStep.language.rawValue  // done once you continue past it
         case .signIn: signedIn
         case .compatibility: setup.snapshot?.rosetta.ready == true
         case .ready: false
@@ -170,13 +173,14 @@ struct LauncherOnboardingView: View {
     private var setupCard: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("QUICK SETUP").font(.system(size: 8, weight: .heavy)).tracking(1.7).foregroundStyle(LauncherTheme.muted)
+                TText("QUICK SETUP").font(.system(size: 8, weight: .heavy)).tracking(1.7).foregroundStyle(LauncherTheme.muted)
                 Spacer()
-                Text(String(format: "%02d / 03", setup.step.rawValue + 1))
+                Text(String(format: "%02d / 04", setup.step.rawValue + 1))
                     .font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(LauncherTheme.mint)
             }
             VStack(alignment: .leading, spacing: 16) {
                 switch setup.step {
+                case .language: languageContent
                 case .signIn: signInContent
                 case .compatibility: compatibilityContent
                 case .ready: readyContent
@@ -199,6 +203,46 @@ struct LauncherOnboardingView: View {
         .padding(9).background(LauncherTheme.frame, in: RoundedRectangle(cornerRadius: 32))
         .overlay(RoundedRectangle(cornerRadius: 32).strokeBorder(LauncherTheme.border))
         .launcherEntrance(delay: 0.07)
+    }
+
+    private var languageContent: some View {
+        Group {
+            HStack {
+                setupIcon("globe", verified: true)
+                Spacer()
+                // a passive chip, not a completion badge: the step earns its checkmark on Continue
+                Text(AppLanguageSettings.shared.menuValue.uppercased())
+                    .font(.system(size: 8, weight: .heavy)).tracking(1)
+                    .foregroundStyle(LauncherTheme.muted)
+                    .padding(.horizontal, 11).padding(.vertical, 8)
+                    .background(LauncherTheme.text.opacity(0.05), in: Capsule())
+            }
+            VStack(alignment: .leading, spacing: 9) {
+                TText("App language").font(.system(size: 26, weight: .heavy)).tracking(-0.7)
+                Text(L("The language the launcher itself shows. macOS applies it to the whole app at its next start."))
+                    .font(.system(size: 12)).foregroundStyle(LauncherTheme.muted).lineSpacing(4)
+            }
+            ScrollView {
+                VStack(spacing: 4) {
+                    ForEach(AppLanguageSettings.menu) { language in
+                        Button {
+                            guard AppLanguageSettings.shared.resolvedTag != language.tag else { return }
+                            AppLanguageSettings.shared.choice = language.tag
+                            relaunchForLanguage()
+                        } label: {
+                            HStack {
+                                Text(language.title).font(.system(size: 12, weight: .medium)).foregroundStyle(LauncherTheme.text)
+                                Spacer()
+                                if AppLanguageSettings.shared.resolvedTag == language.tag {
+                                    Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(LauncherTheme.mint)
+                                }
+                            }.padding(.horizontal, 12).padding(.vertical, 7)
+                                .background(AppLanguageSettings.shared.resolvedTag == language.tag ? LauncherTheme.mint.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }.frame(maxHeight: 230)
+        }
     }
 
     private var signInContent: some View {
@@ -227,7 +271,7 @@ struct LauncherOnboardingView: View {
             if LauncherRelease.hasUnifiedAuthEngine {
                 Toggle(isOn: $model.unifiedSignInEnabled) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Use one sign-in for Store + Xbox").font(.system(size: 11, weight: .semibold))
+                        TText("Use one sign-in for Store + Xbox").font(.system(size: 11, weight: .semibold))
                         Text(model.unifiedSignInEnabled
                              ? "Turn off to connect Store and Xbox accounts separately."
                              : "Turn on to connect both with the same Microsoft account.")
@@ -274,7 +318,7 @@ struct LauncherOnboardingView: View {
                 Image(systemName: setup.snapshot?.rosetta.ready == true ? "checkmark.circle.fill" : "cpu")
                     .font(.system(size: 26)).foregroundStyle(LauncherTheme.mint)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Game runtime compatibility").font(.system(size: 12, weight: .bold))
+                    TText("Game runtime compatibility").font(.system(size: 12, weight: .bold))
                     Text(setup.snapshot?.rosetta.ready == true ? "Execution check passed" : "Rosetta 2 is needed")
                         .font(.system(size: 11)).foregroundStyle(LauncherTheme.muted)
                 }
@@ -285,7 +329,7 @@ struct LauncherOnboardingView: View {
                     note(message, symbol: "exclamationmark.circle")
                 }
                 Toggle(isOn: $setup.agreedToRosetta) {
-                    Text("I agree to Apple’s software license for Rosetta.").font(.system(size: 11))
+                    TText("I agree to Apple’s software license for Rosetta.").font(.system(size: 11))
                 }.toggleStyle(.checkbox).disabled(setup.working)
                 Link("Read Apple’s software license", destination: URL(string: "https://www.apple.com/legal/sla/")!)
                     .font(.system(size: 10)).foregroundStyle(LauncherTheme.mint)
@@ -303,8 +347,8 @@ struct LauncherOnboardingView: View {
                 statusPill("ALL SET", verified: true)
             }
             VStack(alignment: .leading, spacing: 9) {
-                Text("Let’s make some worlds.").font(.system(size: 28, weight: .heavy)).tracking(-0.8)
-                Text(model.installed.isEmpty ? "Your sign-in is saved and your Mac is ready. Next, choose a Minecraft build to install." : "Your sign-in is saved and your Mac is ready. Your installed builds are waiting for you.")
+                TText("Let’s make some worlds.").font(.system(size: 28, weight: .heavy)).tracking(-0.8)
+                Text(L(model.installed.isEmpty ? "Your sign-in is saved and your Mac is ready. Next, choose a Minecraft build to install." : "Your sign-in is saved and your Mac is ready. Your installed builds are waiting for you."))
                     .font(.system(size: 12)).foregroundStyle(LauncherTheme.muted).lineSpacing(4)
             }
             HStack(spacing: 20) {
@@ -331,34 +375,37 @@ struct LauncherOnboardingView: View {
                 }.frame(maxWidth: .infinity).padding(.vertical, 7)
             }.buttonStyle(MintButtonStyle()).disabled(!primaryEnabled)
             HStack {
-                if setup.step != .signIn {
-                    Button("Back") { setup.step = setup.step == .ready ? .compatibility : .signIn }
+                if setup.step == .signIn {
+                    Button(L(showingHelp ? "Hide help" : "Having trouble signing in?")) { showingHelp.toggle() }
                         .disabled(setup.working)
-                } else {
-                    Button(showingHelp ? "Hide help" : "Having trouble signing in?") { showingHelp.toggle() }
+                } else if setup.step != .language {
+                    Button("Back") { setup.step = setup.step == .ready ? .compatibility : .signIn }
                         .disabled(setup.working)
                 }
                 Spacer()
                 Button("Check again") { Task { await setup.check(model) } }.disabled(setup.working || !model.canOperate)
             }.font(.system(size: 10, weight: .medium)).buttonStyle(.plain).foregroundStyle(LauncherTheme.muted)
             if showingHelp && setup.step == .signIn {
-                Text("Keep the Microsoft window open through every prompt. Closing it early may leave sign-in unfinished. If it closes without connecting, try again. For multiple accounts, use the same account that owns Minecraft for Windows.")
+                TText("Keep the Microsoft window open through every prompt. Closing it early may leave sign-in unfinished. If it closes without connecting, try again. For multiple accounts, use the same account that owns Minecraft for Windows.")
                     .font(.system(size: 11)).foregroundStyle(LauncherTheme.muted).lineSpacing(3)
             }
         }
     }
 
     private var primaryTitle: String {
-        if setup.working { return setup.operation == "Checking your setup…" ? "CHECKING…" : "WAITING FOR SETUP…" }
+        if setup.working { return setup.operation == L("Checking your setup…") ? L("CHECKING…") : L("WAITING FOR SETUP…") }
         switch setup.step {
-        case .signIn: return signedIn ? "CONTINUE" : "SIGN IN WITH MICROSOFT"
-        case .compatibility: return setup.snapshot?.rosetta.ready == true ? "CONTINUE" : "INSTALL ROSETTA"
-        case .ready: return model.installed.isEmpty ? "CHOOSE A MINECRAFT BUILD" : "OPEN LAUNCHER"
+        case .language: return L("CONTINUE")
+        case .signIn: return signedIn ? L("CONTINUE") : L("SIGN IN WITH MICROSOFT")
+        case .compatibility: return setup.snapshot?.rosetta.ready == true ? L("CONTINUE") : L("INSTALL ROSETTA")
+        case .ready: return model.installed.isEmpty ? L("CHOOSE A MINECRAFT BUILD") : L("OPEN LAUNCHER")
         }
     }
     private var primaryEnabled: Bool {
+        if setup.step == .language { return !setup.working }
         guard !setup.working, model.canOperate, let snapshot = setup.snapshot else { return false }
         switch setup.step {
+        case .language: return true
         case .signIn: return snapshot.isSignedIn(unified: model.unifiedSignInEnabled) || snapshot.xodusAvailable
         case .compatibility: return snapshot.rosetta.ready || setup.agreedToRosetta
         case .ready: return snapshot.isReady(unified: model.unifiedSignInEnabled)
@@ -366,6 +413,8 @@ struct LauncherOnboardingView: View {
     }
     private func primaryAction() {
         switch setup.step {
+        case .language:
+            setup.step = .signIn
         case .signIn:
             if signedIn { setup.step = .compatibility }
             else { Task { await setup.signIn(model) } }

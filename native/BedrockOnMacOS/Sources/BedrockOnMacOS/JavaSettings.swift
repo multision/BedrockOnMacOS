@@ -109,7 +109,7 @@ struct JavaSettingsPanels: View {
                 let chosen = instance.renderer ?? "winemetalgl"
                 if java.instances.count > 1 {
                     HStack {
-                        Text("Installation").font(.system(size: 12, weight: .semibold))
+                        TText("Installation").font(.system(size: 12, weight: .semibold))
                         Spacer()
                         Picker("Installation", selection: Binding(get: { instance.id }, set: { java.selectedInstanceID = $0 })) {
                             ForEach(java.instances) { Text($0.name).tag($0.id) }
@@ -169,7 +169,7 @@ struct JavaSettingsPanels: View {
     private var memoryPanel: some View {
         LauncherPanel(title: "JAVA & MEMORY", badge: String(format: "%.1f GB", memory / 1024)) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Memory").font(.system(size: 12, weight: .semibold))
+                TText("Memory").font(.system(size: 12, weight: .semibold))
                 Slider(value: $memory, in: 1024...memoryLimit, step: 512) { editing in
                     if !editing { save("memory", ["memory": Int(memory)]) }
                 }.controlSize(.small).accessibilityValue(String(format: "%.1f gigabytes", memory / 1024))
@@ -209,7 +209,7 @@ struct JavaSettingsPanels: View {
     private var argumentsPanel: some View {
         LauncherPanel(title: "JAVA ARGUMENTS & ENVIRONMENT") {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Java arguments").font(.system(size: 12, weight: .semibold))
+                TText("Java arguments").font(.system(size: 12, weight: .semibold))
                 LauncherField(placeholder: "-XX:+UseG1GC -XX:MaxGCPauseMillis=50", text: $jvmArguments)
                     .font(.system(size: 11, design: .monospaced))
                     .onSubmit { saveArguments() }
@@ -217,7 +217,7 @@ struct JavaSettingsPanels: View {
             }
             LauncherDivider()
             VStack(alignment: .leading, spacing: 8) {
-                Text("Environment variables").font(.system(size: 12, weight: .semibold))
+                TText("Environment variables").font(.system(size: 12, weight: .semibold))
                 TextEditor(text: $environment)
                     .font(.system(size: 11, design: .monospaced)).scrollContentBackground(.hidden)
                     .frame(height: 64).padding(8)
@@ -247,7 +247,7 @@ struct JavaSettingsPanels: View {
             if customSize {
                 HStack(spacing: 8) {
                     LauncherField(placeholder: "Width", text: $width).frame(width: 90).onSubmit { saveSize() }
-                    Text("×").foregroundStyle(LauncherTheme.muted)
+                    TText("×").foregroundStyle(LauncherTheme.muted)
                     LauncherField(placeholder: "Height", text: $height).frame(width: 90).onSubmit { saveSize() }
                     Spacer(minLength: 0)
                     Button("SAVE") { saveSize() }.buttonStyle(MintButtonStyle()).disabled(!sizeChanged)

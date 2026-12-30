@@ -11,7 +11,7 @@ struct BuildsPage: View {
     }
     private var page: some View {
         LauncherPageShell(title: "Minecraft builds", subtitle: "\(model.installed.count) installed · shared by all profiles") {
-            Button { model.refreshCatalogue() } label: { Label(model.loadingCatalogue ? "LOADING" : "REFRESH VERSIONS", systemImage: "arrow.clockwise") }
+            Button { model.refreshCatalogue() } label: { Label(L(model.loadingCatalogue ? "LOADING" : "REFRESH VERSIONS"), systemImage: "arrow.clockwise") }
                 .buttonStyle(MintButtonStyle()).disabled(model.loadingCatalogue)
         } content: {
             LauncherColumns {
@@ -80,7 +80,7 @@ struct BuildsPage: View {
     private var versionList: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Text("VERSION").font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
+                TText("VERSION").font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
                 Spacer()
                 if model.loadingCatalogue { ProgressView().controlSize(.mini) }
             }
@@ -95,7 +95,7 @@ struct BuildsPage: View {
                         versionRow(build.version, title: build.version, tag: installed ? "INSTALLED" : newest ? "NEWEST" : nil)
                     }
                     if model.catalogue.isEmpty && !model.loadingCatalogue {
-                        Text("Versions couldn’t be loaded. Refresh to try again.").font(.system(size: 10))
+                        TText("Versions couldn’t be loaded. Refresh to try again.").font(.system(size: 10))
                             .foregroundStyle(LauncherTheme.muted).frame(maxWidth: .infinity, alignment: .leading).padding(8)
                     }
                 }.padding(4)
@@ -150,7 +150,7 @@ struct BuildsPage: View {
                         .help("Delete this build").accessibilityLabel("Delete Minecraft \(build.version)")
                         .disabled(!model.canOperate)
                     Spacer(minLength: 0)
-                    Button(model.selectedPath == build.path ? "SELECTED" : "SELECT") { model.selectedPath = build.path }
+                    Button(L(model.selectedPath == build.path ? "SELECTED" : "SELECT")) { model.selectedPath = build.path }
                         .buttonStyle(MintButtonStyle()).disabled(!model.canOperate)
                 }
             }.padding(15)
@@ -214,6 +214,9 @@ struct SettingsPage: View {
                                 LauncherNote(model.workspace).textSelection(.enabled)
                             }
                         }
+                    }
+                    LauncherPanel(title: "LANGUAGE") {
+                        LanguageSettingsRows()
                     }
                     BackgroundSettingsView()
                 }
@@ -308,7 +311,7 @@ private struct BackgroundSettingsView: View {
             LauncherToggle(title: "Lower FPS in background", detail: "Runs games at the background limit while you use another app, to save battery and heat. For every profile, from the next launch.", isOn: $model.backgroundFrameCap,
                            more: SettingsHelp.backgroundCap)
             HStack(spacing: 14) {
-                Text("Background limit").font(.system(size: 12, weight: .semibold))
+                TText("Background limit").font(.system(size: 12, weight: .semibold))
                 Slider(value: Binding(get: { Double(model.backgroundFPS) }, set: { model.backgroundFPS = Int($0) }),
                        in: 15...60, step: 5).tint(LauncherTheme.mint)
                 Text("\(model.backgroundFPS) FPS").font(.system(size: 11, design: .monospaced)).frame(width: 52, alignment: .trailing)
@@ -348,7 +351,7 @@ private struct VideoSettingsView: View {
                 : "Waits for your display’s refresh so frames don’t tear. Off can lower input delay, but can tear, and with no frame limit uses more power and heat.", isOn: $proposedVSync,
                 more: SettingsHelp.framePacing).disabled(!model.canOperate || !available)
             HStack(alignment: .center, spacing: 20) {
-                Text("Frame limit").font(.system(size: 12, weight: .semibold))
+                TText("Frame limit").font(.system(size: 12, weight: .semibold))
                 Spacer(minLength: 0)
                 LauncherMenu(title: "", value: proposedFPS == 0 ? "Unlimited" : "\(proposedFPS) FPS") {
                     ForEach(limits, id: \.self) { value in LauncherMenuOption(value == 0 ? "Unlimited" : "\(value) FPS", selected: proposedFPS == value) { proposedFPS = value } }

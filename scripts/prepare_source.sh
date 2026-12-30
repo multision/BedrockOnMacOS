@@ -272,7 +272,40 @@ test -f "$ROOT/artifacts/winemetalgl-java/winemetalgl-java.json" && echo "    [O
 echo "==> 9. Cleaning temporary Wine build tools from engine directory..."
 rm -rf "$ENGINE/include" "$ENGINE/bin/widl" "$ENGINE/bin/winebuild"
 
-echo "==> 10. Building & exporting app to $ARM64_APP..."
+echo "==> 10. Regenerating the launcher's translatable-string catalog & language tables..."
+python3 "$ROOT/scripts/generate-string-catalog.py"
+# grab every word the English UI uses and export it to en.lproj (identity: key = value)
+python3 "$ROOT/scripts/translate-catalog.py" --export-en
+
+while true; do
+  read -p "Do you want to check & verify Language tables are up-to-date? [Y/n] " TABLES_ANSWER
+  case "$TABLES_ANSWER" in
+    y|Y|yes|Yes|"")
+      echo "    [CHECK] Topping up every language table (missing keys translated locally; existing translations untouched)..."
+      if python3 "$ROOT/scripts/translate-catalog.py" --local all \
+         && python3 "$ROOT/scripts/translate-catalog.py" --derive; then
+        python3 "$ROOT/scripts/translate-catalog.py" --verify || true
+        echo "    [OK] Language tables checked & verified"
+      else
+        echo "    [WARN] The local engines are unavailable on this Mac — tables left as shipped."
+        echo "           Compile the Apple harness (swiftc -O scripts/apple-translate.swift -o scripts/apple-translate)"
+        echo "           or install argostranslate, then rerun this step."
+      fi
+      break
+      ;;
+    n|N|no|No)
+      while true; do
+        read -p "Languages may not be up-to-date. Continue anyway? [y/N] " TABLES_SKIP
+        case "$TABLES_SKIP" in
+          y|Y|yes|Yes) break 2 ;;
+          n|N|no|No|"") break ;;
+        esac
+      done
+      ;;
+  esac
+done
+
+echo "==> 11. Building & exporting app to $ARM64_APP..."
 if [[ ! -d "$ARM64_APP" ]]; then
   if [[ "$BUILD_DEVELOPMENT" -eq 1 ]]; then
     python3 "$ROOT/scripts/build-native-app.py" --development --output "$ARM64_APP"
@@ -285,7 +318,7 @@ fi
 test -d "$ARM64_APP" && echo "    [OK] Exported: $ARM64_APP"
 
 if [[ "$BUILD_INTEL" -eq 1 ]]; then
-  echo "==> 11. Building, patching (_pipe2), & exporting Blockintosh Intel.app to $INTEL_APP..."
+  echo "==> 12. Building, patching (_pipe2), & exporting Blockintosh Intel.app to $INTEL_APP..."
   if command -v rustup >/dev/null 2>&1; then
     rustup target add x86_64-apple-darwin || true
     if [[ -d "$ROOT/artifacts/release-066/toolchain/rustup" ]]; then

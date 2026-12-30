@@ -222,7 +222,7 @@ struct ClassicJavaPage: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text("Minecraft: Java Edition").font(.system(size: 42, weight: .bold)).tracking(-0.9)
+            TText("Minecraft: Java Edition").font(.system(size: 42, weight: .bold)).tracking(-0.9)
                 .foregroundStyle(LauncherTheme.text).lineLimit(1).minimumScaleFactor(0.6)
                 .shadow(color: LauncherTheme.textShadow, radius: 3, y: 1)
             HStack(spacing: 18) {
@@ -273,7 +273,7 @@ struct ClassicJavaPage: View {
             Button { java.stop() } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "stop.circle.fill").font(.system(size: 13))
-                    Text("STOP")
+                    TText("STOP")
                 }.padding(.vertical, 3)
             }.buttonStyle(MintButtonStyle(stop: true))
                 .help("Quit Minecraft (it saves first)")
@@ -281,7 +281,7 @@ struct ClassicJavaPage: View {
             Button { navigate(.builds) } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "plus.circle.fill").font(.system(size: 13))
-                    Text("NEW INSTALLATION")
+                    TText("NEW INSTALLATION")
                 }.padding(.vertical, 3)
             }.buttonStyle(MintButtonStyle())
         } else {
@@ -302,7 +302,7 @@ struct ClassicJavaPage: View {
             if java.instances.isEmpty {
                 VStack(spacing: 10) {
                     Image(systemName: "square.stack.3d.up").font(.system(size: 22))
-                    Text("No installations yet").font(.system(size: 9))
+                    TText("No installations yet").font(.system(size: 9))
                     Button("NEW INSTALLATION") { navigate(.builds) }.buttonStyle(MintButtonStyle())
                 }.foregroundStyle(LauncherTheme.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -400,7 +400,7 @@ struct ClassicJavaPage: View {
                 VStack(spacing: 4) {
                     Text(total == 0 ? "NO PLAY THIS WEEK" : ClassicGamePage.duration(total).uppercased() + " THIS WEEK")
                         .font(.system(size: 7, weight: .bold)).tracking(0.7)
-                    Text("Playtime · past 7 days, from every installation").font(.system(size: 7))
+                    TText("Playtime · past 7 days, from every installation").font(.system(size: 7))
                 }.foregroundStyle(LauncherTheme.muted).frame(maxWidth: .infinity).frame(height: 47)
                     .background(LauncherTheme.surface, in: RoundedRectangle(cornerRadius: 12))
             }
@@ -439,19 +439,19 @@ struct ClassicJavaPage: View {
                         if jumpIn.isEmpty {
                             VStack(spacing: 8) {
                                 Image(systemName: "server.rack").font(.system(size: 22))
-                                Text(dashboardData == nil ? "Reading your installations…" : "Servers and worlds you play appear here").font(.system(size: 9))
+                                Text(L(dashboardData == nil ? "Reading your installations…" : "Servers and worlds you play appear here")).font(.system(size: 9))
                             }.foregroundStyle(LauncherTheme.muted).frame(maxWidth: .infinity).frame(height: side)
                         }
                     }
                 }.frame(height: 81)
                 HStack(spacing: 6) {
                     Button { connecting = java.selectedInstance } label: {
-                        Text("DIRECT CONNECT").font(.system(size: 7, weight: .bold)).tracking(0.7)
+                        TText("DIRECT CONNECT").font(.system(size: 7, weight: .bold)).tracking(0.7)
                             .foregroundStyle(LauncherTheme.muted).frame(maxWidth: .infinity).frame(height: 47)
                             .background(LauncherTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                     }.buttonStyle(.plain).disabled(java.selectedInstance == nil || java.busy || java.running)
                     Button { showingServers = true } label: {
-                        Text("VIEW ALL SERVERS").font(.system(size: 7, weight: .bold)).tracking(0.7)
+                        TText("VIEW ALL SERVERS").font(.system(size: 7, weight: .bold)).tracking(0.7)
                             .foregroundStyle(LauncherTheme.muted).frame(maxWidth: .infinity).frame(height: 47)
                             .background(LauncherTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                     }.buttonStyle(.plain).disabled(dashboardData == nil)
@@ -484,7 +484,7 @@ struct ClassicJavaPage: View {
                 LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
                 VStack(spacing: 1) {
                     Text(world.name.uppercased()).font(.system(size: 7, weight: .bold))
-                    Text("SINGLEPLAYER").font(.system(size: 5, weight: .bold)).opacity(0.7)
+                    TText("SINGLEPLAYER").font(.system(size: 5, weight: .bold)).opacity(0.7)
                 }.foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 5).padding(.bottom, 6)
             }.clipShape(RoundedRectangle(cornerRadius: 10))
                 .contentShape(RoundedRectangle(cornerRadius: 10))
@@ -544,7 +544,7 @@ struct ClassicJavaPage: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("ALL SERVERS").font(.system(size: 14, weight: .heavy)).tracking(1.5)
+                    TText("ALL SERVERS").font(.system(size: 14, weight: .heavy)).tracking(1.5)
                     Text(serverCountLabel.uppercased()).font(.system(size: 7, weight: .bold)).tracking(0.7)
                         .foregroundStyle(LauncherTheme.muted)
                     Spacer(minLength: 0)
@@ -560,7 +560,7 @@ struct ClassicJavaPage: View {
                 if servers.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: "server.rack").font(.system(size: 22))
-                        Text("No servers yet. Servers you add or join in Minecraft appear here.").font(.system(size: 9))
+                        TText("No servers yet. Servers you add or join in Minecraft appear here.").font(.system(size: 9))
                     }.foregroundStyle(LauncherTheme.muted).frame(maxWidth: .infinity).frame(height: 140)
                 } else {
                     ScrollView {
@@ -571,7 +571,7 @@ struct ClassicJavaPage: View {
                         // rows are 56 points with 8 between: the panel fits the list, up to six rows, then scrolls
                         .frame(height: min(CGFloat(servers.count) * 64 - 8, 376))
                 }
-                Text("From every installation's multiplayer list and the servers its logs say it joined.")
+                TText("From every installation's multiplayer list and the servers its logs say it joined.")
                     .font(.system(size: 7)).foregroundStyle(LauncherTheme.muted)
             }.padding(20)
                 .frame(width: 560)
@@ -595,7 +595,10 @@ struct ClassicJavaPage: View {
                 JavaServerIconView(server: server, fallback: dashboardData?.defaultImage, size: 36)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(server.displayName).font(.system(size: 10, weight: .bold)).foregroundStyle(LauncherTheme.text).lineLimit(1)
-                    Text(server.address).font(.system(size: 8)).foregroundStyle(LauncherTheme.muted).lineLimit(1)
+                    Text(server.address)
+                        .font(.system(size: 8))
+                        .foregroundStyle(LauncherTheme.muted)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 3) {
@@ -603,9 +606,9 @@ struct ClassicJavaPage: View {
                         .foregroundStyle(LauncherTheme.text.opacity(0.7)).lineLimit(1)
                     Group {
                         if let played = server.lastPlayed {
-                            Text("Joined ") + Text(Date(timeIntervalSince1970: TimeInterval(played)), format: .relative(presentation: .named))
+                            Text(L("Joined ")) + Text(Date(timeIntervalSince1970: TimeInterval(played)), format: .relative(presentation: .named))
                         } else {
-                            Text("Saved, not joined lately")
+                            TText("Saved, not joined lately")
                         }
                     }.font(.system(size: 7)).foregroundStyle(LauncherTheme.muted).lineLimit(1)
                 }

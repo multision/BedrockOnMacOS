@@ -54,13 +54,13 @@ struct GlobalSkinPacksSection: View {
             if let removing {
                 Button("Remove", role: .destructive) { Task { await perform(["global-skins-remove", "--pack", removing.uuid]) } }
             }
-        } message: { Text("It leaves every profile at its next launch. Skin packs you put in premium_cache yourself are not touched.") }
+        } message: { TText("It leaves every profile at its next launch. Skin packs you put in premium_cache yourself are not touched.") }
         .confirmationDialog(replaceNames.count == 1 ? "Replace \(replaceNames[0])?" : "Replace \(replaceNames.count) skin packs?",
                             isPresented: Binding(get: { replaceSource != nil }, set: { if !$0 { replaceSource = nil } })) {
             if let replaceSource {
                 Button("Replace") { Task { await perform(["global-skins-add", "--source", replaceSource.path, "--replace"]) } }
             }
-        } message: { Text("Your global skin packs already have this pack. Replace it with the version you chose?") }
+        } message: { TText("Your global skin packs already have this pack. Replace it with the version you chose?") }
     }
 
     private func row(_ pack: GlobalSkinPack) -> some View {
@@ -73,7 +73,7 @@ struct GlobalSkinPacksSection: View {
                 HStack(spacing: 6) {
                     Text(pack.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                     if pack.hasGeometry {
-                        Text("CUSTOM GEOMETRY").font(.system(size: 8, weight: .heavy)).tracking(0.8).foregroundStyle(LauncherTheme.mint)
+                        TText("CUSTOM GEOMETRY").font(.system(size: 8, weight: .heavy)).tracking(0.8).foregroundStyle(LauncherTheme.mint)
                     }
                 }
                 Text(["v" + pack.version, pack.skins.map { "\($0) skin" + ($0 == 1 ? "" : "s") }].compactMap { $0 }.joined(separator: " · "))
@@ -85,7 +85,7 @@ struct GlobalSkinPacksSection: View {
             Toggle(pack.name, isOn: Binding(get: { pack.enabled }, set: { on in
                 Task { await perform(["global-skins-setting", "--pack", pack.uuid, "--enabled", on ? "on" : "off"]) }
             })).labelsHidden().toggleStyle(.switch).controlSize(.mini)
-                .help(pack.enabled ? "Copied into profiles at launch. Click to stop." : "Off. Click to copy it into profiles at launch.")
+                .help(L(pack.enabled ? "Copied into profiles at launch. Click to stop." : "Off. Click to copy it into profiles at launch."))
             Button { model.reveal(pack.path) } label: { Image(systemName: "folder") }
                 .buttonStyle(.plain).foregroundStyle(LauncherTheme.muted).help("Reveal in Finder")
                 .accessibilityLabel("Reveal \(pack.name) in Finder")

@@ -194,7 +194,7 @@ struct ModsPage: View {
                         ModTab(title: "Enhancements", selected: enhancementsTab) { enhancementsTab = true }
                     }
                     Spacer()
-                    Text(enhancementsTab ? "OPTIONAL TOOLS" : "POWERED BY CURSEFORGE").font(.system(size: 8, weight: .heavy)).tracking(1.1).foregroundStyle(LauncherTheme.muted)
+                    Text(L(enhancementsTab ? "OPTIONAL TOOLS" : "POWERED BY CURSEFORGE")).font(.system(size: 8, weight: .heavy)).tracking(1.1).foregroundStyle(LauncherTheme.muted)
                 }
                 if enhancementsTab && model.selectedBuild?.edition != "ios" {
                     EnhancementsView()
@@ -204,7 +204,7 @@ struct ModsPage: View {
                         HStack(spacing: 14) {
                             HStack(spacing: 10) {
                                 Image(systemName: "magnifyingglass").foregroundStyle(LauncherTheme.muted)
-                                TextField(installedTab ? "Search installed packs" : "Find your next adventure", text: $query)
+                                TextField(L(installedTab ? "Search installed packs" : "Find your next adventure"), text: $query)
                                     .textFieldStyle(.plain).font(.system(size: 12)).accessibilityLabel("Search add-ons")
                                 if !query.isEmpty {
                                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
@@ -308,7 +308,7 @@ struct InstalledPackRow: View {
                         Text(pack.kindLabel + " · v" + pack.version).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
                     }
                     Spacer()
-                    Text(pack.isLinked ? "LINKED" : "INSTALLED").font(.system(size: 8, weight: .heavy)).tracking(0.8).foregroundStyle(LauncherTheme.mint)
+                    Text(L(pack.isLinked ? "LINKED" : "INSTALLED")).font(.system(size: 8, weight: .heavy)).tracking(0.8).foregroundStyle(LauncherTheme.mint)
                 }.padding(.vertical, 14).padding(.leading, 14).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("View \(pack.name), \(pack.kindLabel), version \(pack.version)")
             Button(action: openFolder) { Image(systemName: "folder") }
@@ -331,7 +331,7 @@ private struct ModProjectCard: View {
                 ZStack(alignment: .bottomLeading) {
                     ModThumbnail(url: project.thumbnailUrl).frame(height: 130).clipped()
                     LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
-                    if installed { Text("INSTALLED").foregroundStyle(.white).font(.system(size: 8, weight: .heavy)).padding(7).background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: LauncherLook.radius(LauncherLook.capsule, 3))).padding(10) }
+                    if installed { TText("INSTALLED").foregroundStyle(.white).font(.system(size: 8, weight: .heavy)).padding(7).background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: LauncherLook.radius(LauncherLook.capsule, 3))).padding(10) }
                 }.frame(height: 130)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(project.name).font(.system(size: 14, weight: .bold)).lineLimit(2).frame(height: 36, alignment: .topLeading)
@@ -340,7 +340,7 @@ private struct ModProjectCard: View {
                     HStack {
                         if let downloads = project.downloads { Label(downloads.formatted(.number.notation(.compactName)), systemImage: "arrow.down").font(.system(size: 9)).foregroundStyle(LauncherTheme.muted) }
                         Spacer()
-                        Text("EXPLORE").font(.system(size: 8, weight: .heavy)).tracking(0.8)
+                        TText("EXPLORE").font(.system(size: 8, weight: .heavy)).tracking(0.8)
                         Image(systemName: "arrow.right").font(.system(size: 10, weight: .semibold))
                     }.foregroundStyle(LauncherTheme.mint).padding(.top, 6)
                 }.padding(15).frame(maxWidth: .infinity, alignment: .leading)
@@ -468,7 +468,7 @@ struct ModDetailPage: View {
                 ModThumbnail(url: detail?.logoUrl ?? project.thumbnailUrl, fit: true)
                     .frame(width: 88, height: 88).clipShape(RoundedRectangle(cornerRadius: LauncherLook.radius(18, 4)))
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("BUILT FOR BEDROCK").font(.system(size: 8, weight: .heavy)).tracking(1.7).foregroundStyle(LauncherTheme.mint)
+                    TText("BUILT FOR BEDROCK").font(.system(size: 8, weight: .heavy)).tracking(1.7).foregroundStyle(LauncherTheme.mint)
                     Text(detail?.summary ?? project.summary).font(.system(size: 13, weight: .medium)).lineSpacing(3).lineLimit(4).frame(maxWidth: 490, alignment: .leading)
                     Button { tab = "files" } label: { Label("BROWSE VERSIONS", systemImage: "arrow.down.circle") }.buttonStyle(MintButtonStyle())
                 }
@@ -575,7 +575,7 @@ struct ModDetailPage: View {
             }
             HStack {
                 if installed { Label("Installed", systemImage: "checkmark.circle.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(LauncherTheme.mint) }
-                else if !file.canImport { Text(file.isAvailable == false ? "Unavailable" : "Import this format manually").font(.system(size: 10)).foregroundStyle(LauncherTheme.muted) }
+                else if !file.canImport { Text(L(file.isAvailable == false ? "Unavailable" : "Import this format manually")).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted) }
                 Spacer()
                 if !distribution, let website {
                     Link("DOWNLOAD ↗", destination: website.appendingPathComponent("files/\(file.id)")).font(.system(size: 10, weight: .bold)).foregroundStyle(LauncherTheme.mint)

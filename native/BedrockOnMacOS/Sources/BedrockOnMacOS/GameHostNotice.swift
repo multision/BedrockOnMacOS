@@ -102,7 +102,7 @@ private struct GameHostNoticeCard: View {
             .frame(width: 48, height: 48)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 4) {
-                Text("Game Mode host lost")
+                TText("Game Mode host lost")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
                 Text("Wine is running the game as “\(replacement)” instead of its own app, so Game Mode, the launch overlay and the quit shortcuts won’t work this session. Please report this with the launch log.")

@@ -106,7 +106,7 @@ private struct AchievementCard: View {
                 .frame(width: 54, height: 54)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                Text("ACHIEVEMENT UNLOCKED")
+                TText("ACHIEVEMENT UNLOCKED")
                     .font(.system(size: 10, weight: .heavy)).tracking(1.2)
                     .foregroundStyle(.white.opacity(0.7))
                 Text(unlock.name)

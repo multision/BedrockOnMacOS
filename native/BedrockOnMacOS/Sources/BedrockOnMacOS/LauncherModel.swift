@@ -266,7 +266,7 @@ final class LauncherModel: ObservableObject {
     @Published private(set) var totalFriends = 0
     @Published private(set) var xboxPresenceState: String?
     @Published private(set) var friendsState = "offline"
-    @Published private(set) var friendsMessage = "Select a signed-in Xbox account to see friends."
+    @Published private(set) var friendsMessage = L("Select a signed-in Xbox account to see friends.")
     private var friendsContext = ""
     private var friendsLoading = false
     private var friendsUpdated = Date.distantPast
@@ -523,7 +523,7 @@ final class LauncherModel: ObservableObject {
         process?.interrupt()
         buildDownload = nil
         busy = false
-        status = "Download cancelled"
+        status = L("Download cancelled")
         appendLog("Download cancelled.\n")
     }
 
@@ -535,12 +535,12 @@ final class LauncherModel: ObservableObject {
         launchPending = false
         guard let task = process, task.isRunning else {
             busy = false; launchGame = nil
-            status = "Launch cancelled"
+            status = L("Launch cancelled")
             appendLog("Launch cancelled.\n")
             return
         }
         cancellingLaunch = true; cancelledLaunch = task
-        status = "Cancelling the launch…"
+        status = L("Cancelling the launch…")
         appendLog("Cancelling the launch…\n")
         let stop = game.map { ["dungeons-stop", "--game", $0] } ?? ["stop-game"]
         Task {
@@ -562,7 +562,7 @@ final class LauncherModel: ObservableObject {
             }
             cancelledLaunch = nil; cancellingLaunch = false; launchGame = nil
             busy = false
-            status = "Launch cancelled"
+            status = L("Launch cancelled")
             appendLog("Launch cancelled.\n")
             if game != nil { await refreshDungeons() }
             await refresh()
@@ -611,7 +611,7 @@ final class LauncherModel: ObservableObject {
     private var lastDungeonsDownloadError: String?
     var gptk3Installed: Bool { graphicsBackends.contains { $0.id == "d3dmetal-gptk3" && $0.available } }
     @Published var loadingCatalogue = false
-    @Published var status = "Checking installation…"
+    @Published var status = L("Checking installation…")
     @Published var error: String? {
         didSet {
             guard let error else { errorAdvice = nil; return }
@@ -778,6 +778,7 @@ final class LauncherModel: ObservableObject {
         env["BOM_BACKGROUND_FPS"] = cap
         // and Battery saver, the step-down when the Mac is hot, and full screen at launch
         env.merge(LauncherPowerSettings.shared.environment) { _, new in new }
+        // and the games' language (General settings → Language)
         task.environment = env
         return task
     }
@@ -823,7 +824,7 @@ final class LauncherModel: ObservableObject {
             videoAvailable = false; gameSession = nil; richGameActivity = nil
             store = StoreStatus(saved: false, available: false)
             if directLaunch { attemptedDirectLaunch = true }
-            status = "Choose an available profile"
+            status = L("Choose an available profile")
             return false
         }
         lastProfileDiscoveryMessage = ""
@@ -836,8 +837,8 @@ final class LauncherModel: ObservableObject {
         defer { statusLoading = false }
         guard supportedRuntime else {
             let message = "This shortcut selects an unsupported runtime (\(engine)). Recreate it with the current launcher."
-            if status != "Choose Bundled Wine in Settings" { appendLog(message + "\n"); error = message }
-            status = "Choose Bundled Wine in Settings"
+            if status != L("Choose Bundled Wine in Settings") { appendLog(message + "\n"); error = message }
+            status = L("Choose Bundled Wine in Settings")
             return
         }
         let requestedProfile = selectedProfileID
@@ -916,7 +917,7 @@ final class LauncherModel: ObservableObject {
             if selectedPath.isEmpty && !directLaunch { selectedPath = installed.first?.path ?? "" }
             loadSelectedVideoSettings()
             status = running ? "Minecraft is running" : installed.isEmpty ? "Install Minecraft to begin" : "Ready to play"
-            if !running && !installed.isEmpty && selectedBuild == nil { status = "Choose an installed build for this profile" }
+            if !running && !installed.isEmpty && selectedBuild == nil { status = L("Choose an installed build for this profile") }
             if directLaunch && !attemptedDirectLaunch {
                 attemptedDirectLaunch = true
                 guard selectedProfile != nil, selectedBuild != nil, !running else {
@@ -929,11 +930,11 @@ final class LauncherModel: ObservableObject {
             // A profile may have disappeared since the last poll. Discovery
             // must still populate the chooser so the launcher can recover.
             if let available = try? await discoverProfiles(for: requestedProfile), !available { return }
-            if status != "Backend unavailable" {
+            if status != L("Backend unavailable") {
                 appendLog("Launcher backend failed: " + error.localizedDescription + "\n")
                 self.error = error.localizedDescription
             }
-            status = "Backend unavailable"
+            status = L("Backend unavailable")
         }
     }
 
@@ -1009,7 +1010,7 @@ final class LauncherModel: ObservableObject {
             phase = game == "bedrock" && inWorld ? "world" : "game"
         } else if discordLaunching {
             game = "bedrock"; phase = "launching"
-        } else if java.operation == "Starting" {
+        } else if java.operation == L("Starting") {
             game = "java"; phase = "launching"
         } else if launchPending, let launching = launchGame {
             game = launching; phase = "launching"
@@ -1090,7 +1091,7 @@ final class LauncherModel: ObservableObject {
         guard account != nil else {
             richGameActivity = nil; remoteGameStarted = nil; richActivityUpdated = .distantPast
             friends = []; totalFriends = 0; xboxPresenceState = nil; friendsState = "offline"
-            friendsMessage = "Select a signed-in Xbox account to see friends."
+            friendsMessage = L("Select a signed-in Xbox account to see friends.")
             return
         }
         guard force || Date().timeIntervalSince(friendsUpdated) >= 30 else { return }
@@ -1116,7 +1117,7 @@ final class LauncherModel: ObservableObject {
             guard profile == selectedProfileID, account == effectiveAccountID else { return }
             friends = []; totalFriends = 0; xboxPresenceState = nil; friendsState = "unavailable"
             richGameActivity = nil; remoteGameStarted = nil; richActivityUpdated = .distantPast
-            friendsMessage = "Xbox friends could not be loaded. Retrying automatically."
+            friendsMessage = L("Xbox friends could not be loaded. Retrying automatically.")
             friendsUpdated = Date()
         }
     }
@@ -1200,7 +1201,7 @@ final class LauncherModel: ObservableObject {
             runOperation(arguments, label: label, environment: environment)
             return
         }
-        busy = true; status = "Checking runtime requirements…"
+        busy = true; status = L("Checking runtime requirements…")
         Task {
             do {
                 let backendIndex = arguments.firstIndex(of: "--graphics-backend")
@@ -1212,7 +1213,7 @@ final class LauncherModel: ObservableObject {
                 runOperation(arguments, label: label)
             } catch {
                 guard attempt == launchAttempt else { return }
-                busy = false; launchPending = false; status = "Runtime requirements not met"
+                busy = false; launchPending = false; status = L("Runtime requirements not met")
                 versionChangeContext = nil; versionChangeBuild = nil
                 self.error = error.localizedDescription
                 appendLog(error.localizedDescription + "\n")
@@ -1502,7 +1503,7 @@ final class LauncherModel: ObservableObject {
         GameHostNotice.shared.consume(text)
         if let advice = FailureAdvice.recognise(text) { seenAdvice = advice }
         activity.append(text)
-        if text.contains("Licensed main image staged on verified RAM disk") { status = "Minecraft is running"; running = true }
+        if text.contains("Licensed main image staged on verified RAM disk") { status = L("Minecraft is running"); running = true }
     }
 
     func signInXbox(account: String? = nil) {
@@ -1514,7 +1515,7 @@ final class LauncherModel: ObservableObject {
             process = task; busy = true; xboxSigningIn = true
             xboxCode = nil; xboxURL = nil; xboxExpires = nil
             xboxMessage = "Contacting Microsoft for Xbox sign-in…"
-            status = "Xbox sign-in"
+            status = L("Xbox sign-in")
             try task.run()
             Task {
                 await Task.detached {
@@ -1605,7 +1606,7 @@ final class LauncherModel: ObservableObject {
         let metalFX = MetalFXLaunchOptions.current
         let backend = runtime == Self.fexEngineID || intelBuild ? graphicsBackend : metalFX.gptk3
             ? "d3dmetal-gptk3" : (shortcutBackend ?? graphicsBackend)
-        busy = true; status = "Checking Microsoft Store sign-in…"
+        busy = true; status = L("Checking Microsoft Store sign-in…")
         launchPending = true; launchGame = nil
         let attempt = launchAttempt
         Task {
@@ -1625,7 +1626,7 @@ final class LauncherModel: ObservableObject {
                 store = check.store
                 if !check.ready {
                     launchPending = false
-                    status = "Microsoft Store sign-in required"
+                    status = L("Microsoft Store sign-in required")
                     storeLaunchPrompt = StoreLaunchPrompt(profileID: profile, scope: check.storeScope, accountName: check.accountName)
                     return
                 }
@@ -1641,28 +1642,28 @@ final class LauncherModel: ObservableObject {
                 if verboseLogging { args.append("--debug-channels=" + Self.verboseDebugChannels) }
                 if latencyTrace { args.append("--latency-trace") }
                 if tripleBuffering { args.append("--triple-buffering") }
-                busy = true; status = "Preparing launch settings…"
+                busy = true; status = L("Preparing launch settings…")
                 let arke = try await request(["arke-prepare", "--game-dir", game, "--graphics-backend", backend], as: ArkePreparation.self)
                 guard attempt == launchAttempt else { return }
                 busy = false
                 guard profile == selectedProfileID, game == selectedPath, runtime == engine else { launchPending = false; return }
                 // Arke's settings were just saved: reload them, so Settings shows what this launch uses
                 if !arke.changes.isEmpty { await refresh() }
-                let label = editor ? "Starting The Editor" : "Starting Minecraft"
+                let label = editor ? L("Starting The Editor") : L("Starting Minecraft")
                 if let notice = arke.notice {
                     launchPending = false
                     pendingArkeLaunch = (arkeLaunchContext, args, label)
                     arkeSettingsMessage = nil
                     arkeSettingsNotice = ArkeSettingsPresentation(notice: notice, profileName: selectedProfileName,
                                                                  destination: editor ? "The Editor" : "Minecraft")
-                    status = "Arke settings updated"
+                    status = L("Arke settings updated")
                     return
                 }
                 run(args, label: label)
             } catch {
                 guard attempt == launchAttempt else { return }
                 busy = false; launchPending = false
-                status = "Could not prepare Minecraft"
+                status = L("Could not prepare Minecraft")
                 self.error = error.localizedDescription
             }
         }
@@ -1684,7 +1685,7 @@ final class LauncherModel: ObservableObject {
                 arkeSettingsNotice = nil; pendingArkeLaunch = nil
                 guard pending.context == arkeLaunchContext else { return }
                 if launch { run(pending.arguments, label: pending.label) }
-                else { status = "Ready to play" }
+                else { status = L("Ready to play") }
             } catch {
                 busy = false
                 if launch { arkeSettingsMessage = error.localizedDescription }
@@ -1692,7 +1693,7 @@ final class LauncherModel: ObservableObject {
                     // The explanation can be offered again next time if its
                     // acknowledgment could not be saved; Back must still work.
                     arkeSettingsNotice = nil; pendingArkeLaunch = nil
-                    status = "Ready to play"
+                    status = L("Ready to play")
                     appendLog("Could not save the Arke notice acknowledgment: " + error.localizedDescription + "\n")
                 }
             }
@@ -1766,7 +1767,7 @@ final class LauncherModel: ObservableObject {
         xbox = XboxAccount(linked: false, gamertag: nil, prepared: false); xboxMessage = ""
         effectiveAccountID = nil
         store = StoreStatus(saved: false, available: false)
-        status = "Checking profile…"
+        status = L("Checking profile…")
         Task { await refresh() }
     }
     func switchRuntime(_ requested: String) {
@@ -1777,7 +1778,7 @@ final class LauncherModel: ObservableObject {
         if identifier == Self.fexEngineID { graphicsBackend = "fex-vkd3d" }
         gameSession = nil; richGameActivity = nil; remoteGameStarted = nil; richActivityUpdated = .distantPast; localWorldEnded = .distantPast
         worlds = []; worldActivity = []; installedPacks = []; contentPath = nil; skinPath = nil; videoAvailable = false
-        status = "Checking runtime…"
+        status = L("Checking runtime…")
         Task { await refresh() }
     }
     func selectGraphicsBackend(_ identifier: String) {
@@ -1805,12 +1806,12 @@ final class LauncherModel: ObservableObject {
         panel.allowsOtherFileTypes = false
         panel.message = "Choose Evaluation environment for Windows games 3.0.dmg, or its mounted volume."
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        run(["install-gptk3", "--source", url.path], label: "Installing GPTK 3 from the selected image")
+        run(["install-gptk3", "--source", url.path], label: L("Installing GPTK 3 from the selected image"))
     }
     private func changeArkeSetting(_ arguments: [String], label: String) {
         guard canOperate else { return }
         let pending = (context: arkeLaunchContext, arguments: arguments, label: label)
-        busy = true; status = "Checking Arke settings…"
+        busy = true; status = L("Checking Arke settings…")
         Task {
             do {
                 struct Reply: Decodable { let required: Bool }
@@ -1820,12 +1821,12 @@ final class LauncherModel: ObservableObject {
                 if warning.required {
                     pendingArkeSettingsChange = pending
                     arkeSettingsWarningPresented = true
-                    status = "Review Arke settings change"
+                    status = L("Review Arke settings change")
                 } else {
                     run(pending.arguments, label: pending.label)
                 }
             } catch {
-                busy = false; status = "Could not check Arke settings"
+                busy = false; status = L("Could not check Arke settings")
                 self.error = error.localizedDescription
             }
         }
@@ -1836,10 +1837,10 @@ final class LauncherModel: ObservableObject {
         guard let pending = pendingArkeSettingsChange else { return }
         pendingArkeSettingsChange = nil
         guard continueChange, pending.context == arkeLaunchContext else {
-            status = "Ready to play"
+            status = L("Ready to play")
             return
         }
-        busy = true; status = "Saving Arke settings choice…"
+        busy = true; status = L("Saving Arke settings choice…")
         Task {
             do {
                 struct Reply: Decodable { let required: Bool }
@@ -1849,7 +1850,7 @@ final class LauncherModel: ObservableObject {
                 guard pending.context == arkeLaunchContext else { return }
                 run(pending.arguments, label: pending.label)
             } catch {
-                busy = false; status = "Could not save Arke settings choice"
+                busy = false; status = L("Could not save Arke settings choice")
                 self.error = error.localizedDescription
             }
         }
@@ -1857,24 +1858,24 @@ final class LauncherModel: ObservableObject {
 
     func setMetal3Fallback(_ enabled: Bool) {
         guard canOperate, supportedRuntime else { return }
-        changeArkeSetting(["metal3-setting", "--enabled", enabled ? "on" : "off"], label: "Saving Metal 3 fallback")
+        changeArkeSetting(["metal3-setting", "--enabled", enabled ? "on" : "off"], label: L("Saving Metal 3 fallback"))
     }
     /// lane: "fex" (FEX's Mullion and VKD3D), "mullion" (Rosetta's Mullion) or "gptk" (GPTK 4 and 3)
     func setDLSSQuality(_ quality: String, lane: String) {
         guard canOperate, ["ultra_performance", "performance", "balanced", "quality"].contains(quality) else { return }
-        changeArkeSetting(["fex-dlss-quality", "--quality", quality, "--lane", lane], label: "Saving DLSS quality")
+        changeArkeSetting(["fex-dlss-quality", "--quality", quality, "--lane", lane], label: L("Saving DLSS quality"))
     }
     func setMetalFXSharpness(_ sharpness: String, lane: String) {
         guard canOperate, ["auto", "0", "10", "15", "25"].contains(sharpness) else { return }
-        changeArkeSetting(["fex-metalfx-setting", "--sharpness", sharpness, "--lane", lane], label: "Saving MetalFX sharpening")
+        changeArkeSetting(["fex-metalfx-setting", "--sharpness", sharpness, "--lane", lane], label: L("Saving MetalFX sharpening"))
     }
     func setFEXMetalFXScale(_ scale: String) {
         guard canOperate, engine == Self.fexEngineID, ["off", "1.5", "1.75", "2"].contains(scale) else { return }
-        changeArkeSetting(["fex-metalfx-setting", "--scale", scale], label: "Saving MetalFX scale")
+        changeArkeSetting(["fex-metalfx-setting", "--scale", scale], label: L("Saving MetalFX scale"))
     }
     func setFEXRayTracing(_ enabled: Bool) {
         guard canOperate, engine == Self.fexEngineID, ["fex-mullion", "fex-vkd3d"].contains(graphicsBackend) else { return }
-        changeArkeSetting(["fex-feature-setting", "--feature", "rtx", "--enabled", enabled ? "on" : "off"], label: "Saving FEX ray tracing")
+        changeArkeSetting(["fex-feature-setting", "--feature", "rtx", "--enabled", enabled ? "on" : "off"], label: L("Saving FEX ray tracing"))
     }
     func setFEXDLSS(_ enabled: Bool) {
         guard canOperate, engine == Self.fexEngineID, ["fex-mullion", "fex-vkd3d"].contains(graphicsBackend) else { return }
@@ -1955,7 +1956,7 @@ final class LauncherModel: ObservableObject {
     }
     func createProfile(name: String) {
         guard canOperate else { return }
-        busy = true; status = "Creating profile"
+        busy = true; status = L("Creating profile")
         Task {
             do {
                 let profile = try await request(["profile-create", "--name", name], as: GameProfile.self)
@@ -2024,7 +2025,7 @@ final class LauncherModel: ObservableObject {
         let response = alert.runModal()
         if response == .alertThirdButtonReturn { removeProfile(); return }
         guard response == .alertFirstButtonReturn else { return }
-        busy = true; status = "Deleting profile"
+        busy = true; status = L("Deleting profile")
         Task {
             do {
                 var arguments = ["--profile", identifier, "profile-delete"]
@@ -2079,7 +2080,7 @@ final class LauncherModel: ObservableObject {
         alert.addButton(withTitle: "Archive profile")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        busy = true; status = "Removing profile"
+        busy = true; status = L("Removing profile")
         Task {
             do {
                 let removed = try await request(["profile-remove"], as: RemovedProfile.self)
@@ -2127,6 +2128,7 @@ final class LauncherModel: ObservableObject {
         selectedPath = ""
         notificationInbox.selectAccount(nil, workspace: sourceFolder)
         discordPresence.reset()
+        AppLanguageSettings.shared.reset()
         run(["reset-launcher"], label: "Resetting launcher settings")
         // First-run setup is where a reset launcher belongs.
         onboardingPresented = true

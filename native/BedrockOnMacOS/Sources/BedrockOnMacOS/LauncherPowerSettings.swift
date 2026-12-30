@@ -51,7 +51,7 @@ struct PowerSettingsRows: View {
     var body: some View {
         HStack(alignment: .center, spacing: 20) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("Battery saver").font(.system(size: 12, weight: .semibold))
+                TText("Battery saver").font(.system(size: 12, weight: .semibold))
                 LauncherNote("Caps games to save battery and reduce heat. Applies on the next launch.")
             }.frame(maxWidth: .infinity, alignment: .leading)
             LauncherMenu(title: "", value: settings.batterySaver.title) {
@@ -62,7 +62,7 @@ struct PowerSettingsRows: View {
                 .accessibilityLabel("Battery saver")
         }
         HStack(alignment: .center, spacing: 20) {
-            Text("Battery saver limit").font(.system(size: 12, weight: .semibold))
+            TText("Battery saver limit").font(.system(size: 12, weight: .semibold))
             Spacer(minLength: 0)
             LauncherMenu(title: "", value: "\(settings.batterySaverFPS) FPS") {
                 ForEach(LauncherPowerSettings.limits, id: \.self) { fps in

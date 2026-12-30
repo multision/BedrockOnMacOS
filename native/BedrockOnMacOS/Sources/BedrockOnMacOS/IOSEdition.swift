@@ -412,7 +412,7 @@ struct IOSEditionPanel: View {
             HStack(spacing: 8) {
                 LauncherNote("Already have a decrypted copy?")
                 Spacer(minLength: 4)
-                Button { ios.importIPA() } label: { Text("IMPORT IPA") }
+                Button { ios.importIPA() } label: { TText("IMPORT IPA") }
                     .buttonStyle(LauncherButtonStyle()).disabled(ios.busy)
             }
         }
@@ -514,7 +514,7 @@ struct IOSEditionPanel: View {
         VStack(alignment: .leading, spacing: 12) {
             LauncherNote("Downloads the newest Minecraft for iOS your Apple Account owns, decrypts it on this Mac, checks every part and adds it to your library as a build.")
             HStack(spacing: 12) {
-                Text("APP STORE COUNTRY").font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
+                TText("APP STORE COUNTRY").font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
                 Spacer(minLength: 8)
                 LauncherMenu(title: "", value: ios.storeFront, compact: true) {
                     ForEach(Array(Set(IOSEditionModel.storeFronts + [ios.storeFront])).sorted(), id: \.self) { code in

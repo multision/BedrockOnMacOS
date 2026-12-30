@@ -33,15 +33,15 @@ struct GPTKCompatibilityView: View {
         }
         .sheet(isPresented: $showingLicense) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Install GPTK 3").font(.title2.bold())
-                Text("Read Apple’s license before downloading. GPTK is licensed for non-commercial game development, testing and evaluation on Apple-branded systems.")
+                TText("Install GPTK 3").font(.title2.bold())
+                TText("Read Apple’s license before downloading. GPTK is licensed for non-commercial game development, testing and evaluation on Apple-branded systems.")
                     .font(.callout)
                 GPTKLicensePDF(url: licenseURL).frame(maxWidth: .infinity, maxHeight: .infinity)
                 Toggle("I have read and agree to Apple’s GPTK license", isOn: $agreed).toggleStyle(.checkbox)
                 HStack {
                     Button("Cancel") { showingLicense = false; choosingImage = false }.keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button(choosingImage ? "Agree & choose image" : "Agree & install GPTK 3") {
+                    Button(L(choosingImage ? "Agree & choose image" : "Agree & install GPTK 3")) {
                         showingLicense = false
                         if choosingImage { model.installGPTK3FromImage() } else { model.installGPTK3() }
                         choosingImage = false

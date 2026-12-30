@@ -132,6 +132,9 @@ staging = Path(staging_workspace.name)
 bundle = staging / output.name / 'Contents'
 (bundle / 'MacOS').mkdir(parents=True, exist_ok=True)
 (bundle / 'Resources').mkdir(exist_ok=True)
+# the launcher's localizations (Language.swift): macOS reads <lang>.lproj from Contents/Resources
+for localization in sorted((ROOT / 'native/BedrockOnMacOS/Sources/BedrockOnMacOS/Resources/localizations').glob('*.lproj')):
+    shutil.copytree(localization, bundle / 'Resources' / localization.name, dirs_exist_ok=True)
 (bundle / 'Resources/build-input-sha256.json').write_text(json.dumps(build_inputs(ROOT), indent=2) + '\n')
 shutil.copy2(products / 'BedrockOnMacOS', bundle / 'MacOS/BedrockOnMacOS')
 shutil.copy2(products / 'BedrockCredentials', bundle / 'MacOS/BedrockCredentials')
@@ -152,7 +155,7 @@ if not compiled_icon.is_file() or not (bundle / 'Resources/Assets.car').is_file(
 # Retain the filename consumed by game-host and direct-launch bundles.
 shutil.copy2(compiled_icon, bundle / 'Resources/BedrockOnMacOS.icns')
 sign_keychain_client(bundle / 'MacOS/BedrockCredentials')
-info = {'CFBundleIdentifier': 'dev.bedrockonmacos.launcher', 'CFBundleName': 'Blockintosh',
+info = {'CFBundleIdentifier': 'dev.bedrockonmacos.launcher', 'CFBundleDevelopmentRegion': 'en', 'CFBundleName': 'Blockintosh',
         'CFBundleDisplayName': 'Blockintosh', 'CFBundleExecutable': 'BedrockOnMacOS',
         'CFBundlePackageType': 'APPL', 'CFBundleIconFile': 'BedrockOnMacOS.icns', 'CFBundleShortVersionString': release['version'],
         'CFBundleVersion': release['build'], 'BlockintoshReleaseChannel': 'development' if args.development else release['channel'],

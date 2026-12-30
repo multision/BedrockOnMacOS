@@ -32,7 +32,7 @@ struct BedrockJoinServerSheet: View {
             HStack(spacing: 14) {
                 LauncherAssetImage(.minecraftBlock).frame(width: 42, height: 42)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Join Server").font(.system(size: 21, weight: .bold)).tracking(-0.3)
+                    TText("Join Server").font(.system(size: 21, weight: .bold)).tracking(-0.3)
                     LauncherNote("Minecraft " + (model.selectedBuild?.version ?? "") + " starts and joins the server once it's in.")
                 }
             }
@@ -85,7 +85,7 @@ struct BedrockJoinServerSheet: View {
                 HStack(spacing: 4) {
                     Text(entry.address ?? "")
                     if let played = entry.lastPlayed {
-                        Text("·")
+                        TText("·")
                         Text(Date(timeIntervalSince1970: TimeInterval(played)), format: .relative(presentation: .named))
                     }
                 }.font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).lineLimit(1)

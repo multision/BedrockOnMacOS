@@ -84,7 +84,7 @@ struct ClassicDashboard: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text("Minecraft: Bedrock Edition").font(.system(size: 42, weight: .bold)).tracking(-0.9)
+            TText("Minecraft: Bedrock Edition").font(.system(size: 42, weight: .bold)).tracking(-0.9)
                 .foregroundStyle(LauncherTheme.text).lineLimit(1).minimumScaleFactor(0.75)
                 .shadow(color: LauncherTheme.textShadow, radius: 3, y: 1)
             HStack(spacing: 18) {
@@ -94,13 +94,13 @@ struct ClassicDashboard: View {
                     // waiting on the launch: Play becomes a red Cancel
                     LaunchCancelButton(cancelling: model.cancellingLaunch(nil), status: model.status, action: model.cancelLaunch)
                 } else if model.busy && !model.running {
-                    LauncherLoadingButton(title: model.closingGame(nil) ? "CLOSING…" : model.status.hasPrefix("Starting") ? "STARTING" : "PREPARING", symbol: "play.fill")
+                    LauncherLoadingButton(title: model.closingGame(nil) ? L("CLOSING…") : model.status.hasPrefix(L("Starting Minecraft")) || model.status.hasPrefix(L("Starting The Editor")) ? L("STARTING") : L("PREPARING"), symbol: "play.fill")
                 } else if model.running {
                     // The game is open: Play becomes Stop (Cmd+Opt+Q), in red
                     Button(action: model.quitGame) {
                         HStack(spacing: 10) {
                             Image(systemName: "stop.circle.fill").font(.system(size: 13))
-                            Text("STOP")
+                            TText("STOP")
                         }.padding(.vertical, 3)
                     }.buttonStyle(MintButtonStyle(stop: true))
                         .help("Stop Minecraft now (Cmd+Opt+Q)")
@@ -108,10 +108,10 @@ struct ClassicDashboard: View {
                     Button(action: model.play) {
                         HStack(spacing: 10) {
                             Image(systemName: "play.circle.fill").font(.system(size: 13))
-                            Text(model.busy ? "WORKING" : "PLAY")
+                            Text(L(model.busy ? "WORKING" : "PLAY"))
                         }.padding(.vertical, 3)
                     }.buttonStyle(MintButtonStyle()).disabled(!model.canOperate || model.selectedProfile == nil || model.selectedBuild == nil)
-                        .help(model.selectedBuild == nil ? "Install a Minecraft build to play" : "Launch the selected Minecraft build")
+                        .help(L(model.selectedBuild == nil ? "Install a Minecraft build to play" : "Launch the selected Minecraft build"))
                 }
                 // The Editor is a Windows Bedrock tool: not offered for an iOS edition build.
                 if model.selectedBuild?.edition != "ios" {
@@ -127,7 +127,7 @@ struct ClassicDashboard: View {
                 }.buttonStyle(LauncherIconButtonStyle())
                     .disabled(!model.canOperate || model.selectedProfile == nil || model.selectedBuild == nil)
                     .accessibilityLabel("The Editor")
-                    .help(model.selectedBuild == nil ? "Install a Minecraft build to use The Editor" : "Launch The Editor with the selected Minecraft build")
+                    .help(L(model.selectedBuild == nil ? "Install a Minecraft build to use The Editor" : "Launch The Editor with the selected Minecraft build"))
                 }
                 stat("SELECTED BUILD", value: model.selectedBuild?.version ?? "NOT INSTALLED", symbol: "clock.arrow.circlepath")
                 stat("SAVED WORLDS", value: "\(model.worlds.count) WORLDS", symbol: "hourglass")
@@ -183,8 +183,8 @@ struct ClassicDashboard: View {
                     .background(LauncherTheme.surface, in: RoundedRectangle(cornerRadius: 16))
                 Button { navigate(.worlds) } label: {
                     VStack(spacing: 4) {
-                        Text("VIEW ALL WORLDS").font(.system(size: 7, weight: .bold)).tracking(0.7)
-                        Text("Worlds saved · past 7 days").font(.system(size: 7))
+                        TText("VIEW ALL WORLDS").font(.system(size: 7, weight: .bold)).tracking(0.7)
+                        TText("Worlds saved · past 7 days").font(.system(size: 7))
                     }.foregroundStyle(LauncherTheme.muted).frame(maxWidth: .infinity).frame(height: 47)
                         .background(LauncherTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                 }.buttonStyle(.plain)
@@ -215,12 +215,12 @@ struct ClassicDashboard: View {
                     if model.installed.isEmpty {
                         VStack(spacing: 8) {
                             Image(systemName: "arrow.down.circle").font(.system(size: 22))
-                            Text("No installed builds").font(.system(size: 9))
+                            TText("No installed builds").font(.system(size: 9))
                         }.foregroundStyle(LauncherTheme.muted).frame(maxWidth: .infinity).frame(height: 81)
                     }
                 }
                 Button { navigate(.builds) } label: {
-                    Text("VIEW BUILDS").font(.system(size: 7, weight: .bold)).tracking(0.7)
+                    TText("VIEW BUILDS").font(.system(size: 7, weight: .bold)).tracking(0.7)
                         .foregroundStyle(LauncherTheme.muted).frame(maxWidth: .infinity).frame(height: 47)
                         .background(LauncherTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                 }.buttonStyle(.plain)
@@ -237,7 +237,7 @@ struct ClassicDashboard: View {
                             WorldArtwork(path: world.path).frame(width: 36, height: 36).clipShape(RoundedRectangle(cornerRadius: 10))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(world.name).font(.system(size: 9, weight: .semibold)).foregroundStyle(LauncherTheme.text.opacity(0.8)).lineLimit(1)
-                                Text("World saved").font(.system(size: 7)).foregroundStyle(LauncherTheme.muted)
+                                TText("World saved").font(.system(size: 7)).foregroundStyle(LauncherTheme.muted)
                             }
                             Spacer(minLength: 0)
                             Text(Date(timeIntervalSince1970: world.modified), style: .relative)
@@ -247,9 +247,9 @@ struct ClassicDashboard: View {
                 }
                 if recentWorlds.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Your next adventure starts here").font(.system(size: 13, weight: .bold)).foregroundStyle(LauncherTheme.text)
-                        Text("Launch Minecraft to see your recent activity.").font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
-                        Button(model.selectedBuild == nil ? "VIEW BUILDS" : "PLAY MINECRAFT") {
+                        TText("Your next adventure starts here").font(.system(size: 13, weight: .bold)).foregroundStyle(LauncherTheme.text)
+                        TText("Launch Minecraft to see your recent activity.").font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
+                        Button(L(model.selectedBuild == nil ? "VIEW BUILDS" : "PLAY MINECRAFT")) {
                             if model.selectedBuild == nil { navigate(.builds) } else { model.play() }
                         }.buttonStyle(MintButtonStyle()).disabled(!model.canOperate)
                     }.padding(15).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -318,7 +318,7 @@ struct XboxFriendsPanel: View {
                         .padding(.horizontal, 2)
                 }
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("SELECTED PROFILE").font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
+                    TText("SELECTED PROFILE").font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
                     LauncherMenu(title: "", value: model.selectedProfileName, compact: true) {
                         ForEach(model.profiles) { profile in LauncherMenuOption(profile.name, selected: model.selectedProfileID == profile.id) { model.switchProfile(profile.id) } }
                     }.disabled(!model.canOperate)

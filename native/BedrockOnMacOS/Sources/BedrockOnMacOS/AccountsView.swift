@@ -10,7 +10,7 @@ struct AccountsPage: View {
                               ? "One Microsoft sign-in · Store licensing + Xbox online play"
                               : "Xbox online play · Microsoft Store licensing") {
             Button { model.signInXbox() } label: {
-                Label(model.unifiedSignInEnabled ? "ADD MICROSOFT ACCOUNT" : "ADD XBOX ACCOUNT",
+                Label(L(model.unifiedSignInEnabled ? "ADD MICROSOFT ACCOUNT" : "ADD XBOX ACCOUNT"),
                       systemImage: "plus.circle.fill")
             }
                 .buttonStyle(MintButtonStyle()).disabled(!model.canOperate)
@@ -65,7 +65,7 @@ struct AccountsPage: View {
                                     LauncherNote("Store access for " + model.selectedProfileName + " uses the same Microsoft sign-in as Xbox. Use Add Microsoft Account above to connect or refresh it.")
                                 } else {
                                     LauncherNote("Store access for " + model.selectedProfileName + " only. Xbox sign-in is managed separately above.")
-                                    Button(model.store.saved ? "REFRESH STORE SIGN-IN" : "SIGN IN TO MICROSOFT STORE") {
+                                    Button(L(model.store.saved ? "REFRESH STORE SIGN-IN" : "SIGN IN TO MICROSOFT STORE")) {
                                         model.signInStore(profile: model.selectedProfileID)
                                     }.buttonStyle(MintButtonStyle()).disabled(!model.canOperate)
                                 }
@@ -83,11 +83,11 @@ struct AccountsPage: View {
                 PlayerPortrait(name: account.name, imagePath: account.avatarPath, size: 54, online: account.linked)
                 Spacer()
                 Menu {
-                    Button(model.unifiedSignInEnabled ? "Refresh Microsoft sign-in" : "Refresh Xbox sign-in") {
+                    Button(L(model.unifiedSignInEnabled ? "Refresh Microsoft sign-in" : "Refresh Xbox sign-in")) {
                         model.signInXbox(account: account.id)
                     }.disabled(!model.canOperate)
                     Button("Refresh gamerpic") { Task { await model.refreshAccountPictures(force: true, accountID: account.id) } }
-                    Button(model.unifiedSignInEnabled ? "Remove Microsoft account" : "Remove Xbox account", role: .destructive) {
+                    Button(L(model.unifiedSignInEnabled ? "Remove Microsoft account" : "Remove Xbox account"), role: .destructive) {
                         model.removeXboxAccount(account.id)
                     }.disabled(!model.canOperate)
                 } label: { Image(systemName: "ellipsis").frame(width: 20, height: 24) }
@@ -104,7 +104,7 @@ struct AccountsPage: View {
                     Button("SIGN IN AGAIN") { model.signInXbox(account: account.id) }
                         .buttonStyle(MintButtonStyle()).disabled(!model.canOperate)
                 } else {
-                    Button(account.id == model.globalAccountID ? "SELECTED" : "SELECT ACCOUNT") { model.selectAccount(account.id) }
+                    Button(L(account.id == model.globalAccountID ? "SELECTED" : "SELECT ACCOUNT")) { model.selectAccount(account.id) }
                         .buttonStyle(MintButtonStyle()).disabled(!model.canOperate)
                 }
                 Spacer(minLength: 0)
@@ -127,7 +127,7 @@ struct AccountsPage: View {
                     } else {
                         Button("Sign in again") { java.signIn() }.disabled(java.signingIn)
                     }
-                    Button(account.local ? "Remove local profile" : "Sign out of Java Edition", role: .destructive) {
+                    Button(L(account.local ? "Remove local profile" : "Sign out of Java Edition"), role: .destructive) {
                         Task {
                             if account.local { await java.deleteLocalProfile(account) }
                             else { await java.signOut(account) }
@@ -142,7 +142,7 @@ struct AccountsPage: View {
                   : "JAVA EDITION" + (account.gamertag.map { " · XBOX: " + $0.uppercased() } ?? ""))
                 .font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
             HStack {
-                Button(selected ? "SELECTED" : "USE FOR JAVA EDITION") { Task { await java.selectAccount(account) } }
+                Button(L(selected ? "SELECTED" : "USE FOR JAVA EDITION")) { Task { await java.selectAccount(account) } }
                     .buttonStyle(MintButtonStyle()).disabled(selected)
                 Spacer(minLength: 0)
             }.padding(.top, 8)

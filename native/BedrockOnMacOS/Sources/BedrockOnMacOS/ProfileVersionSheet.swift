@@ -24,7 +24,7 @@ struct ProfileVersionSheet: View {
             HStack(spacing: 14) {
                 LauncherAssetImage(.minecraftBlock).frame(width: 42, height: 42)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Update or change version").font(.system(size: 21, weight: .bold)).tracking(-0.3)
+                    TText("Update or change version").font(.system(size: 21, weight: .bold)).tracking(-0.3)
                     LauncherNote(model.selectedProfileName + " · Minecraft " + editionName)
                 }
             }
@@ -73,7 +73,7 @@ struct ProfileVersionSheet: View {
             HStack(spacing: 12) {
                 Button("CANCEL") { dismiss() }.buttonStyle(LauncherButtonStyle()).keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(chosenBuild == nil ? "INSTALL & USE VERSION" : "USE VERSION") {
+                Button(L(chosenBuild == nil ? "INSTALL & USE VERSION" : "USE VERSION")) {
                     if let chosenBuild { model.changeVersion(to: chosenBuild) }
                     else {
                         let version = choice.hasPrefix("catalogue:") ? String(choice.dropFirst("catalogue:".count)) : "latest"

@@ -146,6 +146,12 @@ enum SettingsHelp {
     Turn it on only if you see the freeze. It doesn’t apply to the Dungeons games.
     """
 
+    static let language = """
+    General settings → Language has a master switch and two settings. Translation is off by default: off, the launcher is exactly what it was before — your Mac's language, nothing applied, nothing fetched. On, the App language applies to the whole app — window, menu bar and dialogs — strictly using the translations the launcher ships; nothing is downloaded. The menu starts with English, which applies English; picking a language relaunches the launcher at once, and it opens on the Bedrock play screen in that language. There is no Follow System.
+
+    Game language is the language games start in, for every game launched from here. Games render only the languages they ship: the menu's IN MINECRAFT section lists the ones Minecraft, Dungeons and Legends carry, a language outside that section is marked not in Minecraft and stays on the game's default (usually English), the same as on Windows. Minecraft keeps its own in-game language setting, which wins once you change it there.
+    """
+
     static let gamingServices = """
     Some Minecraft builds stop at launch because they ask for a newer Gaming Services than Blockintosh provides. With this on, Blockintosh starts that build once more, telling it the newer version is there.
 

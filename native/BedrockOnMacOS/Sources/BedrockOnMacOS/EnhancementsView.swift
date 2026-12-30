@@ -292,7 +292,7 @@ struct EnhancementsView: View {
         .onChange(of: context) { snapshot = nil; removing = nil; pack = ""; fog = 1; emissivity = 1; roughness = 1; leviVersions = nil; leviChoice = nil; dllClients = nil }
         .confirmationDialog("Switch LeviLamina to \(switchingLevi ?? "")?", isPresented: Binding(get: { switchingLevi != nil }, set: { if !$0 { switchingLevi = nil } })) {
             if let version = switchingLevi {
-                Button(leviIsNewer(version) ? "Upgrade" : "Downgrade") { installLevi(version, replace: true) }
+                Button(L(leviIsNewer(version) ? "Upgrade" : "Downgrade")) { installLevi(version, replace: true) }
             }
         } message: {
             Text("LeviLamina \(switchingLevi ?? "") replaces \(selected?.version ?? "the installed version") on this build. Your mods, their settings and LeviLamina’s config are kept; a mod made for another LeviLamina version may need its own update.")
@@ -312,7 +312,7 @@ struct EnhancementsView: View {
             Button("Choose another file…") { chooseModFile() }
             Button("Get mods") { NSWorkspace.shared.open(URL(string: "https://levimc.org/mods/")!) }
         } message: {
-            Text("Mods found in your Downloads folder, newest first. Blockintosh unzips the mod into this build’s mods folder; it loads the next time you play.")
+            TText("Mods found in your Downloads folder, newest first. Blockintosh unzips the mod into this build’s mods folder; it loads the next time you play.")
         }
         .confirmationDialog("Remove \(removingMod?.name ?? "mod")?", isPresented: Binding(get: { removingMod != nil }, set: { if !$0 { removingMod = nil } })) {
             if let removingMod {
@@ -321,15 +321,15 @@ struct EnhancementsView: View {
                     model.run(["enhancement-mod-remove", "--game-dir", model.selectedPath, "--folder", removingMod.folder], label: "Removing " + removingMod.name)
                 }
             }
-        } message: { Text("Its settings stay in the profile’s LeviLamina config folder.") }
+        } message: { TText("Its settings stay in the profile’s LeviLamina config folder.") }
         .confirmationDialog("Remove \(removingDLL?.file ?? "DLL")?", isPresented: Binding(get: { removingDLL != nil }, set: { if !$0 { removingDLL = nil } })) {
             if let removingDLL {
                 Button("Remove", role: .destructive) {
                     dllOperation(["enhancement-dll-remove", "--dll", removingDLL.file], title: "Removing DLL")
                 }
             }
-        } message: { Text("It stops loading into Minecraft from the next launch. The original file you chose is not touched.") }
-        .confirmationDialog(replacingPreset ? "Change the BetterRTX preset" : "Install a BetterRTX preset", isPresented: $choosingPreset) {
+        } message: { TText("It stops loading into Minecraft from the next launch. The original file you chose is not touched.") }
+        .confirmationDialog(L(replacingPreset ? "Change the BetterRTX preset" : "Install a BetterRTX preset"), isPresented: $choosingPreset) {
             ForEach(presets, id: \.self) { url in
                 Button(url.deletingPathExtension().lastPathComponent) { change("betterrtx", source: url) }
             }
@@ -647,7 +647,7 @@ struct EnhancementsView: View {
             } else if model.selectedBuild != nil, message == nil {
                 VStack(alignment: .leading, spacing: 12) {
                     LauncherLoadingButton(title: "CHECKING", symbol: "magnifyingglass")
-                    Text("Checking this profile’s installation…").font(.system(size: 11))
+                    TText("Checking this profile’s installation…").font(.system(size: 11))
                         .foregroundStyle(LauncherTheme.muted)
                     HStack(spacing: 8) {
                         RoundedRectangle(cornerRadius: LauncherLook.radius(LauncherLook.capsule, 3)).fill(LauncherTheme.text.opacity(0.06)).frame(width: 94, height: 8)
@@ -688,7 +688,7 @@ struct EnhancementsView: View {
                     dllOperation(["enhancement-dll-setting", "--enabled", injection.enabled ? "off" : "on"],
                                  title: injection.enabled ? "Disabling" : "Enabling")
                 } label: {
-                    Label(injection.enabled ? "DISABLE" : "ENABLE", systemImage: injection.enabled ? "pause.circle" : "play.circle")
+                    Label(L(injection.enabled ? "DISABLE" : "ENABLE"), systemImage: injection.enabled ? "pause.circle" : "play.circle")
                         .fixedSize(horizontal: true, vertical: false)
                 }.buttonStyle(LauncherButtonStyle(fillWidth: true)).disabled(!canChange || injection.dlls.isEmpty)
             }
@@ -702,7 +702,7 @@ struct EnhancementsView: View {
             LauncherNote("DLL injection is off: this build launches without these DLLs. They stay in the list.")
         }
         HStack(alignment: .center, spacing: 20) {
-            Text("Load after start").font(.system(size: 12, weight: .semibold))
+            TText("Load after start").font(.system(size: 12, weight: .semibold))
             Spacer(minLength: 0)
             LauncherMenu(title: "", value: injection.delaySeconds == 0 ? "Immediately" : "\(injection.delaySeconds) seconds") {
                 ForEach([0, 5, 10, 20, 30, 60], id: \.self) { delay in
@@ -730,7 +730,7 @@ struct EnhancementsView: View {
                         } label: {
                             Image(systemName: dll.enabled ? "checkmark.circle.fill" : "circle").font(.system(size: 12))
                                 .foregroundStyle(dll.enabled ? LauncherTheme.mint : LauncherTheme.muted)
-                        }.buttonStyle(.plain).help(dll.enabled ? "Loads at launch. Click to skip it." : "Skipped. Click to load it at launch.")
+                        }.buttonStyle(.plain).help(L(dll.enabled ? "Loads at launch. Click to skip it." : "Skipped. Click to load it at launch."))
                             .accessibilityLabel((dll.enabled ? "Skip " : "Load ") + dll.file)
                         Text("\(index + 1)").font(.system(size: 10, design: .monospaced)).foregroundStyle(LauncherTheme.muted)
                         VStack(alignment: .leading, spacing: 1) {
@@ -810,7 +810,7 @@ struct EnhancementsView: View {
     private func toggleButton(_ item: EnhancementSnapshot.Item, fillWidth: Bool = false) -> some View {
         let enabled = item.enabled ?? true
         return Button { setEnabled(item, !enabled) } label: {
-            Label(enabled ? "DISABLE" : "ENABLE", systemImage: enabled ? "pause.circle" : "play.circle")
+            Label(L(enabled ? "DISABLE" : "ENABLE"), systemImage: enabled ? "pause.circle" : "play.circle")
                 .fixedSize(horizontal: fillWidth, vertical: false)
         }.buttonStyle(LauncherButtonStyle(fillWidth: fillWidth)).disabled(!canChange)
     }

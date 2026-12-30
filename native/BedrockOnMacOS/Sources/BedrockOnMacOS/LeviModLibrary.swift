@@ -189,7 +189,7 @@ struct LeviModLibrary: View {
             Button { install(mod) } label: { Label("INSTALL", systemImage: "arrow.down.circle.fill").frame(height: Self.labelHeight) }
                 .buttonStyle(MintButtonStyle()).disabled(!canChange)
         } else {
-            Text("NOT FOR THIS BUILD").font(.system(size: 9, weight: .heavy)).tracking(0.8)
+            TText("NOT FOR THIS BUILD").font(.system(size: 9, weight: .heavy)).tracking(0.8)
                 .foregroundStyle(LauncherTheme.muted).padding(.horizontal, 6).frame(height: 38)
         }
     }

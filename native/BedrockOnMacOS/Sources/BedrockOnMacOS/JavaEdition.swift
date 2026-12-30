@@ -494,7 +494,7 @@ final class JavaEditionModel: ObservableObject {
         else if let project { arguments = ["java-modpack-install", "--project", project] + (version.map { ["--version", $0] } ?? []) }
         else { return nil }
         if let name, !name.isEmpty { arguments += ["--name", name] }
-        operation = "Installing"
+        operation = L("Installing")
         error = nil; stepMessage = nil
         launcher?.appendLog("\n› Installing a modpack\n")
         var made: String?
@@ -530,7 +530,7 @@ final class JavaEditionModel: ObservableObject {
 
     func install(_ instance: JavaInstance) {
         guard !busy else { return }
-        operation = "Installing"
+        operation = L("Installing")
         error = nil
         launcher?.appendLog("\n› Installing " + instance.name + " (Minecraft " + instance.game + ")\n")
         Task {
@@ -560,7 +560,7 @@ final class JavaEditionModel: ObservableObject {
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
-        operation = "Starting"
+        operation = L("Starting")
         error = nil
         launcher?.appendLog("\n› Playing " + instance.name + " (Minecraft " + instance.game + ")"
                             + (server.map { ", joining " + $0 } ?? "") + (world.map { ", opening " + $0 } ?? "") + "\n")
@@ -570,9 +570,9 @@ final class JavaEditionModel: ObservableObject {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(2))
                     await refresh()
-                    if running && !cancellingLaunch { operation = "Playing"; progress = nil }
+                    if running && !cancellingLaunch { operation = L("Playing"); progress = nil }
                     // the game has quit; the launch runs its post-exit command before it ends
-                    if !running && operation == "Playing" { operation = "Closing" }
+                    if !running && operation == L("Playing") { operation = L("Closing") }
                 }
             }
             _ = await stream(["java-play", "--instance", instance.id] + (server.map { ["--server", $0] } ?? [])
@@ -595,7 +595,7 @@ final class JavaEditionModel: ObservableObject {
     func cancelLaunch() {
         guard canCancelLaunch else { return }
         cancellingLaunch = true
-        operation = "Cancelling"
+        operation = L("Cancelling")
         launcher?.appendLog("Cancelling the launch…\n")
         process?.interrupt()
     }
@@ -934,10 +934,10 @@ struct JavaPlayPage: View {
         } else if java.running {
             // The game is open: Play becomes Stop, red whatever the theme, as the other games' are
             Button { java.stop() } label: {
-                Text("STOP").frame(width: 236, height: 52)
+                TText("STOP").frame(width: 236, height: 52)
             }.buttonStyle(PlayButtonStyle(stop: true)).help("Quit Minecraft (it saves first)")
         } else if java.instances.isEmpty {
-            Button { navigate(.builds) } label: { Text("NEW INSTALLATION").frame(width: 236, height: 52) }
+            Button { navigate(.builds) } label: { TText("NEW INSTALLATION").frame(width: 236, height: 52) }
                 .buttonStyle(PlayButtonStyle())
         } else {
             Button { if let instance = java.selectedInstance { java.play(instance) } } label: {
@@ -967,7 +967,7 @@ struct JavaPlayPage: View {
             HStack(spacing: 10) {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(account.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    Text(account.local ? "Local profile" : "Java Edition")
+                    Text(L(account.local ? "Local profile" : "Java Edition"))
                         .font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).lineLimit(1)
                 }
                 // a local profile wears its own skin file; its offline UUID has no face to fetch
@@ -1071,7 +1071,7 @@ struct JavaInstallationsPage: View {
                 Button("Create Shortcut…") { java.createShortcut(instance) }
                 Button("Download game files") { java.install(instance) }.disabled(java.busy)
                 Divider()
-                Button(instance.linked == nil ? "Delete…" : "Remove from Blockintosh…", role: .destructive) { Task { await java.delete(instance) } }
+                Button(L(instance.linked == nil ? "Delete…" : "Remove from Blockintosh…"), role: .destructive) { Task { await java.delete(instance) } }
                     .disabled(java.status?.running?.instance == instance.id)
             } label: { Image(systemName: "ellipsis").frame(width: 20, height: 24) }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
@@ -1132,7 +1132,7 @@ struct JavaInstanceSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(instance == nil ? "New installation" : "Edit installation").font(.system(size: 18, weight: .bold))
+                Text(L(instance == nil ? "New installation" : "Edit installation")).font(.system(size: 18, weight: .bold))
                 Spacer()
                 if instance == nil {
                     HStack(spacing: 6) {
@@ -1198,7 +1198,7 @@ struct JavaInstanceSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                 LauncherPanel(title: "INSTALLATION") {
-                    Text("Name").font(.system(size: 12, weight: .semibold))
+                    TText("Name").font(.system(size: 12, weight: .semibold))
                     LauncherField(placeholder: "Installation name", text: $name)
                     LauncherMenu(title: "Minecraft version", value: game.isEmpty ? "Loading versions…" : game) {
                         ForEach(java.versions) { version in
@@ -1210,7 +1210,7 @@ struct JavaInstanceSheet: View {
                         LauncherToggle(title: "Old betas and alphas", isOn: $old)
                     }
                     LauncherDivider()
-                    Text("Mod loader").font(.system(size: 12, weight: .semibold))
+                    TText("Mod loader").font(.system(size: 12, weight: .semibold))
                     HStack(spacing: 6) {
                         ForEach(JavaLoaders.all, id: \.self) { item in
                             LauncherChoice(title: item == "vanilla" ? "Vanilla" : JavaLoaders.name(item), selected: loader == item) { loader = item }
@@ -1300,7 +1300,7 @@ struct JavaInstanceSheet: View {
                     if customSize {
                         HStack {
                             LauncherField(placeholder: "Width", text: $width).frame(width: 100)
-                            Text("×")
+                            TText("×")
                             LauncherField(placeholder: "Height", text: $height).frame(width: 100)
                         }
                     }
@@ -1310,7 +1310,7 @@ struct JavaInstanceSheet: View {
                             LauncherMenuOption(item.name + (item.local ? " (local)" : ""), selected: account == item.id) { account = item.id }
                         }
                     }
-                    Text("Java arguments").font(.system(size: 12, weight: .semibold))
+                    TText("Java arguments").font(.system(size: 12, weight: .semibold))
                     LauncherField(placeholder: "-XX:+UseG1GC …", text: $jvmArguments)
                     }
                 }
@@ -1708,7 +1708,7 @@ struct JavaAccountsPanel: View {
                 if let current = java.accounts.current {
                     LauncherDetail(title: "Playing Java as", value: current.name)
                 }
-                Button(java.accounts.accounts.isEmpty ? "SIGN IN TO JAVA EDITION" : "ADD JAVA ACCOUNT") { java.signIn() }
+                Button(L(java.accounts.accounts.isEmpty ? "SIGN IN TO JAVA EDITION" : "ADD JAVA ACCOUNT")) { java.signIn() }
                     .buttonStyle(MintButtonStyle())
                 Button("CREATE LOCAL PROFILE") { creatingLocal = true }
                     .buttonStyle(LauncherButtonStyle())
@@ -1747,7 +1747,7 @@ struct JavaLocalProfileSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(account == nil ? "Local profile" : "Edit local profile").font(.system(size: 18, weight: .bold))
+            Text(L(account == nil ? "Local profile" : "Edit local profile")).font(.system(size: 18, weight: .bold))
             HStack(alignment: .top, spacing: 14) {
                 PlayerPortrait(name: name.isEmpty ? "?" : name, imagePath: skinPath, skin: skinPath != nil, size: 54)
                 VStack(alignment: .leading, spacing: 6) {
@@ -1756,7 +1756,7 @@ struct JavaLocalProfileSheet: View {
                 }
             }
             HStack(spacing: 10) {
-                Button(skinPath == nil ? "CHOOSE SKIN…" : "CHANGE SKIN…") { chooseSkin() }
+                Button(L(skinPath == nil ? "CHOOSE SKIN…" : "CHANGE SKIN…")) { chooseSkin() }
                     .buttonStyle(LauncherButtonStyle())
                 if skinPath != nil {
                     Button("Remove skin") { chosenSkin = nil; storedSkin = nil }.buttonStyle(.plain)
@@ -1771,7 +1771,7 @@ struct JavaLocalProfileSheet: View {
             HStack {
                 Spacer(minLength: 0)
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(account == nil ? "Create" : "Save") { Task { await save() } }
+                Button(L(account == nil ? "Create" : "Save")) { Task { await save() } }
                     .keyboardShortcut(.defaultAction)
                     .disabled(saving || !validName)
             }

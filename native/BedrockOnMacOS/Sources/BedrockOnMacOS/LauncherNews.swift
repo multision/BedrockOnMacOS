@@ -130,8 +130,8 @@ struct DashboardNews: View {
                 VStack(spacing: 10) {
                     BedrockMark().frame(width: 34, height: 34)
                     VStack(spacing: 6) {
-                        Text("BLOCKINTOSH").font(.system(size: 13, weight: .heavy)).tracking(1.2)
-                        Text("RELEASE NOTES").font(.system(size: 7, weight: .bold)).tracking(1.8)
+                        TText("BLOCKINTOSH").font(.system(size: 13, weight: .heavy)).tracking(1.2)
+                        TText("RELEASE NOTES").font(.system(size: 7, weight: .bold)).tracking(1.8)
                             .foregroundStyle(LauncherTheme.mint)
                     }
                 }.padding(16)
@@ -174,7 +174,7 @@ struct NewsReader: View {
                 LazyVStack(alignment: .leading, spacing: 15) {
                     ForEach(Array(article.blocks.enumerated()), id: \.offset) { _, block in
                         HStack(alignment: .top, spacing: 10) {
-                            if block.kind == "bullet" { Text("•").foregroundStyle(LauncherTheme.mint) }
+                            if block.kind == "bullet" { TText("•").foregroundStyle(LauncherTheme.mint) }
                             Text(block.text)
                                 .font(.system(size: block.kind == "heading" ? 19 : 13, weight: block.kind == "heading" ? .bold : .regular))
                                 .foregroundStyle(block.kind == "heading" ? LauncherTheme.text : LauncherTheme.text.opacity(0.84))

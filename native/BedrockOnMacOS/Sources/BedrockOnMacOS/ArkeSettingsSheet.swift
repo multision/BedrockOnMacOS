@@ -43,12 +43,12 @@ struct ArkeSettingsWarningSheet: View {
                     .frame(width: 48, height: 48)
                     .background(LauncherTheme.brandSurface, in: RoundedRectangle(cornerRadius: LauncherLook.radius(15, 4)))
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("ARKE · GRAPHICS SETTINGS")
+                    TText("ARKE · GRAPHICS SETTINGS")
                         .font(.system(size: 9, weight: .heavy)).tracking(1.5)
                         .foregroundStyle(LauncherTheme.mint)
-                    Text("Change Arke’s settings?")
+                    TText("Change Arke’s settings?")
                         .font(.system(size: 25, weight: .bold)).tracking(-0.7)
-                    Text("The recommended settings help Arke’s shaders render correctly. Changing them may cause missing effects or broken visuals.")
+                    TText("The recommended settings help Arke’s shaders render correctly. Changing them may cause missing effects or broken visuals.")
                         .font(.system(size: 12)).foregroundStyle(LauncherTheme.muted)
                         .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 }
@@ -60,7 +60,7 @@ struct ArkeSettingsWarningSheet: View {
                         .foregroundStyle(LauncherTheme.mint)
                     Text(profileName).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 0)
-                    Text("THIS PROFILE ONLY")
+                    TText("THIS PROFILE ONLY")
                         .font(.system(size: 8, weight: .heavy)).tracking(0.8)
                         .foregroundStyle(LauncherTheme.muted)
                 }.font(.system(size: 11, weight: .semibold))
@@ -81,7 +81,7 @@ struct ArkeSettingsWarningSheet: View {
             HStack(alignment: .top, spacing: 9) {
                 Image(systemName: "checkmark.circle")
                     .foregroundStyle(LauncherTheme.mint).padding(.top, 1)
-                Text("Your choices will stay saved for future launches. We’ll only ask once for this profile after you continue.")
+                TText("Your choices will stay saved for future launches. We’ll only ask once for this profile after you continue.")
                     .foregroundStyle(LauncherTheme.muted)
                     .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             }
@@ -128,9 +128,9 @@ struct ArkeSettingsSheet: View {
                     .frame(width: 48, height: 48)
                     .background(LauncherTheme.brandSurface, in: RoundedRectangle(cornerRadius: LauncherLook.radius(15, 4)))
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("READY FOR ARKE").font(.system(size: 9, weight: .heavy)).tracking(1.5)
+                    TText("READY FOR ARKE").font(.system(size: 9, weight: .heavy)).tracking(1.5)
                         .foregroundStyle(LauncherTheme.mint)
-                    Text("Arke settings updated.")
+                    TText("Arke settings updated.")
                         .font(.system(size: 25, weight: .bold)).tracking(-0.7)
                     Text(presentation.notice.updated == false
                          ? "We found Arke. The settings it needs to render correctly are already on."
@@ -144,10 +144,10 @@ struct ArkeSettingsSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 7) {
                         Text(presentation.profileName).lineLimit(1).truncationMode(.middle)
-                        Text("·").foregroundStyle(LauncherTheme.muted)
+                        TText("·").foregroundStyle(LauncherTheme.muted)
                         Text(presentation.notice.renderer)
                         Spacer(minLength: 0)
-                        Text(presentation.notice.updated == false ? "READY" : "UPDATED").font(.system(size: 8, weight: .heavy)).tracking(0.8)
+                        Text(L(presentation.notice.updated == false ? "READY" : "UPDATED")).font(.system(size: 8, weight: .heavy)).tracking(0.8)
                             .foregroundStyle(LauncherTheme.mint)
                     }.font(.system(size: 11, weight: .semibold))
                     LauncherDivider()
@@ -177,10 +177,10 @@ struct ArkeSettingsSheet: View {
                 .padding(.horizontal, 28)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("These changes are already saved for this profile. Back to Launcher cancels this launch and keeps the settings.")
-                Text("You can change them in Settings → Runtime. Your choices will be kept on future launches.")
+                TText("These changes are already saved for this profile. Back to Launcher cancels this launch and keeps the settings.")
+                TText("You can change them in Settings → Runtime. Your choices will be kept on future launches.")
                 if ["d3dmetal", "fex-d3dmetal"].contains(presentation.notice.backend) {
-                    Text("Metal 4 doesn’t let Arke initialize properly.")
+                    TText("Metal 4 doesn’t let Arke initialize properly.")
                 }
             }
                 .font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).lineSpacing(4)

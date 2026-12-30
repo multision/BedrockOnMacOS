@@ -38,7 +38,7 @@ struct StorageCachesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Storage & caches").font(.system(size: 12, weight: .semibold))
+            TText("Storage & caches").font(.system(size: 12, weight: .semibold))
             ForEach(Self.kinds) { kind in row(kind) }
             LauncherNote("Worlds, settings, sign-ins and installed builds are never cleared here. Close Minecraft first.")
         }

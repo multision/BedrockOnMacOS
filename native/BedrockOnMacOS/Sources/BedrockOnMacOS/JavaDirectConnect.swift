@@ -30,7 +30,7 @@ struct JavaDirectConnectSheet: View {
             HStack(spacing: 14) {
                 LauncherAssetImage(.minecraftBlock).frame(width: 42, height: 42)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Direct Connect").font(.system(size: 21, weight: .bold)).tracking(-0.3)
+                    TText("Direct Connect").font(.system(size: 21, weight: .bold)).tracking(-0.3)
                     LauncherNote("Minecraft: Java Edition starts and joins the server once it's in.")
                 }
             }
@@ -38,7 +38,7 @@ struct JavaDirectConnectSheet: View {
                 LauncherField(placeholder: "play.example.net or 127.0.0.1:25565", text: $address).onSubmit(join)
                 if !recent.isEmpty {
                     HStack(spacing: 6) {
-                        Text("RECENT").font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
+                        TText("RECENT").font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
                         ForEach(recent, id: \.self) { item in
                             Button { address = item } label: {
                                 Text(item).font(.system(size: 10, weight: .semibold)).lineLimit(1)

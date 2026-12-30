@@ -85,7 +85,7 @@ struct BedrockDashboard: View {
                 } else if model.running {
                     // The game is open: Play becomes Stop (Cmd+Opt+Q), red whatever the theme
                     Button(action: model.quitGame) {
-                        Text("STOP").frame(width: 236, height: 52)
+                        TText("STOP").frame(width: 236, height: 52)
                     }.buttonStyle(PlayButtonStyle(stop: true))
                         .help("Stop Minecraft now (Cmd+Opt+Q)")
                 } else if model.canCancelLaunch(nil) || model.cancellingLaunch(nil) {
@@ -98,7 +98,7 @@ struct BedrockDashboard: View {
                             if model.busy {
                                 LauncherProgressRing(symbol: "play.fill", tint: .white, size: 20)
                             }
-                            Text(model.closingGame(nil) ? "CLOSING…" : model.busy ? (model.status.hasPrefix("Starting") ? "STARTING" : "PREPARING") : "PLAY")
+                            Text(model.closingGame(nil) ? L("CLOSING…") : model.busy ? (model.status.hasPrefix(L("Starting Minecraft")) || model.status.hasPrefix(L("Starting The Editor")) ? L("STARTING") : L("PREPARING")) : L("PLAY"))
                         }.frame(width: 236, height: 52)
                     }.buttonStyle(PlayButtonStyle())
                         .disabled(!model.canOperate || model.selectedProfile == nil || model.selectedBuild == nil)
@@ -124,7 +124,7 @@ struct BedrockDashboard: View {
                 }.buttonStyle(PlayButtonStyle())
                     .disabled(!model.canOperate || model.selectedProfile == nil || model.selectedBuild == nil)
                     .accessibilityLabel("The Editor")
-                    .help(model.selectedBuild == nil ? "Install a Minecraft build to use The Editor" : "Launch The Editor with the selected Minecraft build")
+                    .help(L(model.selectedBuild == nil ? "Install a Minecraft build to use The Editor" : "Launch The Editor with the selected Minecraft build"))
                 }
             }
             HStack(spacing: 10) {
@@ -189,7 +189,7 @@ struct BedrockDashboard: View {
                         .padding(.horizontal, 2)
                 }
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("SELECTED PROFILE").font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
+                    TText("SELECTED PROFILE").font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
                     LauncherMenu(title: "", value: model.selectedProfileName, compact: true) {
                         ForEach(model.profiles) { profile in LauncherMenuOption(profile.name, selected: model.selectedProfileID == profile.id) { model.switchProfile(profile.id) } }
                     }.disabled(!model.canOperate)

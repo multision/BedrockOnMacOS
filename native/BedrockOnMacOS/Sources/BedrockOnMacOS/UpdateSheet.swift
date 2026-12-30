@@ -51,7 +51,7 @@ struct UpdateSheet: View {
                 if let article = updater.notes {
                     ForEach(Array(article.blocks.enumerated()), id: \.offset) { _, block in
                         HStack(alignment: .top, spacing: 10) {
-                            if block.kind == "bullet" { Text("•").foregroundStyle(LauncherTheme.mint) }
+                            if block.kind == "bullet" { TText("•").foregroundStyle(LauncherTheme.mint) }
                             Text(block.text)
                                 .font(.system(size: block.kind == "heading" ? 15 : 12, weight: block.kind == "heading" ? .bold : .regular))
                                 .foregroundStyle(block.kind == "heading" ? LauncherTheme.text : LauncherTheme.text.opacity(0.84))

@@ -6,7 +6,7 @@ enum LauncherPreferences {
         "onboardingCompleted.v1", "profile", "engine", "selectedBuildPath", "profileBuildPaths",
         "metalHUD", "verboseLogging", "latencyTrace", "tripleBuffering", "backgroundFrameCap", "backgroundFPS", "discordPresence", "discordShowLauncher", "discordShareActivity",
         // LauncherPowerSettings
-        "batterySaver", "batterySaverFPS", "lowerFPSWhenHot", "startFullScreen"
+        "batterySaver", "batterySaverFPS", "lowerFPSWhenHot", "startFullScreen", "gameLanguage"
     ]
 
     static func buildPath(for profile: String, fallback: String, defaults: UserDefaults = .standard) -> String {

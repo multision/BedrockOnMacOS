@@ -14,7 +14,7 @@ extension LauncherModel {
     /// The game a launch started has closed (running, or dungeonsRunning, lost it).
     func gameDidClose(_ game: String?) {
         if playOperation && busy && launchGame == game {
-            status = "Closing " + (game.flatMap(LauncherGame.init(rawValue:))?.accessibilityName ?? "Minecraft") + "…"
+            status = L("Closing ") + (game.flatMap(LauncherGame.init(rawValue:))?.accessibilityName ?? "Minecraft") + "…"
         }
         guard let opened = gameOpenedAt else { return }
         gameOpenedAt = nil
@@ -76,7 +76,7 @@ struct LauncherLockBanner: View {
                 }
                 Spacer(minLength: 0)
                 if model.running {
-                    Button(action: model.quitGame) { Text("STOP GAME") }
+                    Button(action: model.quitGame) { TText("STOP GAME") }
                         .buttonStyle(MintButtonStyle(stop: true))
                         .help("Stop Minecraft now (Cmd+Opt+Q)")
                 }

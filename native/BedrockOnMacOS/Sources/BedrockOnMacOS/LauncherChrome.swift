@@ -16,10 +16,10 @@ extension LauncherPage {
     /// The tab's label: Builds are the launcher's "Installations".
     var tabTitle: String {
         switch self {
-        case .builds: "Installations"
-        case .activity: "Launch activity"
-        case .settings: "General settings"
-        case .gameSettings: "Settings"
+        case .builds: L("Installations")
+        case .activity: L("Launch activity")
+        case .settings: L("General settings")
+        case .gameSettings: L("Settings")
         default: rawValue
         }
     }
@@ -358,7 +358,7 @@ struct InstallationPicker: View {
                 }.buttonStyle(SidebarItemStyle())
             }
             if model.installed.isEmpty {
-                Text("No installed builds").font(.system(size: 11)).foregroundStyle(LauncherTheme.muted).padding(12)
+                TText("No installed builds").font(.system(size: 11)).foregroundStyle(LauncherTheme.muted).padding(12)
             }
             Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)
             Button { open = false; navigate(.builds) } label: {

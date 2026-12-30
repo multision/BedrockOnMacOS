@@ -79,6 +79,19 @@ PRODUCTS = {'release': ('9NBLGGH2JHXJ', '7792d9ce-355a-493c-afbd-768f4a77c3b0'),
 BUNDLE_PRODUCT = '9NXP44L49SHJ'
 
 
+def game_language(env):
+    """General settings → Language: the games' locale. BOM_GAME_LANG (set by LauncherModel.command,
+    merged from GameLanguageSettings) names the language; without it the environment is untouched.
+    BOM_GAME_LOCALE (the catalog's posix id) becomes LANG/LC_ALL, so games start in that locale and
+    render the languages they ship, the same as on Windows."""
+    tag = env.get('BOM_GAME_LANG', '')
+    if not tag:
+        return env
+    locale = env.get('BOM_GAME_LOCALE', tag.replace('-', '_'))
+    env['LANG'] = env['LC_ALL'] = locale + '.UTF-8'
+    return env
+
+
 def download_options(env, edition, product_id=None, connections=8):
     if type(connections) is not int or not 1 <= connections <= 16:
         raise RuntimeError('Choose between 1 and 16 download connections.')
@@ -1456,6 +1469,7 @@ def main():
                             env.update(BOM_INPUT_LATENCY_TRACE='1', BOM_METAL_PRESENT_TRACE='1')
                         if args.triple_buffering:
                             env['BOM_METAL_DRAWABLE_COUNT'] = '3'
+                        env = game_language(env)
                         video.configure_launch(args.profile, env)
                         if not INTEL:  # MetalFX, RTX and DLSS are the Apple-silicon renderers' (Blockintosh Intel has none)
                             fex_metalfx.configure_launch(args.profile, env, selected_backend)

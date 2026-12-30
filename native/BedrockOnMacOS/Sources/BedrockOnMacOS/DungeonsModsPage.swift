@@ -432,7 +432,7 @@ struct DungeonsModsPage: View {
             Button { model.reveal(mod.path) } label: { Image(systemName: "folder") }
                 .buttonStyle(LauncherIconButtonStyle())
                 .accessibilityLabel("Open \(mod.name) folder in Finder")
-                .help(mod.inGameFolder ? "Open this mod’s folder in your game folder" : "Open this mod’s folder in Blockintosh’s library")
+                .help(L(mod.inGameFolder ? "Open this mod’s folder in your game folder" : "Open this mod’s folder in Blockintosh’s library"))
                 .padding(.trailing, 14)
         }.background(LauncherTheme.surface, in: RoundedRectangle(cornerRadius: LauncherLook.radius(17, 4)))
     }
@@ -451,7 +451,7 @@ private struct DungeonsModCard: View {
                     ModThumbnail(url: project.thumbnailUrl, hosts: modImageHosts(game)).frame(height: 130).clipped()
                     LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
                     if installed {
-                        Text("INSTALLED").foregroundStyle(.white).font(.system(size: 8, weight: .heavy)).padding(7)
+                        TText("INSTALLED").foregroundStyle(.white).font(.system(size: 8, weight: .heavy)).padding(7)
                             .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: LauncherLook.radius(LauncherLook.capsule, 3))).padding(10)
                     }
                 }.frame(height: 130)
@@ -464,7 +464,7 @@ private struct DungeonsModCard: View {
                             Label(downloads.formatted(.number.notation(.compactName)), systemImage: "arrow.down").font(.system(size: 9)).foregroundStyle(LauncherTheme.muted)
                         }
                         Spacer()
-                        Text("EXPLORE").font(.system(size: 8, weight: .heavy)).tracking(0.8)
+                        TText("EXPLORE").font(.system(size: 8, weight: .heavy)).tracking(0.8)
                         Image(systemName: "arrow.right").font(.system(size: 10, weight: .semibold))
                     }.foregroundStyle(LauncherTheme.mint).padding(.top, 6)
                 }.padding(15).frame(maxWidth: .infinity, alignment: .leading)
@@ -512,7 +512,7 @@ private struct DungeonsModDetailPage: View {
                     ModTab(title: "Files", selected: tab == "files") { tab = "files" }
                     Spacer()
                     if let website {
-                        Link(destination: website) { Label(game == .dungeons2 ? "Nexus Mods" : "CurseForge", systemImage: "arrow.up.right") }
+                        Link(destination: website) { Label(L(game == .dungeons2 ? "Nexus Mods" : "CurseForge"), systemImage: "arrow.up.right") }
                             .font(.system(size: 10, weight: .semibold)).foregroundStyle(LauncherTheme.muted)
                     }
                 }
@@ -732,11 +732,11 @@ private struct DungeonsModDetailPage: View {
                 if let installedMod {
                     if installedMod.inGameFolder {
                         // Blockintosh doesn't change the game folder: such a mod is removed there, in Finder
-                        Text("IN GAME FOLDER").font(.system(size: 10, weight: .bold)).foregroundStyle(LauncherTheme.muted)
+                        TText("IN GAME FOLDER").font(.system(size: 10, weight: .bold)).foregroundStyle(LauncherTheme.muted)
                     } else {
                         Button("UNINSTALL") { uninstalling = installedMod }
                             .buttonStyle(MintButtonStyle(stop: true)).disabled(!model.canOperate || running)
-                            .help(running ? "Close the game to uninstall mods." : "Uninstall this mod. It asks first.")
+                            .help(L(running ? "Close the game to uninstall mods." : "Uninstall this mod. It asks first."))
                             .accessibilityLabel("Uninstall \(installedMod.name) from \(game.accessibilityName)")
                     }
                 } else if files.download == "website", let fileWebsite {
@@ -748,7 +748,7 @@ private struct DungeonsModDetailPage: View {
                         Link("DOWNLOAD ↗", destination: fileWebsite).font(.system(size: 10, weight: .bold)).foregroundStyle(LauncherTheme.mint)
                     }
                 } else {
-                    Button(installingFile == file.id && model.busy ? "INSTALLING…" : "INSTALL") {
+                    Button(L(installingFile == file.id && model.busy ? "INSTALLING…" : "INSTALL")) {
                         installingFile = file.id
                         model.installDungeonsMod(game, project: project.id, file: file.id, page: filePage)
                     }.buttonStyle(MintButtonStyle()).disabled(!file.installable || keyMissing || !model.canOperate || running)
@@ -843,7 +843,7 @@ private struct NexusAccountPanel: View {
                 HStack(spacing: 10) {
                     SecureField("Personal API key", text: $key).textFieldStyle(.roundedBorder).font(.system(size: 12))
                         .accessibilityLabel("Nexus Mods personal API key")
-                    Button(saving ? "CHECKING…" : "SAVE") {
+                    Button(L(saving ? "CHECKING…" : "SAVE")) {
                         saving = true; problem = nil
                         let entered = key
                         Task {

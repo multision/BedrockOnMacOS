@@ -325,7 +325,7 @@ struct DashboardSection<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(title).font(.system(size: 14, weight: .heavy)).tracking(1.5)
+            TText(title).font(.system(size: 14, weight: .heavy)).tracking(1.5)
                 .foregroundStyle(LauncherTheme.wallpaperSecondary)
                 .shadow(color: LauncherTheme.textShadow, radius: 2, y: 1)
             content
@@ -496,12 +496,12 @@ struct LauncherPageShell<Actions: View, Content: View>: View {
     // The classic look keeps its large title.
     private var header: some View {
         VStack(alignment: .leading, spacing: LauncherLook.radius(10, 12)) {
-            Text(title).font(.system(size: LauncherLook.radius(42, 20), weight: .bold)).tracking(LauncherLook.classic ? -0.9 : 0)
+            TText(title).font(.system(size: LauncherLook.radius(42, 20), weight: .bold)).tracking(LauncherLook.classic ? -0.9 : 0)
                 .lineLimit(titleLines).minimumScaleFactor(0.75)
                 .shadow(color: LauncherTheme.textShadow, radius: 3, y: 1)
             HStack(spacing: 16) {
                 actions
-                Text(subtitle).font(.system(size: 10, weight: .medium))
+                TText(subtitle).font(.system(size: 10, weight: .medium))
                     .foregroundStyle(LauncherTheme.wallpaperSecondary).lineLimit(2)
                 Spacer(minLength: 0)
             }.frame(minHeight: 38)
@@ -548,7 +548,7 @@ struct LauncherPanel<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Text(title).font(.system(size: 9, weight: .bold)).tracking(1.2)
+                TText(title).font(.system(size: 9, weight: .bold)).tracking(1.2)
                     .foregroundStyle(LauncherTheme.muted)
                 Spacer(minLength: 0)
                 if let badge { Text(badge).font(.system(size: 9, weight: .medium)).foregroundStyle(LauncherTheme.mint) }
@@ -579,7 +579,7 @@ struct LauncherToggle: View {
         HStack(alignment: .center, spacing: 20) {
             VStack(alignment: .leading, spacing: 5) {
                 Group {
-                    Text(title).font(.system(size: 12, weight: .semibold))
+                    TText(title).font(.system(size: 12, weight: .semibold))
                     if let detail { LauncherNote(detail) }
                 }.accessibilityHidden(true)
                 if let more { LauncherMore(title: title, text: more) }
@@ -598,9 +598,9 @@ struct LauncherDetail: View {
     let value: String
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(title).foregroundStyle(LauncherTheme.muted)
+            TText(title).foregroundStyle(LauncherTheme.muted)
             Spacer(minLength: 0)
-            Text(value).fontWeight(.medium).multilineTextAlignment(.trailing).lineLimit(3)
+            TText(value).fontWeight(.medium).multilineTextAlignment(.trailing).lineLimit(3)
         }.font(.system(size: 11)).accessibilityElement(children: .combine)
     }
 }
@@ -614,7 +614,7 @@ struct LauncherAction: View {
         Button(role: role, action: action) {
             HStack(spacing: 10) {
                 Image(systemName: symbol).font(.system(size: 12)).frame(width: 16)
-                Text(title)
+                TText(title)
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).opacity(0.5)
             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -649,7 +649,7 @@ struct LauncherDetails<Content: View>: View {
                 HStack(spacing: 6) {
                     Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
                         .rotationEffect(.degrees(expanded ? 90 : 0))
-                    Text(title)
+                    TText(title)
                     Spacer(minLength: 0)
                 }
                 .padding(.vertical, 4)
@@ -722,8 +722,8 @@ struct LauncherMetric: View {
             }.font(.system(size: 17)).foregroundStyle(LauncherTheme.mint)
                 .frame(width: 32, height: 32).background(LauncherTheme.text.opacity(0.035), in: RoundedRectangle(cornerRadius: LauncherLook.radius(10)))
             VStack(alignment: .leading, spacing: 4) {
-                Text(title.uppercased()).font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
-                Text(value).font(.system(size: 11, weight: .semibold)).lineLimit(2)
+                TText(title, uppercased: true).font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
+                TText(value).font(.system(size: 11, weight: .semibold)).lineLimit(2)
             }
             Spacer(minLength: 0)
         }.accessibilityElement(children: .combine)
@@ -733,7 +733,7 @@ struct LauncherMetric: View {
 struct LauncherNote: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).fixedSize(horizontal: false, vertical: true).lineSpacing(3) }
+    var body: some View { TText(text).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).fixedSize(horizontal: false, vertical: true).lineSpacing(3) }
 }
 
 /// "ⓘ More about this" under a setting's short note: its longer explanation (what it needs, when it applies, what to try
@@ -750,9 +750,9 @@ struct LauncherMore: View {
         .accessibilityLabel("More about " + title)
         .popover(isPresented: $shown, arrowEdge: .trailing) {
             VStack(alignment: .leading, spacing: 10) {
-                Text(title).font(.system(size: 13, weight: .bold))
+                TText(title).font(.system(size: 13, weight: .bold))
                 ForEach(Array(text.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, paragraph in
-                    Text(paragraph).font(.system(size: 11)).fixedSize(horizontal: false, vertical: true).lineSpacing(3)
+                    TText(paragraph).font(.system(size: 11)).fixedSize(horizontal: false, vertical: true).lineSpacing(3)
                 }
             }.padding(16).frame(width: 360, alignment: .leading).textSelection(.enabled)
         }
@@ -771,7 +771,7 @@ struct LauncherEmpty: View {
                 else { Image(systemName: symbol) }
             }.font(.system(size: 29, weight: .light)).foregroundStyle(LauncherTheme.mint)
                 .frame(width: 62, height: 62).background(LauncherTheme.surface, in: Circle())
-            Text(title).font(.system(size: 16, weight: .bold))
+            TText(title).font(.system(size: 16, weight: .bold))
             LauncherNote(message).multilineTextAlignment(.center).frame(maxWidth: 280)
         }.frame(maxWidth: .infinity).padding(.vertical, 42)
     }
@@ -785,10 +785,10 @@ struct LauncherMenu<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             if !title.isEmpty {
-                Text(title.uppercased()).font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
+                TText(title, uppercased: true).font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
             }
             Menu { content } label: { HStack {
-                Text(value).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                TText(value).font(.system(size: 11, weight: .semibold)).lineLimit(1)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(LauncherTheme.muted)
             }.padding(.horizontal, 12).padding(.vertical, compact ? 8 : 12)
@@ -820,7 +820,7 @@ struct LauncherMenuOption: View {
         self.title = title; self.selected = selected; self.action = action
     }
     var body: some View {
-        Button(action: action) { Label(title, systemImage: selected ? "checkmark" : "circle") }
+        Button(action: action) { Label(L(title), systemImage: selected ? "checkmark" : "circle") }
             .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -831,7 +831,7 @@ struct LauncherChoice: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 9, weight: .heavy)).frame(maxWidth: .infinity)
+            TText(title).font(.system(size: 9, weight: .heavy)).frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
                 .foregroundStyle(selected ? (LauncherLook.classic ? LauncherTheme.onAccent : Color.white) : LauncherTheme.muted)
                 .background(LauncherLook.classic ? (selected ? LauncherTheme.mint : LauncherTheme.text.opacity(0.04))

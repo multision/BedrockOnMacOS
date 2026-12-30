@@ -261,7 +261,7 @@ private struct NotificationPopover: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("NOTIFICATIONS").font(.system(size: 12, weight: .heavy)).tracking(1)
+                    TText("NOTIFICATIONS").font(.system(size: 12, weight: .heavy)).tracking(1)
                     Text(accountName).font(.system(size: 11)).foregroundStyle(LauncherTheme.muted)
                 }
                 Spacer()
@@ -280,7 +280,7 @@ private struct NotificationPopover: View {
                         Image(systemName: "bell").font(.system(size: 25, weight: .light)).foregroundStyle(LauncherTheme.mint)
                         Text(inbox.state == "offline" ? "Sign in to stay connected" : "No notifications yet")
                             .font(.system(size: 13, weight: .bold))
-                        Text("Game invites and friend request updates will appear here.")
+                        TText("Game invites and friend request updates will appear here.")
                             .font(.system(size: 11)).foregroundStyle(LauncherTheme.muted).multilineTextAlignment(.center)
                     }.padding(.vertical, 30).frame(maxWidth: .infinity)
                 } else {
@@ -297,7 +297,7 @@ private struct NotificationPopover: View {
                 Text(inbox.message).font(.system(size: 10)).foregroundStyle(LauncherTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text("Live updates while Blockintosh is open. Join games from Minecraft’s Friends tab; review friend requests in the Xbox app.")
+            TText("Live updates while Blockintosh is open. Join games from Minecraft’s Friends tab; review friend requests in the Xbox app.")
                 .font(.system(size: 9)).foregroundStyle(LauncherTheme.muted).fixedSize(horizontal: false, vertical: true)
             Rectangle().fill(LauncherTheme.text.opacity(0.08)).frame(height: 1)
             Button(action: manageAccounts) {
@@ -320,7 +320,7 @@ private struct NotificationPopover: View {
             Spacer(minLength: 6)
             Button("Update", action: update).buttonStyle(MintButtonStyle())
                 .disabled(!updater.canCheck || model.busy)
-                .help(model.busy ? "Wait for the current task to finish" : "Download it and restart Blockintosh")
+                .help(L(model.busy ? "Wait for the current task to finish" : "Download it and restart Blockintosh"))
         }.padding(12).background(LauncherTheme.surface, in: RoundedRectangle(cornerRadius: LauncherLook.radius(13, 4)))
             .overlay(RoundedRectangle(cornerRadius: LauncherLook.radius(13, 4)).strokeBorder(LauncherTheme.mint.opacity(0.45)))
             .accessibilityElement(children: .contain)

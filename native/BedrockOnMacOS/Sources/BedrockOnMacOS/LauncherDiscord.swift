@@ -16,7 +16,7 @@ final class DiscordPresence: ObservableObject {
     @Published var shareActivity = UserDefaults.standard.object(forKey: "discordShareActivity") as? Bool ?? true {
         didSet { changed("discordShareActivity", shareActivity) }
     }
-    @Published private(set) var status = "Waiting for Discord desktop"
+    @Published private(set) var status = L("Waiting for Discord desktop")
     var onChange: (() -> Void)?
     private var worker: Process?
     private var input: Pipe?
@@ -39,7 +39,7 @@ final class DiscordPresence: ObservableObject {
     }
 
     func update(_ snapshot: [String: Any], makeWorker: () throws -> Process) {
-        guard enabled else { stop(); status = "Discord presence off"; return }
+        guard enabled else { stop(); status = L("Discord presence off"); return }
         if worker == nil {
             guard Date() >= retryAfter else { return }
             do {
@@ -62,7 +62,7 @@ final class DiscordPresence: ObservableObject {
                         guard let self, self.worker === completed else { return }
                         self.stop()
                         self.retryAfter = Date().addingTimeInterval(30)
-                        self.status = "Discord unavailable; retrying automatically"
+                        self.status = L("Discord unavailable; retrying automatically")
                     }
                 }
                 worker = task
@@ -70,7 +70,7 @@ final class DiscordPresence: ObservableObject {
             } catch {
                 stop()
                 retryAfter = Date().addingTimeInterval(30)
-                status = "Discord unavailable; retrying automatically"
+                status = L("Discord unavailable; retrying automatically")
                 return
             }
         }

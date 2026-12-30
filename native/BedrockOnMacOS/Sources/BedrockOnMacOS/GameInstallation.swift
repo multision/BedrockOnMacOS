@@ -64,7 +64,7 @@ extension LauncherModel {
     func openSteam(for game: LauncherGame) {
         guard canOperate, !steamWorking else { return }
         steamWorking = true
-        if steam?.needsUpdate == true { status = "Updating Steam to " + (engine == Self.fexEngineID ? "FEX" : "Rosetta") + "…" }
+        if steam?.needsUpdate == true { status = L("Updating Steam to ") + (engine == Self.fexEngineID ? "FEX" : "Rosetta") + "…" }
         Task {
             do {
                 steam = try await request(steamArguments("steam-open", game), as: SteamStatus.self)
@@ -77,7 +77,7 @@ extension LauncherModel {
             } catch {
                 self.error = error.localizedDescription
             }
-            status = "Ready"
+            status = L("Ready")
             steamWorking = false
         }
     }
@@ -173,7 +173,7 @@ struct GameInstallationPage: View {
                         } else if let install {
                             Text(install.problem ?? "The located folder is gone.")
                         } else {
-                            Text("Download it from the Microsoft Store or with Xbox Game Pass, locate your Steam or Xbox PC installation, or install it with Steam.")
+                            TText("Download it from the Microsoft Store or with Xbox Game Pass, locate your Steam or Xbox PC installation, or install it with Steam.")
                         }
                     }.font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).lineLimit(2)
                 }
@@ -233,14 +233,14 @@ struct GameInstallationPage: View {
             if steam.installed {
                 ownSteam(steam)
             } else if let client = otherSteam {
-                Text("Your Steam").font(.system(size: 13, weight: .semibold))
+                TText("Your Steam").font(.system(size: 13, weight: .semibold))
                 LauncherNote(URL(fileURLWithPath: client).deletingLastPathComponent().path)
                 LauncherNote("The Steam edition starts this Steam when you press Play, and Steam checks that you own the game.")
                 LauncherAction(title: "Change Steam folder…", symbol: "folder") { Task { await model.locateSteam(for: game); await refresh() } }
                     .disabled(!model.canOperate)
             } else {
                 // no Steam found anywhere: set one up here
-                Text("No Steam found").font(.system(size: 13, weight: .semibold))
+                TText("No Steam found").font(.system(size: 13, weight: .semibold))
                 LauncherNote("If you own " + game.accessibilityName + " on Steam, Blockintosh can set up Steam for Windows for you. You sign in to it and install the game there, and it appears here ready to play.")
                 Button { model.setUpSteam(for: game) } label: { Label("SET UP STEAM", systemImage: "arrow.down.circle.fill") }
                     .buttonStyle(MintButtonStyle(fillWidth: true)).disabled(!model.canOperate)
@@ -254,7 +254,7 @@ struct GameInstallationPage: View {
     }
 
     @ViewBuilder private func ownSteam(_ steam: SteamStatus) -> some View {
-        Text("Steam is set up in Blockintosh").font(.system(size: 13, weight: .semibold))
+        TText("Steam is set up in Blockintosh").font(.system(size: 13, weight: .semibold))
         if steam.games[game.rawValue] != nil {
             LauncherNote(install?.ownSteam == true
                          ? game.accessibilityName + " is installed in it. Play starts Steam with the game."
@@ -264,11 +264,11 @@ struct GameInstallationPage: View {
         }
         if steam.running {
             // Steam is running (started here, or by Play with the game): Start becomes Stop, in red
-            Button { model.closeSteam(for: game) } label: { Label(model.steamWorking ? "STOPPING" : "STOP STEAM", systemImage: "stop.circle.fill") }
+            Button { model.closeSteam(for: game) } label: { Label(L(model.steamWorking ? "STOPPING" : "STOP STEAM"), systemImage: "stop.circle.fill") }
                 .buttonStyle(MintButtonStyle(fillWidth: true, stop: true)).disabled(model.steamWorking)
                 .help("Close Steam. A game playing with it has to be closed first.")
         } else {
-            Button { model.openSteam(for: game) } label: { Label(model.steamWorking ? "STARTING" : "START STEAM", systemImage: "play.circle.fill") }
+            Button { model.openSteam(for: game) } label: { Label(L(model.steamWorking ? "STARTING" : "START STEAM"), systemImage: "play.circle.fill") }
                 .buttonStyle(MintButtonStyle(fillWidth: true)).disabled(model.steamWorking || !model.canOperate)
         }
         if steam.needsUpdate, !steam.running {

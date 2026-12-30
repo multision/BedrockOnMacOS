@@ -11,3 +11,21 @@ AGENTS.md
 sites/blockintosh/.openai/
 # Upload archives made from the site folder
 sites/blockintosh/dist/*.zip
+
+.DS_Store
+artifacts/
+.build/
+upstream/
+.mt-cache/
+DerivedData/
+__pycache__/
+*.pyc
+
+.DS_Store
+artifacts/
+.build/
+upstream/
+.mt-cache/
+DerivedData/
+__pycache__/
+*.pyc

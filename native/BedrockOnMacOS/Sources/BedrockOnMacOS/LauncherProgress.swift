@@ -32,7 +32,7 @@ struct LauncherLoadingButton: View {
         Button {} label: {
             HStack(spacing: 9) {
                 LauncherProgressRing(symbol: symbol, tint: LauncherTheme.onAccent, size: 18)
-                Text(title)
+                Text(L(title))
             }
         }.buttonStyle(MintButtonStyle()).disabled(true)
             .accessibilityLabel(title).accessibilityValue("In progress")
@@ -67,7 +67,7 @@ struct LaunchCancelButton: View {
             } else {
                 HStack(spacing: 10) {
                     LauncherProgressRing(fraction: fraction, symbol: "xmark", tint: .white, size: large ? 20 : 18)
-                    Text(cancelling ? "CANCELLING" : "CANCEL")
+                    Text(L(cancelling ? "CANCELLING" : "CANCEL"))
                 }.frame(width: large ? 236 : nil, height: large ? 52 : nil)
             }
         }

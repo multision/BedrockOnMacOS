@@ -25,9 +25,9 @@ struct ProfilesPage: View {
                                                 if profile.id == model.selectedProfileID { Image(systemName: "checkmark.circle.fill").foregroundStyle(LauncherTheme.mint) }
                                             }
                                             Text(profile.name).font(.system(size: 17, weight: .bold)).foregroundStyle(LauncherTheme.text)
-                                            Text(profile.managed ? "SEPARATE GAME DATA" : "EXISTING GAME DATA")
+                                            Text(L(profile.managed ? "SEPARATE GAME DATA" : "EXISTING GAME DATA"))
                                                 .font(.system(size: 7, weight: .heavy)).tracking(1).foregroundStyle(LauncherTheme.muted)
-                                            Text(profile.id == model.selectedProfileID ? "CURRENT PROFILE" : "SWITCH PROFILE")
+                                            Text(L(profile.id == model.selectedProfileID ? "CURRENT PROFILE" : "SWITCH PROFILE"))
                                                 .font(.system(size: 8, weight: .heavy)).foregroundStyle(LauncherTheme.mint).padding(.top, 12)
                                         }
                                     }.buttonStyle(.plain).disabled(!model.canOperate)
@@ -69,7 +69,7 @@ struct ProfilesPage: View {
                             PlayerPortrait(name: model.effectiveAccountName, imagePath: model.playerImagePath, skin: model.showingSkin, size: 42, online: model.xbox.linked)
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(model.effectiveAccountName).font(.system(size: 13, weight: .bold)).lineLimit(1)
-                                Text(model.xbox.linked ? "XBOX ACCOUNT" : "OFFLINE PLAY").font(.system(size: 7, weight: .heavy)).foregroundStyle(LauncherTheme.muted)
+                                Text(L(model.xbox.linked ? "XBOX ACCOUNT" : "OFFLINE PLAY")).font(.system(size: 7, weight: .heavy)).foregroundStyle(LauncherTheme.muted)
                             }
                         }
                         LauncherMenu(title: "Xbox account", value: accountChoiceName) {

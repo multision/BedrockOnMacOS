@@ -116,12 +116,12 @@ struct JavaJumpIn: View {
     private var panel: some View {
         DashboardFrame(padding: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("JUMP IN").font(.system(size: 9, weight: .heavy)).tracking(1.2)
+                TText("JUMP IN").font(.system(size: 9, weight: .heavy)).tracking(1.2)
                     .foregroundStyle(LauncherTheme.muted).accessibilityAddTraits(.isHeader)
                 if entries.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: "server.rack").font(.system(size: 22))
-                        Text(dashboard == nil ? "Reading your installations…" : "Servers and worlds you play appear here.")
+                        Text(L(dashboard == nil ? "Reading your installations…" : "Servers and worlds you play appear here."))
                             .font(.system(size: 11))
                     }.foregroundStyle(LauncherTheme.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -129,7 +129,7 @@ struct JavaJumpIn: View {
                 }
                 // a footer, as the classic look's Jump in has its own
                 Button { directConnect() } label: {
-                    Text("DIRECT CONNECT").font(.system(size: 9, weight: .bold)).tracking(0.8)
+                    TText("DIRECT CONNECT").font(.system(size: 9, weight: .bold)).tracking(0.8)
                         .foregroundStyle(LauncherTheme.muted).frame(maxWidth: .infinity).frame(height: 34)
                         .background(LauncherTheme.surface, in: RoundedRectangle(cornerRadius: LauncherLook.radius(12, 4)))
                         .contentShape(Rectangle())
@@ -189,7 +189,7 @@ struct JavaJumpIn: View {
                 HStack(spacing: 5) {
                     Text(installation.map { $0.name } ?? "Installation removed")
                     if entry.lastPlayed > 0 {
-                        Text("·")
+                        TText("·")
                         Text(Date(timeIntervalSince1970: TimeInterval(entry.lastPlayed)), format: .relative(presentation: .named))
                     }
                 }.font(.system(size: 10)).foregroundStyle(LauncherTheme.muted).lineLimit(1)
