@@ -59,7 +59,7 @@ Known limits:
   packs, add-ons, templates and skin packs, including through Finder's Open
   With. FEX and Rosetta share worlds and add-ons within a profile. See
   [docs/shared-minecraft-content.md](docs/shared-minecraft-content.md).
-- **Runtimes.** Blockintosh Wine 9.0 for both FEX and Rosetta. Rosetta offers
+- **Runtimes.** Blockintosh Wine 10.0 for both FEX and Rosetta. Rosetta offers
   Apple's GPTK 4 and GPTK 3 (D3DMetal) and experimental Mullion. FEX uses
   VKD3D-Proton by default, with Mullion as an alternative. Experimental RTX
   ray tracing and DLSS via MetalFX depend on the renderer and content.

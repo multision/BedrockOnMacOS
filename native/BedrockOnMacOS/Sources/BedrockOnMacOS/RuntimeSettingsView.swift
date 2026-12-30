@@ -86,8 +86,8 @@ struct RuntimeSettingsView: View {
                 if intel {
                     runtimeButton("Intel", detail: "Blockintosh Wine Intel 7.0", symbol: "cpu", selected: true, engine: LauncherModel.engineID)
                 } else {
-                    runtimeButton("Rosetta", detail: "Blockintosh Wine 9.0", symbol: "cpu", selected: !fex, engine: LauncherModel.engineID)
-                    runtimeButton("FEX", detail: LauncherModel.runsMacOS27 ? "Blockintosh Wine 9.0" : "Needs macOS 27", symbol: "bolt", selected: fex, engine: LauncherModel.fexEngineID)
+                    runtimeButton("Rosetta", detail: "Blockintosh Wine 10.0", symbol: "cpu", selected: !fex, engine: LauncherModel.engineID)
+                    runtimeButton("FEX", detail: LauncherModel.runsMacOS27 ? "Blockintosh Wine 10.0" : "Needs macOS 27", symbol: "bolt", selected: fex, engine: LauncherModel.fexEngineID)
                         .disabled(!LauncherModel.runsMacOS27 || uwpSelected && !model.uwpFEXAvailable)
                 }
             }
