@@ -3,6 +3,7 @@ import platform
 import hashlib
 import json
 from pathlib import Path
+import struct
 
 from launcher_paths import DATA, PACKAGED, RUNTIME_ROOT, ROOT
 
@@ -45,6 +46,21 @@ def require_supported():
 LOCK_SUFFIX = {'arm64': '', 'x86_64': '_x86_64', 'intel': '_intel'}
 
 
+def code_sha256(path):
+    """The SHA-256 of a thin 64-bit Mach-O between its load commands and its signature: the same whoever signs it."""
+    data = Path(path).read_bytes()
+    if data[:4] != b'\xcf\xfa\xed\xfe':
+        raise ValueError('not a thin 64-bit Mach-O: ' + str(path))
+    count, size = struct.unpack_from('<II', data, 16)
+    position, end = 32, len(data)
+    for _ in range(count):
+        command, length = struct.unpack_from('<II', data, position)
+        if command == 0x1d:   # LC_CODE_SIGNATURE
+            end = struct.unpack_from('<I', data, position + 8)[0]
+        position += length
+    return hashlib.sha256(data[32 + size:end]).hexdigest()
+
+
 def require_integration(root, architecture='arm64'):
     root = Path(root)
     try:
@@ -68,11 +84,17 @@ def require_integration(root, architecture='arm64'):
             unix = 'lib/wine/' + ('aarch64' if architecture == 'arm64' else 'x86_64') + '-unix/'
             hashes = {**record['graphicsSHA256'], unix + 'ntdll.so': record['coreSHA256'],
                       unix + 'winemac.so': record['driverSHA256']}
+        # Blockintosh Intel's build changes one byte of ntdll.so (scripts/intel_pipe2.py) and signs it again
+        bypass = expected.get('pipe2Bypass', {})
         for relative, digest in hashes.items():
             path = root / relative
-            if Path(relative).is_absolute() or '..' in Path(relative).parts or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            if Path(relative).is_absolute() or '..' in Path(relative).parts:
                 raise ValueError('runtime mismatch')
-    except (OSError, KeyError, ValueError, TypeError):
+            if hashlib.sha256(path.read_bytes()).hexdigest() == digest:
+                continue
+            if relative != bypass.get('file') or code_sha256(path) != bypass['codeSHA256']:
+                raise ValueError('runtime mismatch')
+    except (OSError, KeyError, ValueError, TypeError, struct.error):
         raise RuntimeError('Blockintosh Wine ' + VERSION + ' is missing or changed. Install it again (scripts/install-metalsharp.py).') from None
 
 

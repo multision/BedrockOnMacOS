@@ -20,7 +20,11 @@ subprocess.run([sys.executable, str(ROOT / "scripts/prepare-sources.py"), "--gdk
 source = ROOT / "upstream/WineGDK"
 work = args.output.resolve() if args.output else ROOT / ("artifacts/gdk-diagnostic-build" if args.diagnostic else "artifacts/gdk-build")
 work.mkdir(parents=True, exist_ok=True)
-# Work only on an isolated copy of the module and headers.
+# Work only on an isolated copy of the module and headers, without an earlier build's: a patch that adds a file fails
+# when the file is already there.
+for name in ("dlls/xgameruntime", "include", "generated"):
+    if (work / name).exists():
+        shutil.rmtree(work / name)
 shutil.copytree(source / "dlls/xgameruntime", work / "dlls/xgameruntime", dirs_exist_ok=True)
 shutil.copytree(source / "include", work / "include", dirs_exist_ok=True)
 patches = ROOT / "upstream/BedrockOnLinux/third_party/winegdk-native5"

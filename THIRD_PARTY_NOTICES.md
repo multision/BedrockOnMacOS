@@ -317,7 +317,7 @@ beside the runtime.
 Controllers in the Windows games are read by the SDL2 inside Blockintosh Wine, and SDL turns a pad into Xbox
 controls only when it has a mapping for it. Blockintosh bundles the community database
 `gamecontrollerdb.txt` from SDL_GameControllerDB, unmodified, at the pinned commit
-`7593c5fe37f730b9a0dba7f60e1cb2d22ee6e4de` (`assets/controllers/gamecontrollerdb.txt`, checksum in
+`ad9777100860e892d4970b7061e0efddd08f9f8a` (`assets/controllers/gamecontrollerdb.txt`, checksum in
 `sources.lock.json`), and points SDL at its macOS mappings (`scripts/launcher_controllers.py`). Copyright (C)
 1997-2025 Sam Lantinga and the SDL_GameControllerDB contributors. The license is in
 [licenses/SDL_GameControllerDB-Zlib.txt](licenses/SDL_GameControllerDB-Zlib.txt).

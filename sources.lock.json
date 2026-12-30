@@ -208,7 +208,8 @@
     "0013-licensing-report-a-refused-request-with-its-status.patch": "d26cd89640711215bed4206150e2586a7ea4c3dc9080903783771e8479ca66e4",
     "0014-noninteractive-minecraft-bundle-selection.patch": "7f61db521bbdd81be4e7b9a66f0ed9df8431633c16467027ad5f9dfdac17da98",
     "0015-macos-ramdisk-fast-format.patch": "d5e528b651c98ce8596f5fca624635f31b776ee4d7bd0d38e92a6b2968dd68d2",
-    "0016-tokens-renew-a-refused-device-session.patch": "59e4082549ef38d221639b76da1fece57deaa06106d466bdb71815d81c46351e"
+    "0016-tokens-renew-a-refused-device-session.patch": "59e4082549ef38d221639b76da1fece57deaa06106d466bdb71815d81c46351e",
+    "0017-cli-renew-for-downloads-and-time-out.patch": "ea126628359ee9a9efd6954f43a35637128bb9d7d04c5a05ad1299eee4e69681"
   },
   "local_gdk_patches": {
     "0001-json-failed-output-cleanup.patch": "7f8a00bbcc984fe2271fdee07345af2d1b7e5dce66a256e7331f05dc7441b031",
@@ -504,6 +505,11 @@
     "vkd3dProton": "MetalVulkan f11586d1121b6fad84db1fab2fcc0c1d2b0f5a5f",
     "release": "https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v7.0",
     "recordSHA256": "0af8a77e64f7dcefb2e539b108b0e6d76e71fd8efcf26496b3f83c862b48094f",
+    "pipe2Bypass": {
+      "file": "lib/wine/x86_64-unix/ntdll.so",
+      "offset": 181872,
+      "codeSHA256": "c4e5b531c3ce12e2822b81407717b2c6536b2c836d3d143e19dd5f59ae53b2b7"
+    },
     "fileSHA256": {
       "lib/wine/x86_64-unix/ntdll.so": "ab7cf91905a2afda3f882036a062a9d4a7f9f95d541db8cb011323adb92458bf",
       "lib/wine/x86_64-unix/winemac.so": "fcc68c7a8c4c03ad74c290887ff276c19d773b4c9c165076552b5510f4abf6db",
@@ -550,17 +556,17 @@
   },
   "sdl_gamecontrollerdb": {
     "repository": "https://github.com/mdqinc/SDL_GameControllerDB",
-    "commit": "7593c5fe37f730b9a0dba7f60e1cb2d22ee6e4de",
+    "commit": "ad9777100860e892d4970b7061e0efddd08f9f8a",
     "file": "assets/controllers/gamecontrollerdb.txt",
-    "sha256": "5156e1b381397ae7d06644d28967668fa9efa17fa3764a0d78d9761a6006c61d",
+    "sha256": "c1f20cc2d80da42dcd056aaa95b4f1f1faa40eee7bb1bc8584b9633919b913b8",
     "license": "Zlib",
     "licenseFile": "licenses/SDL_GameControllerDB-Zlib.txt",
     "licenseSHA256": "97f35b302b361680ec1e891e95d2d52097bb95abff361434916d99dc1305f127"
   },
   "winemetalgl_java": {
     "repository": "https://github.com/metalsharp/WineMetalGL.git",
-    "version": "4.9.0",
-    "commit": "5b1867694f7b52cf838d282d1135f7c12eb0b2e5",
+    "version": "4.10.0",
+    "commit": "3e4c7d295e4a7bdf700dcff475ed6114a46c5680",
     "license": "LGPL-3.0-or-later",
     "purpose": "OpenGL 4.6 on Metal for Minecraft: Java Edition (scripts/build-winemetalgl-java.py)",
     "glfw": {

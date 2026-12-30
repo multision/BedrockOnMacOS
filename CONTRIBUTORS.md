@@ -12,6 +12,9 @@ changed what.
 - koels
 - riadkabashi (DLSS performance tuning for Mullion, VKD3D-Proton and FEX; the
   website's video hero and community forum)
+- Shine Leaf, from the Blockintosh Discord (the `_pipe2` bypass that lets Blockintosh
+  Intel's Wine start on the Macs where it crashed; `patches/mcsoda/0015` and
+  `scripts/intel_pipe2.py`)
 
 To add yourself, include your name in this list in your pull request. Listing
 is optional. Your commits credit you either way.

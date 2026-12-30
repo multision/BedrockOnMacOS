@@ -1,0 +1,78 @@
+diff --git a/crates/xodus-cli/src/license.rs b/crates/xodus-cli/src/license.rs
+index bb01c42..d2d3ca8 100644
+--- a/crates/xodus-cli/src/license.rs
++++ b/crates/xodus-cli/src/license.rs
+@@ -24,6 +24,9 @@ pub async fn get_license(
+     content_id: String,
+     market: String,
+ ) -> std::result::Result<(DeviceKey, SPLicense), String> {
++    tokens
++        .get_device_sts_token()
++        .map_err(|err| missing("this device's Microsoft session", err))?;
+     let user = tokens
+         .get_user()
+         .map_err(|err| missing("the signed-in Microsoft account", err))?;
+@@ -58,7 +61,7 @@ pub async fn get_license(
+         )],
+     )
+     .await
+-    .expect("Failed to get ms user token");
++    .map_err(|err| format!("could not get a ticket for the Microsoft account: {err}"))?;
+ 
+     let ms_device_token: Token = ms_device_token.into();
+     let Token::Compact(ms_device_token) = ms_device_token else {
+diff --git a/crates/xodus-cli/src/main.rs b/crates/xodus-cli/src/main.rs
+index 36e4030..8c441c0 100644
+--- a/crates/xodus-cli/src/main.rs
++++ b/crates/xodus-cli/src/main.rs
+@@ -148,6 +148,11 @@ async fn main() -> ExitCode {
+     let client = reqwest::ClientBuilder::new()
+         .user_agent(format!("xodus-cli/{}", env!("CARGO_PKG_VERSION")))
+         .connection_verbose(true)
++        // Without these a connection that goes silent keeps a launch or a
++        // download waiting for ever. The second is per read, not per request:
++        // a large download may take as long as it likes.
++        .connect_timeout(std::time::Duration::from_secs(30))
++        .read_timeout(std::time::Duration::from_secs(60))
+         .build()
+         .unwrap();
+     let args = CliArgs::parse();
+diff --git a/crates/xodus-cli/src/package.rs b/crates/xodus-cli/src/package.rs
+index 9b41811..ac80899 100644
+--- a/crates/xodus-cli/src/package.rs
++++ b/crates/xodus-cli/src/package.rs
+@@ -89,14 +89,11 @@ pub async fn get_packages(
+     tokens: &TokenManager,
+     content_id: String,
+ ) -> Result<PackageDetails, Box<dyn std::error::Error>> {
+-    let dev_token = tokens.get_device_sts_token().map_err(|err| {
++    tokens.get_device_sts_token().map_err(|err| {
+         std::io::Error::other(format!(
+             "not logged in: this device's Microsoft session is missing from the keyring ({err}); sign in again"
+         ))
+     })?;
+-    let Token::Legacy(dev_token) = dev_token else {
+-        return Err(Box::new(std::io::Error::other("Invalid STS token")));
+-    };
+     let user_token = tokens.get_user_sts_token().map_err(|err| {
+         std::io::Error::other(format!(
+             "not logged in: the Microsoft account's session token is missing from the keyring ({err}); sign in again"
+@@ -106,6 +103,18 @@ pub async fn get_packages(
+         return Err(Box::new(std::io::Error::other("Unsupported user token")));
+     };
+ 
++    // Asking for a ticket renews a session Microsoft refuses. The account's
++    // request below is signed with it, and refused along with it: the launcher
++    // then asks for a sign-in, which keeps the same device session.
++    let (dev_token, _) = xodus::tokens::device::exchange_device_token(
++        client,
++        tokens,
++        "{d6d5a677-0872-4ab0-9442-bb792fce85c5}",
++        "www.microsoft.com",
++        Some(xodus::models::soap::PolicyReference::mbi_ssl()),
++    )
++    .await?;
++
+     let xsts_token =
+         xodus::api::xbox::run(client, dev_token, legacy, "http://update.xboxlive.com").await;
+ 

@@ -56,6 +56,9 @@ def entitlements_for(relative):
         return [*WINE, CROSS_ARCHITECTURE]
     if re.search(r'/artifacts/Minecraft(Preview|UWP|Dungeons2?|Legends)?GameHost\.app$', relative):
         return WINE
+    # signed again only because the Intel build patches its ntdll.so (scripts/intel_pipe2.py)
+    if relative.endswith('/Blockintosh Wine Intel.app'):
+        return WINE
     if re.search(r'/Python\.framework/Versions/[^/]+/(bin/python3[.0-9]*|Resources/Python\.app)$', relative):
         return PYTHON
     return []

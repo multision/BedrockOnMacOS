@@ -187,6 +187,9 @@ def main():
         (contents / 'Frameworks').mkdir()
         run([sys.executable, '-B', ROOT / 'scripts/package-native-backend.py', backend, '--intel',
              '--runtime-source', args.runtime_source], env=env)
+        import intel_pipe2
+        if intel_pipe2.bypass(backend / 'runtime/wine'):
+            print('Wine Intel uses its pipe() fallback (macOS before 27 has no pipe2)', flush=True)
         for name in ('BedrockOnMacOS', 'BedrockCredentials'):
             shutil.copy2(products / name, contents / 'MacOS' / name)
             clean_build_rpaths(contents / 'MacOS' / name)

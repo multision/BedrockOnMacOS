@@ -77,7 +77,8 @@ class GraphicsTests(unittest.TestCase):
                 if name == 'GPTK 3.0 stable version metadata':
                     continue
                 path = Path(name); path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(b'component')
-            if backend == 'd3dmetal-gptk3':
+            # only where it is missing: with Blockintosh Wine installed, installed_root() is the real, signed runtime
+            if backend == 'd3dmetal-gptk3' and 'GPTK 3.0 stable version metadata' in plan['missing']:
                 import plistlib
                 (gptk3.installed_root() / gptk3.VERSION_PLIST).write_bytes(plistlib.dumps({'CFBundleVersion': '3.0'}))
             env = {'WINE_GPTK_LIBD3DSHARED_PATH': 'old-gptk', 'WINEDLLPATH': 'old-gptk',

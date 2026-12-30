@@ -39,7 +39,6 @@ export BUILD_DEVELOPMENT
 
 ENGINE="$ROOT/artifacts/runtime/engines/blockintosh-wine-9.0-x86_64"
 WINE_TOOLS="$ROOT/.build/wine-tools"
-WINE_SRC_LINK="$ROOT/.build/winegdk-src"
 
 echo "==> 1. Verifying Homebrew & Rust build dependencies..."
 for pkg in bison flex mingw-w64 sqlite openssl@3 xz mpdecimal; do
@@ -157,20 +156,26 @@ echo "==> 5. Building & verifying Wine developer tools (widl, winebuild) & Windo
 python3 "$ROOT/scripts/prepare-sources.py" --gdk-only
 git -C "$ROOT/upstream/WineGDK" sparse-checkout disable
 mkdir -p "$(dirname "$WINE_TOOLS")" "$ROOT/.build"
-ln -sfn "$ROOT/upstream/WineGDK" "$WINE_SRC_LINK"
 
 if [ ! -x "$WINE_TOOLS/tools/widl/widl" ] || [ ! -x "$WINE_TOOLS/tools/winebuild/winebuild" ] || [ ! -f "$WINE_TOOLS/include/propidl.h" ]; then
-  rm -rf "$WINE_TOOLS" && mkdir -p "$WINE_TOOLS"
+  # Wine's configure and makedep can't handle spaces in a path, and this checkout may have some: build in a temporary
+  # folder, reaching the source through a link there, and move the result into place.
+  WINE_TOOLS_WORK="$(mktemp -d /tmp/blockintosh-wine-tools.XXXXXX)"
+  ln -s "$ROOT/upstream/WineGDK" "$WINE_TOOLS_WORK/src"
+  mkdir "$WINE_TOOLS_WORK/build"
   (
-    cd "$WINE_TOOLS"
+    cd "$WINE_TOOLS_WORK/build"
     PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$PATH" \
-      "$WINE_SRC_LINK/configure" CC="clang -arch x86_64" --build=x86_64-apple-darwin --enable-win64 --without-x --without-freetype
+      "$WINE_TOOLS_WORK/src/configure" CC="clang -arch x86_64" --build=x86_64-apple-darwin --enable-win64 --without-x --without-freetype
     PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$PATH" \
       make -j"$(sysctl -n hw.ncpu)" \
       YACC="$(brew --prefix bison)/bin/bison" \
       FLEX="$(brew --prefix flex)/bin/flex" \
       tools/widl/all tools/winebuild/all include/all
   )
+  rm -rf "$WINE_TOOLS"
+  mv "$WINE_TOOLS_WORK/build" "$WINE_TOOLS"
+  rm -rf "$WINE_TOOLS_WORK"
 fi
 
 test -x "$WINE_TOOLS/tools/widl/widl" && test -x "$WINE_TOOLS/tools/winebuild/winebuild" && test -f "$WINE_TOOLS/include/propidl.h"
@@ -318,7 +323,7 @@ fi
 test -d "$ARM64_APP" && echo "    [OK] Exported: $ARM64_APP"
 
 if [[ "$BUILD_INTEL" -eq 1 ]]; then
-  echo "==> 12. Building, patching (_pipe2), & exporting Blockintosh Intel.app to $INTEL_APP..."
+  echo "==> 12. Building & exporting Blockintosh Intel.app to $INTEL_APP..."
   if command -v rustup >/dev/null 2>&1; then
     rustup target add x86_64-apple-darwin || true
     if [[ -d "$ROOT/artifacts/release-066/toolchain/rustup" ]]; then
@@ -360,37 +365,7 @@ if [[ "$BUILD_INTEL" -eq 1 ]]; then
     echo "    [OK] $INTEL_APP already exported (skipping)"
   fi
 
-  python3 - <<'EOF'
-import os, re, subprocess
-from pathlib import Path
-
-intel_app = Path(os.environ["INTEL_APP"])
-candidates = list(intel_app.rglob("Blockintosh Wine Intel.app/Contents/lib/wine/x86_64-unix/ntdll.so"))
-if not candidates:
-    raise SystemExit("Warning: Intel ntdll.so not found inside Blockintosh Intel.app to patch _pipe2.")
-
-for ntdll in candidates:
-    dis = subprocess.check_output(["otool", "-tV", str(ntdll)], text=True)
-    match = re.search(
-        r"^_server_pipe:\n(?:.*\n){1,10}?([0-9a-f]+)\s+(jne|jmp)\s+0x([0-9a-f]+)\n"
-        r"(?:.*\n){1,12}?[0-9a-f]+\s+callq\s+0x[0-9a-f]+\s+## symbol stub for: _pipe2",
-        dis, re.M)
-    if not match:
-        raise SystemExit(f"Could not identify server_pipe _pipe2 branch in {ntdll}")
-    branch = int(match.group(1), 16)
-    if match.group(2) == "jmp":
-        print("    [OK] _pipe2 already bypassed in:", ntdll)
-        continue
-    data = bytearray(ntdll.read_bytes())
-    if data[branch] != 0x75:
-        raise SystemExit(f"Unexpected branch opcode at {branch:#x}: {data[branch]:#x}")
-    data[branch] = 0xeb
-    ntdll.write_bytes(data)
-    subprocess.run(["codesign", "--force", "--sign", "-", str(ntdll)], check=True)
-    print("    [PATCHED] _pipe2 -> pipe() fallback in:", ntdll)
-subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(intel_app)], check=True)
-print("    [SIGNED] Exported & re-signed:", intel_app)
-EOF
+  python3 "$ROOT/scripts/intel_pipe2.py" "$INTEL_APP"
 fi
 echo "==> Done! App bundle(s) exported to:"
 echo "    - $ARM64_APP"
