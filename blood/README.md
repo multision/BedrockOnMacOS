@@ -1,7 +1,13 @@
 # The launcher backend in Blood
 
 An experiment: `scripts/launcher_service.py`, one command at a time, in
-[Blood](https://github.com/anomalyco/blood). The app doesn't use it yet.
+[Blood](https://github.com/anomalyco/blood). Release builds don't include it. The
+launcher uses it in an app that carries it, which `scripts/build-blood-app.py`
+makes from an installed Blockintosh for testing. This goes back to Python alone:
+
+```sh
+defaults write dev.bedrockonmacos.launcher pythonBackend -bool YES
+```
 
 | Command | Where |
 |---|---|
