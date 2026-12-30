@@ -2,7 +2,7 @@
 namespace blockintosh.renderers
 
 /// The Wine release these folders belong to (launcher_metalsharp.VERSION); tests/test_blood_backend.py compares them.
-pub const VERSION: str = "9.0"
+pub const VERSION: str = "10.0"
 
 priv fn all_files(folder: str, names: Vec<str>) -> bool needs { std.sys.Fs } {
     for name in names { if !blockintosh.files.is_file("$folder/$name") { return false } }

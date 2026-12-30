@@ -435,7 +435,7 @@ class BloodBackendTests(unittest.TestCase):
         write(self.root / 'artifacts/uwp-build/x86_64-windows/twinapi.appcore.dll')
         self.same_change('uwp-setting', '--enabled', 'on')
         self.same_change('graphics-backend', '--backend', 'dxmt', refused=True)
-        engine = self.root / 'artifacts/runtime/engines/blockintosh-wine-9.0-x86_64/lib/dxmt'
+        engine = self.root / 'artifacts/runtime/engines/blockintosh-wine-10.0-x86_64/lib/dxmt'
         for name in ('d3d11', 'dxgi', 'd3d10core', 'winemetal', 'd3d12', 'd3d12core'):
             write(engine / f'x86_64-windows/{name}.dll')
         write(engine / 'x86_64-unix/winemetal.so')
@@ -724,7 +724,7 @@ class BloodBackendTests(unittest.TestCase):
         """Stand-ins for both runtimes' wineserver, which only log. -k says whether something ran in the prefix."""
         self.use_backend()
         for name in ('x86_64', 'arm64'):
-            server = write(self.root / f'artifacts/runtime/engines/blockintosh-wine-9.0-{name}/bin/wineserver',
+            server = write(self.root / f'artifacts/runtime/engines/blockintosh-wine-10.0-{name}/bin/wineserver',
                            '#!/bin/sh\necho "' + name + ' $@ $WINEPREFIX $WINEDEBUG $KEPT" >> "$BOM_DATA_DIR/server.log"\n'
                            '[ "$1" = -w ] || [ -f "$WINEPREFIX/session" ]\n')
             server.chmod(0o755)
@@ -767,7 +767,7 @@ class BloodBackendTests(unittest.TestCase):
         prefix = self.data / 'steam/prefix'
         write(prefix / 'system.reg')
         self.assertTrue(json.loads(self.same_change('steam-status', '--game', 'legends'))['needsUpdate'])
-        runtime = self.root / 'artifacts/runtime/engines/blockintosh-wine-9.0-x86_64'
+        runtime = self.root / 'artifacts/runtime/engines/blockintosh-wine-10.0-x86_64'
         write(prefix / '.blockintosh-steam-runtime', str(runtime / 'bin/wine'))
         write(prefix / '.blockintosh-steam-lane', 'rosetta\n')
         self.assertFalse(json.loads(self.same_change('steam-status'))['needsUpdate'])
