@@ -10,6 +10,9 @@ An experiment: `scripts/launcher_service.py`, one command at a time, in
 | `content-status` | `content.blood`, `shared.blood`, `session.blood` |
 | `transition-list` | `transition.blood` |
 | `status` | `status.blood`, `settings.blood`, `renderers.blood`, `games.blood`, `options.blood` |
+| `worlds` | `content.blood` |
+| the settings commands (`display-setting` to `uwp-setting`), `graphics-backend`, `profile-create`, `profile-rename`, `profile-recover` | `changes.blood`, `arguments.blood` |
+| `graphics` | `pacing.blood` |
 
 Every other command, and any case these don't cover, runs the Python service in
 this process's place with the same arguments. That includes errors, a build's

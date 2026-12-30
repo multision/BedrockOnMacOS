@@ -1,0 +1,101 @@
+/// The command line of the commands written in Blood, as argparse reads it in scripts/launcher_service.py. Anything
+/// argparse would refuse, abbreviate or explain is left to it.
+namespace blockintosh.arguments
+
+pub struct Request {
+    command: str
+    profile: str = "default"
+    engine: str = blockintosh.places.ENGINE
+    prefix: Option<str> = .None
+    options: Vec<(str, str)> = []
+}
+
+/// An option of a command: the values it takes (none for any) and whether it must be there.
+pub struct Rule { name: str, choices: Vec<str>, required: bool }
+
+priv fn must(name: str, choices: Vec<str>) -> Rule { Rule { name: name.clone(), choices: choices.clone(), required: true } }
+priv fn may(name: str, choices: Vec<str>) -> Rule { Rule { name: name.clone(), choices: choices.clone(), required: false } }
+
+/// The options of a command written in Blood; none for a command that isn't.
+pub fn rules(command: str) -> Option<Vec<Rule>> {
+    let switch: Vec<str> = ["on", "off"]
+    let editions: Vec<str> = ["release", "preview"]
+    let lanes: Vec<str> = ["fex", "mullion"]
+    let scales: Vec<str> = ["off", "1.5", "1.75", "2"]
+    let amounts: Vec<str> = ["auto", "0", "10", "15", "25"]
+    match command {
+        "profile-list" | "transition-list" | "status" | "content-status" | "cache-status" | "worlds" => .Some([])
+        "display-setting" => .Some([must("hidpi", switch)])
+        "metal3-setting" | "gptk-dlss-setting" | "runtime-compatibility" | "preview-compatibility" | "presence-setting"
+            | "achievements-setting" | "uwp-setting" => .Some([must("enabled", switch)])
+        "fex-metalfx-setting" => .Some([may("scale", scales), may("sharpness", amounts), may("lane", lanes)])
+        "fex-dlss-quality" => .Some([must("quality", ["ultra_performance", "performance", "balanced", "quality"]), may("lane", ["fex", "mullion", "gptk"])])
+        "fex-feature-setting" => .Some([must("feature", ["rtx", "dlss"]), must("enabled", switch), may("lane", lanes)])
+        "gptk-metalfx-setting" => .Some([may("scale", scales), may("sharpness", amounts)])
+        "gptk-rtx-setting" => .Some([must("backend", ["d3dmetal", "fex-d3dmetal", "d3dmetal-gptk3"]), must("enabled", switch)])
+        "treatment-cache-setting" => .Some([must("edition", editions), must("enabled", switch)])
+        "graphics" => .Some([may("edition", editions), must("vsync", switch), must("fps", [])])
+        "graphics-backend" => .Some([must("backend", ["d3dmetal", "d3dmetal-gptk3", "dxmt"])])
+        "profile-create" | "profile-rename" => .Some([must("name", [])])
+        "profile-recover" => .Some([must("id", [])])
+        _ => .None
+    }
+}
+
+/// The request, or none for one that is argparse's to read.
+pub fn read(args: Vec<str>) -> Option<Request> {
+    let request = Request { command: "" }
+    let i: u64 = 0
+    while i < args.len() && args[i].starts_with("-") {
+        if i + 1 == args.len() { return .None }
+        let value = args[i + 1].clone()
+        match args[i] {
+            "--profile" => request.profile = value
+            "--prefix" => request.prefix = .Some(value)
+            "--runtime" => {
+                if !(value is "mcsoda-x64" | "metalsharp-fex" | "gamehub-x64") { return .None }
+                request.engine = if value == blockintosh.places.LEGACY_ENGINE { blockintosh.places.ENGINE } else { value }
+            }
+            _ => return .None
+        }
+        i += 2
+    }
+    if i >= args.len() { return .None }
+    request.command = args[i].clone()
+    let known = rules(request.command) ?? return .Some(request)
+    i += 1
+    while i < args.len() {
+        if i + 1 == args.len() || !args[i].starts_with("--") || args[i + 1].starts_with("-") { return .None }
+        let name = args[i][2..args[i].len()].clone()
+        let value = args[i + 1].clone()
+        let fits = false
+        for rule in known { if rule.name == name && (rule.choices.is_empty() || rule.choices.contains(value)) { fits = true } }
+        if !fits || request.option(name) is .Some(_) { return .None }
+        request.options.push((name, value))
+        i += 2
+    }
+    for rule in known { if rule.required && request.option(rule.name) is .None { return .None } }
+    .Some(request)
+}
+
+pub fn Request.option(r: Request, name: str) -> Option<str> {
+    for (key, value) in r.options { if key == name { return .Some(value.clone()) } }
+    .None
+}
+
+/// Whether an on/off option is on.
+pub fn Request.on(r: Request, name: str) -> bool { r.option(name) == .Some("on") }
+
+test "global options come before a command and its own after" {
+    let r = read(["--profile", "x", "--runtime", "gamehub-x64", "cache-status"]) ?? Request { command: "" }
+    assert r.command == "cache-status" && r.profile == "x" && r.engine == "mcsoda-x64"
+    let s = read(["display-setting", "--hidpi", "on"]) ?? Request { command: "" }
+    assert s.on("hidpi") && s.option("other") is .None
+}
+
+test "what argparse would refuse is left to it" {
+    let cases: Vec<Vec<str>> = [["cache-status", "--help"], ["--runtime", "other", "cache-status"], ["display-setting"], ["display-setting", "--hidpi", "maybe"],
+                ["display-setting", "--hidpi=on"], ["display-setting", "--hid", "on"], ["display-setting", "--hidpi", "on", "--hidpi", "off"],
+                ["profile-create", "--name", "-x"], ["--profile", "x"]]
+    for bad in cases { assert read(bad) is .None }
+}

@@ -1,8 +1,10 @@
 """The Blood backend (blood/) gives the Python service's exact answers: the same bytes on stdout, the same files left
 behind, on data chosen to be awkward. Skipped until the backend is built (blood/README.md)."""
+import fcntl
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import socket
@@ -111,6 +113,27 @@ class BloodBackendTests(unittest.TestCase):
         self.assertEqual(self.files(), left)
         return answer
 
+    def everything(self):
+        """Every file's content and mode, with dates and random names made alike."""
+        plain = lambda text: re.sub(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', '<id>', re.sub(r'launcher-\d{19}', 'launcher-<now>', text))
+        return {plain(str(path.relative_to(self.data))): (oct(path.stat().st_mode & 0o777), plain(path.read_bytes().decode('latin-1')))
+                for path in sorted(self.data.rglob('*')) if path.is_file()}, plain
+
+    def same_change(self, *arguments, refused=False):
+        """A command that changes something, by both backends from the same data."""
+        kept = self.top / 'kept'
+        shutil.copytree(self.data, kept, symlinks=True)
+        expected = self.python(*arguments)
+        left, plain = self.everything()
+        shutil.rmtree(self.data)
+        shutil.move(kept, self.data)
+        actual = self.blood(*arguments, only='' if refused else '1')
+        self.assertEqual(actual.stderr.decode(), expected.stderr.decode())
+        self.assertEqual((actual.returncode, expected.returncode), (1, 1) if refused else (0, 0))
+        self.assertEqual(plain(actual.stdout.decode()), plain(expected.stdout.decode()))
+        self.assertEqual(self.everything()[0], left)
+        return actual.stdout.decode()
+
     def metadata(self, folder, value):
         return write(folder / 'profile.json', value if isinstance(value, (str, bytes)) else json.dumps(value))
 
@@ -209,6 +232,7 @@ class BloodBackendTests(unittest.TestCase):
 
     def test_content_status(self):
         self.fill()
+        self.same('worlds')
         answer = self.same('content-status')
         self.assertEqual(len(answer['worlds']), 7)
         self.assertEqual(len(answer['packs']), 5)
@@ -364,6 +388,90 @@ class BloodBackendTests(unittest.TestCase):
         self.assertIsNone(self.same('status')['skinPath'])
         write(self.data / 'account-selection.json', '{broken')
         self.assertEqual(self.blood('status').returncode, 3)
+
+    def test_setting_commands(self):
+        commands = [['display-setting', '--hidpi', 'on'], ['metal3-setting', '--enabled', 'off'],
+                    ['fex-metalfx-setting', '--scale', '1.75'], ['fex-metalfx-setting', '--scale', 'off', '--sharpness', 'auto', '--lane', 'mullion'],
+                    ['fex-metalfx-setting', '--sharpness', '25'], ['fex-dlss-quality', '--quality', 'balanced', '--lane', 'gptk'],
+                    ['fex-dlss-quality', '--quality', 'quality'], ['fex-dlss-quality', '--quality', 'performance', '--lane', 'mullion'],
+                    ['fex-feature-setting', '--feature', 'dlss', '--enabled', 'on'], ['fex-feature-setting', '--feature', 'rtx', '--enabled', 'on', '--lane', 'mullion'],
+                    ['gptk-metalfx-setting', '--scale', '2', '--sharpness', '10'], ['gptk-rtx-setting', '--backend', 'fex-d3dmetal', '--enabled', 'on'],
+                    ['gptk-rtx-setting', '--backend', 'd3dmetal-gptk3', '--enabled', 'off'], ['gptk-dlss-setting', '--enabled', 'on'],
+                    ['gptk-dlss-setting', '--enabled', 'off'], ['treatment-cache-setting', '--edition', 'preview', '--enabled', 'on'],
+                    ['presence-setting', '--enabled', 'off'], ['achievements-setting', '--enabled', 'on']]
+        path = self.data / 'default/launch-settings.json'
+        for command in commands:
+            with self.subTest(command=command):
+                path.unlink(missing_ok=True)
+                self.same_change(*command)
+                self.settings(kept={'a': [1.50, None, 'é']}, graphicsBackend='dxmt', fexDLSS=True, gptkDLSS=True, treatmentCacheWorkaround={'release': True})
+                self.same_change(*command)
+        self.metadata(self.data / 'profiles' / PROFILE, {'id': PROFILE, 'name': 'Second'})
+        self.same_change('--profile', PROFILE, 'display-setting', '--hidpi', 'off')
+        for command in (['fex-metalfx-setting'], ['--profile', PROFILE[:-1] + '0', 'display-setting', '--hidpi', 'on']):
+            with self.subTest(refused=command):
+                self.same_change(*command, refused=True)
+        path.write_text('{broken')
+        self.same_change('display-setting', '--hidpi', 'on', refused=True)
+
+    def test_launcher_wide_settings(self):
+        self.same_change('runtime-compatibility', '--enabled', 'on')
+        self.same_change('preview-compatibility', '--enabled', 'off')
+        self.same_change('uwp-setting', '--enabled', 'off')
+        write(self.data / 'launcher-settings.json', '{"runtimeCompatibilityRetry": 3}')
+        self.same_change('runtime-compatibility', '--enabled', 'on', refused=True)
+        write(self.data / 'launcher-settings.json', '{"other": 1}')
+        self.use_backend()
+        self.same_change('uwp-setting', '--enabled', 'on', refused=True)
+        write(self.root / 'artifacts/uwp-build/x86_64-windows/twinapi.appcore.dll')
+        self.same_change('uwp-setting', '--enabled', 'on')
+        self.same_change('graphics-backend', '--backend', 'dxmt', refused=True)
+        engine = self.root / 'artifacts/runtime/engines/blockintosh-wine-9.0-x86_64/lib/dxmt'
+        for name in ('d3d11', 'dxgi', 'd3d10core', 'winemetal', 'd3d12', 'd3d12core'):
+            write(engine / f'x86_64-windows/{name}.dll')
+        write(engine / 'x86_64-unix/winemetal.so')
+        self.same_change('graphics-backend', '--backend', 'dxmt')
+        self.settings(graphicsBackend='fex-mullion')
+        self.same_change('graphics-backend', '--backend', 'dxmt')
+
+    def test_frame_pacing(self):
+        self.same_change('graphics', '--vsync', 'off', '--fps', '60')
+        first = write(self.games / 'minecraftpe/options.txt', 'a:é\r\ngfx_vsync:1\r\ngfx_max_framerate:60\r\ngfx_max_framerate_advanced:9\r\n')
+        second = write(self.games.parent.parent.parent / '456/games/com.mojang/minecraftpe/options.txt', 'gfx_vsync:0\ngfx_max_framerate:0\n')
+        self.same_change('graphics', '--vsync', 'on', '--fps', '120', '--edition', 'release')
+        self.assertIn('gfx_max_framerate:0\r\n', first.read_bytes().decode())
+        self.same_change('graphics', '--vsync', 'off', '--fps', '0', '--edition', 'preview')
+        write(second, 'gfx_max_framerate:5\n')
+        before = first.read_bytes()
+        self.same_change('graphics', '--vsync', 'off', '--fps', '30', refused=True)
+        self.assertEqual(first.read_bytes(), before)
+        write(second, '')
+        first.parent.chmod(0o500)   # the backup can't be written: nothing changes and Python says why
+        self.addCleanup(first.parent.chmod, 0o700)
+        self.assertIn('frame pacing', self.blood('graphics', '--vsync', 'off', '--fps', '30').stderr.decode())
+        self.assertEqual(first.read_bytes(), before)
+
+    def test_profile_changes(self):
+        self.same_change('profile-create', '--name', '  Zoë 🎮 ')
+        identifier = json.loads(self.blood('profile-create', '--name', 'New').stdout)['id']
+        self.assertIn(identifier, self.python('profile-list').stdout.decode())
+        self.same_change('--profile', identifier, 'profile-rename', '--name', 'Renamed')
+        self.same_change('profile-rename', '--name', 'Default', refused=True)
+        self.same_change('profile-create', '--name', 'x' * 41, refused=True)
+        self.metadata(self.data / 'removed-profiles' / PROFILE, {'id': PROFILE, 'name': 'Back'})
+        self.same_change('profile-recover', '--id', PROFILE)
+        self.same_change('profile-recover', '--id', PROFILE, refused=True)
+
+    def test_one_operation_at_a_time(self):
+        with (self.data / 'operation.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.assertIn('another operation', self.blood('display-setting', '--hidpi', 'on').stderr.decode())
+            self.assertIn('already running', self.blood('display-setting', '--hidpi', 'on', only='').stderr.decode())
+        self.assertEqual(self.blood('display-setting', '--hidpi', 'on').returncode, 0)
+
+    def test_game_session_blocks_changes(self):
+        self.play(self.top / 'open')
+        self.same_change('display-setting', '--hidpi', 'on', refused=True)
 
     def test_transition_list(self):
         self.same('transition-list')

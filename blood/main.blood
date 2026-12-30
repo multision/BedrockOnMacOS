@@ -2,54 +2,10 @@
 /// left to Python, runs scripts/launcher_service.py in this process's place with the same arguments.
 namespace blockintosh
 
-pub struct Request {
-    command: str
-    profile: str = "default"
-    engine: str = blockintosh.places.ENGINE
-    prefix: Option<str> = .None
-}
-
-/// The arguments of a command that takes none of its own, else none.
-pub fn read_arguments(args: Vec<str>) -> Option<Request> {
-    let request = Request { command: "" }
-    let i: u64 = 0
-    while i < args.len() {
-        let arg = args[i].clone()
-        if !arg.starts_with("-") {
-            if i + 1 != args.len() { return .None }
-            request.command = arg
-            return .Some(request)
-        }
-        if i + 1 == args.len() { return .None }
-        let value = args[i + 1].clone()
-        match arg {
-            "--profile" => request.profile = value
-            "--prefix" => request.prefix = .Some(value)
-            "--runtime" => {
-                if !(value is "mcsoda-x64" | "metalsharp-fex" | "gamehub-x64") { return .None }
-                request.engine = if value == blockintosh.places.LEGACY_ENGINE { blockintosh.places.ENGINE } else { value }
-            }
-            _ => return .None
-        }
-        i += 2
-    }
-    .None
-}
-
-/// The Wine prefix a command works on.
-fn prefix_of(p: blockintosh.places.Places, r: Request) -> str needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
-    let prefix = blockintosh.profiles.prefix_for(p, r.profile, r.engine)?
-    if r.prefix is .Some(chosen) {
-        if r.profile != "default" { fail blockintosh.json.Handoff { why: "a prefix for a managed profile" } }
-        prefix = blockintosh.places.expand(chosen)?
-    }
-    prefix
-}
-
 /// content-status
-fn content_status(p: blockintosh.places.Places, r: Request) -> std.json.Value
+fn content_status(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> std.json.Value
     needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Unix, blockintosh.session.User } fails { blockintosh.json.Handoff } {
-    let prefix = prefix_of(p, r)?
+    let prefix = blockintosh.profiles.prefix_of(p, r)?
     let (worlds, packs) = blockintosh.content.while_playing(p.data, prefix)?
     let out = std.json.object()
     out.push("worlds", worlds)
@@ -61,23 +17,29 @@ fn content_status(p: blockintosh.places.Places, r: Request) -> std.json.Value
     out.finish()
 }
 
-fn answer(args: Vec<str>) -> std.json.Value
-    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Unix, std.os.Libc, blockintosh.session.User } fails { blockintosh.json.Handoff } {
-    let request = read_arguments(args) ?? fail blockintosh.json.Handoff { why: "arguments for Python" }
-    if !(request.command is "profile-list" | "transition-list" | "status" | "content-status" | "cache-status") { fail blockintosh.json.Handoff { why: "not written in Blood yet" } }
+fn answer(args: Vec<str>) -> str
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Unix, std.sys.Random, std.os.Libc, blockintosh.session.User } fails { blockintosh.json.Handoff } {
+    let request = blockintosh.arguments.read(args) ?? fail blockintosh.json.Handoff { why: "arguments for Python" }
+    if blockintosh.arguments.rules(request.command) is .None { fail blockintosh.json.Handoff { why: "not written in Blood yet" } }
     let p = blockintosh.places.find()?
     if !blockintosh.places.settled(p)? { fail blockintosh.json.Handoff { why: "this build's first run with this data" } }
-    match request.command {
+    let value = match request.command {
         "profile-list" => blockintosh.profiles.list_command(p)?
         "transition-list" => blockintosh.transition.list_command(p)?
-        "status" => blockintosh.status.command(p, request.profile, request.engine, prefix_of(p, request)?, python())?
+        "status" => blockintosh.status.command(p, request.profile, request.engine, blockintosh.profiles.prefix_of(p, request)?, python())?
         "content-status" => content_status(p, request)?
-        _ => {
+        "worlds" => {
+            let prefix = blockintosh.profiles.prefix_of(p, request)?
+            blockintosh.json.list(blockintosh.content.worlds(prefix, blockintosh.shared.content_roots(p.data, prefix, .None)?))
+        }
+        "cache-status" => {
             // argparse is followed by a profile lookup for every command that isn't about the profiles themselves
-            let _ = prefix_of(p, request)?
+            let _ = blockintosh.profiles.prefix_of(p, request)?
             blockintosh.caches.status_command(p)?
         }
+        _ => return blockintosh.changes.command(p, request)?
     }
+    blockintosh.json.dumps(value, false)
 }
 
 /// The Python the launcher chose, else the first python3 in PATH.
@@ -109,7 +71,7 @@ pub fn main() -> u8 {
     provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, blockintosh.session.User } {
         let args = std.os.args()
         try {
-            let text = blockintosh.json.dumps(answer(args)?, false)
+            let text = answer(args)?
             std.sys.Stdio.write_out("$text\n")?
             0
         } catch {
@@ -123,11 +85,4 @@ pub fn main() -> u8 {
             std.sys.IoError { .. } => 1
         }
     }
-}
-
-test "global options come before a command without options" {
-    let r = read_arguments(["--profile", "x", "--runtime", "gamehub-x64", "cache-status"]) ?? Request { command: "" }
-    assert r.command == "cache-status" && r.profile == "x" && r.engine == "mcsoda-x64"
-    assert read_arguments(["cache-status", "--help"]) is .None
-    assert read_arguments(["--runtime", "other", "cache-status"]) is .None
 }

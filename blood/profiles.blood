@@ -30,7 +30,7 @@ pub fn clean_name(name: str) -> Option<str> {
     .Some(value)
 }
 
-priv fn record(p: blockintosh.places.Places, id: str, name: str) -> Profile {
+pub fn record(p: blockintosh.places.Places, id: str, name: str) -> Profile {
     let prefixes: Vec<(str, str)> = []
     for (engine, folder) in blockintosh.places.engines() {
         let path = if id == "default" { blockintosh.places.default_prefix(p, engine, folder) } else { "${p.data}/profiles/$id/prefixes/$engine" }
@@ -156,6 +156,16 @@ pub fn prefix_for(p: blockintosh.places.Places, id: str, engine: str) -> str nee
         return blockintosh.places.expand(wanted)?
     }
     fail blockintosh.json.Handoff { why: "the selected profile no longer exists" }
+}
+
+/// The Wine prefix a command works on.
+pub fn prefix_of(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
+    let prefix = prefix_for(p, r.profile, r.engine)?
+    if r.prefix is .Some(chosen) {
+        if r.profile != "default" { fail blockintosh.json.Handoff { why: "a prefix for a managed profile" } }
+        prefix = blockintosh.places.expand(chosen)?
+    }
+    prefix
 }
 
 test "only canonical UUIDs name a profile" {
