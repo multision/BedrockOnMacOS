@@ -1,8 +1,56 @@
 {
  "schema": 1,
  "source": "https://github.com/LiteLDev/LeviLamina/releases",
- "fetched": 1796051065,
+ "fetched": 1798657935,
  "releases": [
+  {
+   "version": "26.60.14",
+   "tag": "v26.60.14",
+   "published": "2026-12-07",
+   "prerelease": false,
+   "url": "https://github.com/LiteLDev/LeviLamina/releases/tag/v26.60.14",
+   "manifest": "lip.toml",
+   "gameVersion": "1.26.60.5",
+   "runtimeData": "26.60.5-client.22",
+   "serverVersion": "1.26.60",
+   "dependencies": {
+    "github.com/LiteLDev/CrashLogger": "1.4.*",
+    "github.com/LiteLDev/levilamina-loc": "1.7.*",
+    "github.com/LiteLDev/PeEditor": "3.9.*",
+    "github.com/LiteLDev/PreLoader": "1.16.8",
+    "github.com/LiteLDev/bedrock-runtime-data": "26.60.5-client.22"
+   },
+   "asset": {
+    "name": "levilamina-v26.60.14-client-release-windows-x64.zip",
+    "url": "https://github.com/LiteLDev/LeviLamina/releases/download/v26.60.14/levilamina-v26.60.14-client-release-windows-x64.zip",
+    "available": true,
+    "sha256": "b16b5e1ec296d6872ace155a005506396ea254f88a2462a1f8e539f6eed8339f"
+   }
+  },
+  {
+   "version": "26.60.13",
+   "tag": "v26.60.13",
+   "published": "2026-12-03",
+   "prerelease": false,
+   "url": "https://github.com/LiteLDev/LeviLamina/releases/tag/v26.60.13",
+   "manifest": "lip.toml",
+   "gameVersion": "1.26.60.5",
+   "runtimeData": "26.60.5-client.21",
+   "serverVersion": "1.26.60",
+   "dependencies": {
+    "github.com/LiteLDev/CrashLogger": "1.4.*",
+    "github.com/LiteLDev/levilamina-loc": "1.7.*",
+    "github.com/LiteLDev/PeEditor": "3.9.*",
+    "github.com/LiteLDev/PreLoader": "1.16.8",
+    "github.com/LiteLDev/bedrock-runtime-data": "26.60.5-client.21"
+   },
+   "asset": {
+    "name": "levilamina-v26.60.13-client-release-windows-x64.zip",
+    "url": "https://github.com/LiteLDev/LeviLamina/releases/download/v26.60.13/levilamina-v26.60.13-client-release-windows-x64.zip",
+    "available": true,
+    "sha256": "6119d8cdf9dea8e1f40c10f9b5ac2e562f0e835579a5de65b58f43af7b6eb4f0"
+   }
+  },
   {
    "version": "26.60.12",
    "tag": "v26.60.12",
