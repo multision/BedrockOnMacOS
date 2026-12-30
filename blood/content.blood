@@ -1,0 +1,338 @@
+/// Worlds and packs for the launcher's poll while a game runs (scripts/launcher_content.py).
+namespace blockintosh.content
+
+priv const DAY_SECONDS: i64 = 86_400
+priv const MAX_LANG_BYTES: u64 = 8_388_608
+/// How long the poll may reuse its last scan when no world or pack folder changed.
+priv const REUSE_SECONDS: f64 = 60.0
+
+priv fn pack_kinds() -> Vec<str> {
+    ["behavior_packs", "resource_packs", "skin_packs", "world_templates", "development_behavior_packs", "development_resource_packs"]
+}
+
+/// `st_mtime`: Python adds the two parts as floats.
+priv fn seconds(ns: i64) -> f64 { (ns / 1_000_000_000).to_f64() + 1e-9 * (ns % 1_000_000_000).to_f64() }
+
+pub fn now() -> f64 needs { std.sys.Clock } { std.sys.Clock.wall().ns.to_f64() / 1e9 }
+
+priv fn world(prefix: str, folder: str, edition: str) -> Option<std.json.Value> needs { std.sys.Fs } {
+    let level = blockintosh.files.follow("$folder/level.dat") ?? return .None
+    if !(level.kind is .File) { return .None }
+    let id = blockintosh.files.name_of(folder)
+    let name = match blockintosh.files.read_text("$folder/levelname.txt") {
+        .Some(raw) => blockintosh.text.take(blockintosh.text.strip(raw), 200)
+        .None => id.clone()
+    }
+    // Bedrock updates LevelDB throughout play; level.dat alone can lag.
+    let saved = seconds(level.modified.ns)
+    for entry in blockintosh.files.names("$folder/db") {
+        let path = "$folder/db/$entry"
+        if !(std.text.ascii_lower_str(blockintosh.files.suffix_of(entry)) is ".ldb" | ".log" | ".sst") { continue }
+        if blockintosh.files.itself(path) is .Some(info) && info.kind is .File {
+            let at = seconds(info.modified.ns)
+            if at > saved { saved = at }
+        }
+    }
+    let out = std.json.object()
+    out.push("id", blockintosh.json.text(folder[prefix.len() + 1..folder.len()].clone()))
+    out.push("name", blockintosh.json.text(if name.is_empty() { id } else { name }))
+    out.push("path", blockintosh.json.text(folder))
+    out.push("edition", blockintosh.json.text(edition))
+    out.push("modified", blockintosh.json.float(saved))
+    .Some(out.finish())
+}
+
+pub fn worlds(prefix: str, roots: Vec<str>) -> Vec<std.json.Value> needs { std.sys.Fs } {
+    let out: Vec<std.json.Value> = []
+    for root in roots {
+        for name in blockintosh.files.names("$root/minecraftWorlds") {
+            let folder = "$root/minecraftWorlds/$name"
+            if blockintosh.files.is_link(folder) || !blockintosh.files.is_dir(folder) { continue }
+            if world(prefix, folder, blockintosh.shared.edition_of(root)) is .Some(found) { out.push(found) }
+        }
+    }
+    out
+}
+
+/// Blank out the comments Bedrock allows in a manifest, leaving strings alone.
+pub fn without_comments(text: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let at: u64 = 0
+    let quoted = false
+    while at < text.len() {
+        let c = text.byte(at)
+        let next: u8 = if at + 1 < text.len() { text.byte(at + 1) } else { 0 }
+        if quoted {
+            out.push_byte(c)
+            if c == '\\' && at + 1 < text.len() {
+                out.push_byte(next)
+                at += 1
+            } else if c == '"' { quoted = false }
+            at += 1
+        } else if c == '/' && next == '/' {
+            while at < text.len() && text.byte(at) != '\n' && text.byte(at) != '\r' { at += 1 }
+        } else if c == '/' && next == '*' {
+            let end = text.find_from("*/", at + 2) catch { NotFound { .. } => return text.clone() }
+            out.push_byte(' ')
+            at = end + 2
+        } else {
+            quoted = c == '"'
+            out.push_byte(c)
+            at += 1
+        }
+    }
+    out.to_str() catch { std.Malformed { .. } => text.clone() }
+}
+
+priv fn without_bom(text: str) -> str {
+    if text.starts_with("\u{feff}") { text[3..text.len()].clone() } else { text.clone() }
+}
+
+/// English display strings; none when the pack has no usable language file.
+pub fn translations(text: str) -> Map<str, str> {
+    let out: Map<str, str> = Map.new()
+    for line in blockintosh.text.lines(without_bom(text)) {
+        if blockintosh.text.strip(line).starts_with("#") { continue }
+        let at = line.find("=") catch { NotFound { .. } => continue }
+        let key = blockintosh.text.strip(line[0..at])
+        let value = blockintosh.text.strip(blockintosh.text.before(blockintosh.text.before(line[at + 1..line.len()].clone(), "\t#"), "##"))
+        if !key.is_empty() && !value.is_empty() { out.insert(key, value) }
+    }
+    out
+}
+
+priv fn pack_translations(folder: str) -> Map<str, str> needs { std.sys.Fs } {
+    let inside = blockintosh.files.resolve(folder) catch { std.sys.IoError { .. } => return Map.new() }
+    let path = "$inside/texts/en_US.lang"
+    let real = blockintosh.files.resolve(path) catch { std.sys.IoError { .. } => return Map.new() }
+    let info = blockintosh.files.follow(path) ?? return Map.new()
+    if !blockintosh.files.is_under(real, inside) || !(info.kind is .File) || info.len > MAX_LANG_BYTES { return Map.new() }
+    translations(std.sys.Fs.read_text(path) catch { _ => return Map.new() })
+}
+
+/// `'.'.join(map(str, items))`.
+priv fn dotted(items: buf<std.json.Value>) -> str fails { blockintosh.json.Handoff } {
+    let parts: Vec<str> = []
+    for i in 0..items.len() { parts.push(blockintosh.json.python_str(items[i])?) }
+    std.text.join(parts, ".")
+}
+
+/// `str(header.get(key, ''))`.
+priv fn header_text(header: std.json.Value, key: str) -> str fails { blockintosh.json.Handoff } {
+    match blockintosh.json.get(header, key) {
+        .Some(value) => blockintosh.json.python_str(value)?
+        .None => ""
+    }
+}
+
+/// Whether Python takes the value as false in `value or other`.
+priv fn is_falsy(v: std.json.Value) -> bool {
+    match v {
+        .Null => true
+        .Bool { value } => !value
+        .Str { value } => value.is_empty()
+        .Number { value } => (std.num.parse_f64(value.text) catch { _ => 1.0 }) == 0.0
+        .List { items } => items.len() == 0
+        .Object { keys, .. } => keys.len() == 0
+    }
+}
+
+priv fn optional_int(source: Option<std.json.Value>, key: str) -> std.json.Value {
+    if source is .Some(record) {
+        if blockintosh.json.get(record, key) is .Some(value) {
+            if value is .Number { value: number } && blockintosh.json.is_int(number.text) { return value.clone() }
+        }
+    }
+    std.json.Value.Null
+}
+
+priv fn pack(folder: str, kind: str, edition: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if !blockintosh.files.is_dir(folder) { return .None }
+    let raw = blockintosh.files.read_text("$folder/manifest.json") ?? return .None
+    let manifest = blockintosh.json.parse(without_comments(without_bom(raw)))? ?? return .None
+    let header = blockintosh.json.get(manifest, "header") ?? return .None
+    if !blockintosh.json.is_object(header) { return .None }
+    let shown = pack_translations(folder)
+    let name = match blockintosh.json.get(header, "name") {
+        .Some(value) => if is_falsy(value) { blockintosh.files.name_of(folder) } else { blockintosh.json.python_str(value)? }
+        .None => blockintosh.files.name_of(folder)
+    }
+    let description = header_text(header, "description")?
+    let version = match blockintosh.json.get(header, "version") {
+        .Some(.List { items }) => dotted(items)?
+        .Some(value) => blockintosh.json.python_str(value)?
+        .None => ""
+    }
+    let minimum = match blockintosh.json.get(header, "min_engine_version") {
+        .Some(.List { items }) => dotted(items)?
+        _ => ""
+    }
+    let source = blockintosh.files.read_json("$folder/.bom-source.json")?
+    let icon = "$folder/pack_icon.png"
+    let out = std.json.object()
+    out.push("id", blockintosh.json.text(folder))
+    out.push("path", blockintosh.json.text(folder))
+    out.push("linked", blockintosh.json.flag(blockintosh.files.is_link(folder) || blockintosh.files.is_link(blockintosh.files.parent_of(folder))))
+    out.push("name", blockintosh.json.text(blockintosh.text.take(shown.lookup(name) ?? name, 200)))
+    out.push("version", blockintosh.json.text(version))
+    out.push("kind", blockintosh.json.text(kind))
+    out.push("edition", blockintosh.json.text(edition))
+    out.push("uuid", blockintosh.json.text(header_text(header, "uuid")?))
+    out.push("description", blockintosh.json.text(blockintosh.text.take(shown.lookup(description) ?? description, 10_000)))
+    out.push("minimumGameVersion", blockintosh.json.text(minimum))
+    out.push("sourceProject", optional_int(source, "project"))
+    out.push("sourceFile", optional_int(source, "file"))
+    out.push("iconPath", if blockintosh.files.is_file(icon) { blockintosh.json.text(icon) } else { std.json.Value.Null })
+    .Some(out.finish())
+}
+
+pub fn packs(roots: Vec<str>) -> Vec<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let out: Vec<std.json.Value> = []
+    for root in roots {
+        for kind in pack_kinds() {
+            for name in blockintosh.files.names("$root/$kind") {
+                if pack("$root/$kind/$name", kind, blockintosh.shared.edition_of(root))? is .Some(found) { out.push(found) }
+            }
+        }
+    }
+    out
+}
+
+/// The dates of the world and pack folders and of what they hold. They change when one is added, removed or
+/// replaced, not each time the game saves.
+priv fn signature(roots: Vec<str>) -> std.json.Value needs { std.sys.Fs } {
+    let out: Vec<std.json.Value> = []
+    let kinds: Vec<str> = ["minecraftWorlds"]
+    kinds.append_move(pack_kinds())
+    for root in roots {
+        for kind in kinds {
+            let folder = "$root/$kind"
+            let info = blockintosh.files.follow(folder) ?? continue
+            out.push(blockintosh.json.list([blockintosh.json.text(folder), blockintosh.json.int(info.modified.ns)]))
+            for name in blockintosh.files.names(folder) {
+                let child = blockintosh.files.itself("$folder/$name") ?? continue
+                out.push(blockintosh.json.list([blockintosh.json.text("$folder/$name"), blockintosh.json.int(child.modified.ns)]))
+            }
+        }
+    }
+    blockintosh.json.list(move out)
+}
+
+/// Worlds and packs, reusing the last scan for up to a minute while nothing was added or removed.
+pub fn while_playing(data: str, prefix: str) -> (std.json.Value, std.json.Value) needs { std.sys.Fs, std.sys.Clock } fails { blockintosh.json.Handoff } {
+    let at = now()
+    let path = "$data/content-status/${blockintosh.places.scope(prefix)}.json"
+    let roots = blockintosh.shared.content_roots(data, prefix)?
+    let current = signature(roots)
+    if blockintosh.files.read_json(path)? is .Some(cached) {
+        let same = match blockintosh.json.get(cached, "signature") {
+            .Some(old) => blockintosh.json.dumps(old, false) == blockintosh.json.dumps(current, false)
+            .None => false
+        }
+        let age = at - (blockintosh.json.get_number(cached, "time") ?? -1e12)
+        let saves = blockintosh.json.get(cached, "worlds") ?? std.json.Value.Null
+        let kept = blockintosh.json.get(cached, "packs") ?? std.json.Value.Null
+        if same && age >= 0.0 && age < REUSE_SECONDS && saves is .List { .. } && kept is .List { .. } { return (saves, kept) }
+    }
+    let saves = blockintosh.json.list(worlds(prefix, roots))
+    let found = blockintosh.json.list(packs(roots)?)
+    let out = std.json.object()
+    out.push("time", blockintosh.json.float(at))
+    out.push("signature", current)
+    out.push("worlds", saves)
+    out.push("packs", found)
+    blockintosh.files.write_json(path, out.finish()) catch { std.sys.IoError { .. } => {} }
+    (saves, found)
+}
+
+/// The local calendar day of a moment, as days since 1970.
+priv fn local_day(at: std.time.Timestamp) -> i64 needs { std.sys.Clock } fails { blockintosh.json.Handoff } {
+    let offset = std.sys.Clock.zone_offset(at) catch { std.sys.IoError { .. } => fail blockintosh.json.Handoff { why: "no time zone" } }
+    (at.ns / 1_000_000_000 + offset) / DAY_SECONDS
+}
+
+/// Bring the saved history up to date with `saves` and return each day's worlds.
+priv fn update_activity(path: str, days: Vec<str>, saves: std.json.Value) -> Vec<Vec<str>> needs { std.sys.Fs, std.sys.Clock } fails { blockintosh.json.Handoff, std.sys.IoError } {
+    let previous = blockintosh.files.read_json(path)? ?? std.json.object().finish()
+    if !blockintosh.json.is_object(previous) { previous = std.json.object().finish() }
+    let events: Vec<Vec<str>> = []
+    for day in days {
+        let ids: Vec<str> = []
+        if blockintosh.json.get(previous, day) is .Some(.List { items }) {
+            for n in 0..items.len() {
+                if blockintosh.json.text_of(items[n]) is .Some(id) && !ids.contains(id) { ids.push(id) }
+            }
+        }
+        events.push(ids)
+    }
+    if saves is .List { items } {
+        for n in 0..items.len() {
+            let save = items[n].clone()
+            let modified = blockintosh.json.get_number(save, "modified") ?? continue
+            let id = blockintosh.json.get_text(save, "id") ?? continue
+            let day = std.time.format_date(std.time.civil_from_days(local_day(std.time.Timestamp { ns: (modified * 1e9).to_i64() })?))
+            for i in 0..days.len() {
+                if days[i] == day && !events[i].contains(id) { events[i].push(id.clone()) }
+            }
+        }
+    }
+    let out = std.json.object()
+    let changed = false
+    let kept: u64 = 0
+    for i in 0..days.len() {
+        events[i].sort()
+        if events[i].is_empty() { continue }
+        kept += 1
+        let ids = blockintosh.json.texts(events[i])
+        let before = blockintosh.json.get(previous, days[i]) ?? std.json.Value.Null
+        if blockintosh.json.dumps(before, false) != blockintosh.json.dumps(ids, false) { changed = true }
+        out.push(days[i], ids)
+    }
+    let had: u64 = match previous {
+        .Object { keys, .. } => keys.len()
+        _ => 0
+    }
+    if changed || had != kept { blockintosh.files.write_json(path, out.finish())? }
+    events
+}
+
+priv fn locked_activity(path: str, days: Vec<str>, saves: std.json.Value) -> Vec<Vec<str>> needs { std.sys.Fs, std.sys.Clock } fails { blockintosh.json.Handoff, std.sys.IoError } {
+    blockintosh.files.make_private_dir(blockintosh.files.parent_of(path))?
+    let lock = std.sys.Fs.open("${path[0..path.len() - 5]}.lock", .Append)?
+    defer blockintosh.files.close_quiet(move lock)
+    std.sys.Fs.lock(lock, .Exclusive)?
+    update_activity(path, days, saves)?
+}
+
+/// How many worlds were saved on each of the last seven days. A day keeps a world that is saved again later.
+pub fn activity(data: str, prefix: str, saves: std.json.Value) -> std.json.Value needs { std.sys.Fs, std.sys.Clock } fails { blockintosh.json.Handoff } {
+    let today = local_day(std.sys.Clock.wall())?
+    let days: Vec<str> = []
+    for back in 0..7u64 { days.push(std.time.format_date(std.time.civil_from_days(today - 6 + back.to_i64()))) }
+    let path = "$data/world-activity/${blockintosh.places.scope(prefix)}.json"
+    let events = locked_activity(path, days, saves) catch {
+        // Save discovery still works when history storage is temporarily unavailable.
+        std.sys.IoError { .. } => []
+        blockintosh.json.Handoff { why } => fail blockintosh.json.Handoff { why }
+    }
+    let out: Vec<std.json.Value> = []
+    for i in 0..days.len() {
+        let row = std.json.object()
+        row.push("day", blockintosh.json.text(days[i]))
+        row.push("count", blockintosh.json.int(if i < events.len() { events[i].len().to_i64() } else { 0 }))
+        out.push(row.finish())
+    }
+    blockintosh.json.list(move out)
+}
+
+test "comments go and strings stay" {
+    assert without_comments("{\"a\": \"//x\", // y\n\"b\": /* z */ 1}") == "{\"a\": \"//x\", \n\"b\":   1}"
+    assert without_comments("\"\\\"//\"//c") == "\"\\\"//\""
+}
+
+test "translations drop translator comments and blank values" {
+    let t = translations("\u{feff}pack.name=Nice Pack\t### note\n# skipped=1\nempty=\r\na = b ## c\n")
+    assert t.lookup("pack.name") == .Some("Nice Pack")
+    assert t.lookup("a") == .Some("b")
+    assert t.len() == 2
+}

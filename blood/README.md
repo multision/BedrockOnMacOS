@@ -1,0 +1,45 @@
+# The launcher backend in Blood
+
+An experiment: `scripts/launcher_service.py`, one command at a time, in
+[Blood](https://github.com/anomalyco/blood). The app doesn't use it yet.
+
+| Command | Where |
+|---|---|
+| `profile-list` | `profiles.blood` |
+| `cache-status` | `caches.blood` |
+| `content-status` | `content.blood`, `shared.blood`, `session.blood` |
+
+Every other command, and any case these don't cover, runs the Python service in
+this process's place with the same arguments. That includes errors, a build's
+first run with a data folder, and a prefix still under the former engine name,
+so those stay exactly as Python does them.
+
+Sign-in, tokens and HTTPS stay out of this backend: Blood's cryptography and TLS
+are unaudited. The SHA-256 used here only names files and recognizes builds.
+
+## Build and test
+
+Blood is pre-alpha and changes with every release, so `package.blood` pins
+0.0.27. Its archive and checksums are on the
+[release page](https://github.com/anomalyco/blood/releases/tag/v0.0.27). Unpack
+it in `artifacts/blood/toolchain`, and keep Blood's cache outside the checkout:
+
+```sh
+export BLOOD_CACHE_DIR=/path/outside/the/checkout
+cd blood
+../artifacts/blood/toolchain/blood test
+../artifacts/blood/toolchain/blood build blockintosh.main -o ../artifacts/blood/bin/blockintosh-backend
+cd ..
+python3 tests/test_blood_backend.py
+```
+
+The last command needs Python 3.11 or later. It runs both backends on the same
+data and compares their output and the files they leave behind.
+
+## Environment
+
+| Variable | Meaning |
+|---|---|
+| `BOM_BACKEND_ROOT` | The folder that holds `scripts/`. Required |
+| `BOM_PYTHON` | The Python to hand off to. Default: the first `python3` in `PATH` |
+| `BOM_BLOOD_ONLY=1` | Exit with status 3 and the reason instead of handing off |

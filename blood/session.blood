@@ -1,0 +1,330 @@
+/// Which game runs and which world is open (scripts/launcher_game_session.py, and running_games in
+/// launcher_dungeons.py). Only a world database LOCK the game holds open says a world is being played.
+namespace blockintosh.session
+
+/// How long one look at the game's open files answers for, while the same game processes run.
+priv const INSPECTION_SECONDS: f64 = 30.0
+priv const MAX_LEVEL_BYTES: u64 = 2_097_152
+
+/// A process's output; none when it can't run or takes too long.
+priv fn output(program: str, move args: Vec<str>, timeout_ns: u64) -> Option<std.sys.Output> needs { std.sys.Process } {
+    let result = std.sys.Process.run_status(std.sys.Command { args, timeout_ns, ..std.sys.command(program) }) catch {
+        std.sys.IoError { .. } => return .None
+    }
+    if result.timed_out { return .None }
+    .Some(result)
+}
+
+priv fn is_digits(s: str) -> bool {
+    for i in 0..s.len() {
+        if s.byte(i) < '0' || s.byte(i) > '9' { return false }
+    }
+    !s.is_empty()
+}
+
+priv fn game_pids() -> Vec<i64> needs { std.sys.Process } {
+    let result = output("/usr/bin/pgrep", ["-f", "/BedrockOnMacOS/Minecraft\\.Windows\\.exe"], 2_000_000_000) ?? return []
+    let out: Vec<i64> = []
+    for line in blockintosh.text.lines(result.stdout) {
+        let value = blockintosh.text.strip(line)
+        if is_digits(value) && out.len() < 8 { out.push(std.num.parse_i64(value) catch { _ => continue }) }
+    }
+    out
+}
+
+/// level.dat isn't the NBT it should be.
+priv struct BadNbt {}
+
+priv struct Reader { at: u64, remaining: i64 }
+
+/// The two header flags; none when absent or not a number, and 2 for a number that is neither 0 nor 1.
+pub struct Settings { multiplayer: Option<i64> = .None, lan: Option<i64> = .None }
+
+priv fn skip(data: Vec<u8>, mut r: Reader, count: i64) -> u64 fails { BadNbt } {
+    if count < 0 || count.to_u64() > data.len() - r.at { fail BadNbt {} }
+    let from = r.at
+    r.at += count.to_u64()
+    from
+}
+
+/// An unsigned little-endian number.
+priv fn number(data: Vec<u8>, mut r: Reader, size: u64) -> u64 fails { BadNbt } {
+    let from = skip(data, mut r, size.to_i64())?
+    let value: u64 = 0
+    for i in 0..size { value = value | (data[from + i].to_u64() << (8 * i)) }
+    value
+}
+
+priv fn count_of(data: Vec<u8>, mut r: Reader) -> i64 fails { BadNbt } {
+    let raw = number(data, mut r, 4)?.to_i64()
+    if raw >= 2_147_483_648 { raw - 4_294_967_296 } else { raw }
+}
+
+/// 0 or 1 when the bits are that number, whatever its sign or kind, else 2.
+priv fn truth(bits: u64, one: u64, negative_zero: u64) -> i64 {
+    if bits == 0 || bits == negative_zero { 0 } else if bits == one { 1 } else { 2 }
+}
+
+priv fn tag(data: Vec<u8>, mut r: Reader, kind: u64, depth: u64, mut found: Settings) -> Option<i64> fails { BadNbt } {
+    r.remaining -= 1
+    if depth > 24 || r.remaining < 0 { fail BadNbt {} }
+    match kind {
+        1 => .Some(truth(number(data, mut r, 1)?, 1, 0))
+        2 => .Some(truth(number(data, mut r, 2)?, 1, 0))
+        3 => .Some(truth(number(data, mut r, 4)?, 1, 0))
+        4 => .Some(truth(number(data, mut r, 8)?, 1, 0))
+        5 => .Some(truth(number(data, mut r, 4)?, 0x3F800000, 0x80000000))
+        6 => .Some(truth(number(data, mut r, 8)?, 0x3FF0000000000000, 0x8000000000000000))
+        7 | 11 | 12 => {
+            let width: i64 = if kind == 7 { 1 } else if kind == 11 { 4 } else { 8 }
+            let count = count_of(data, mut r)?
+            let _ = skip(data, mut r, count * width)?
+            .None
+        }
+        8 => {
+            let size = number(data, mut r, 2)?
+            let _ = skip(data, mut r, size.to_i64())?
+            .None
+        }
+        9 => {
+            let child = number(data, mut r, 1)?
+            let count = count_of(data, mut r)?
+            if count < 0 || count > r.remaining { fail BadNbt {} }
+            for _ in 0..count { let _ = tag(data, mut r, child, depth + 1, mut found)? }
+            .None
+        }
+        10 => {
+            while true {
+                let child = number(data, mut r, 1)?
+                if child == 0 { break }
+                let size = number(data, mut r, 2)?
+                let from = skip(data, mut r, size.to_i64())?
+                let name = data.view_of()[from..from + size]
+                let value = tag(data, mut r, child, depth + 1, mut found)?
+                if depth == 0 && name.eq("MultiplayerGame") { found.multiplayer = value }
+                if depth == 0 && name.eq("LANBroadcast") { found.lan = value }
+            }
+            .None
+        }
+        _ => fail BadNbt {}
+    }
+}
+
+/// Bedrock's level.dat header flags; no flags when the file is damaged.
+pub fn settings_in(data: Vec<u8>) -> Settings {
+    if data.len() < 9 || data.len() > MAX_LEVEL_BYTES || data[8] != 10 { return Settings {} }
+    let r = Reader { at: 9, remaining: 10_000 }
+    let found = Settings {}
+    try {
+        let size = number(data, mut r, 2)?
+        let _ = skip(data, mut r, size.to_i64())?
+        let _ = tag(data, mut r, 10, 0, mut found)?
+        found
+    } catch { BadNbt {} => Settings {} }
+}
+
+priv struct Open { pid: i64, world: str }
+
+/// The world whose LevelDB LOCK the game holds open. Fails when the open files can't be listed.
+priv fn open_world(pids: Vec<i64>, saves: Vec<std.json.Value>) -> Option<Open> needs { std.sys.Process } fails { NotFound } {
+    let joined: Vec<str> = []
+    for pid in pids { joined.push("$pid") }
+    // Paths only; no process environments, command arguments or credentials.
+    let result = output("/usr/sbin/lsof", ["-nP", "-p", std.text.join(joined, ","), "-Fpn"], 3_000_000_000) ?? fail NotFound {}
+    let opened: Vec<(i64, str)> = []
+    let order: Vec<i64> = []
+    let pid: i64 = 0
+    for line in blockintosh.text.lines(result.stdout) {
+        if line.is_empty() { continue }
+        let rest = line[1..line.len()].clone()
+        if line.starts_with("p") && is_digits(rest) { pid = std.num.parse_i64(rest) catch { _ => 0 } }
+        else if line.starts_with("n") && pid != 0 {
+            if !order.contains(pid) { order.push(pid) }
+            if rest.ends_with("/db/LOCK") { opened.push((pid, rest)) }
+        }
+    }
+    for save in saves {
+        let lock = "${blockintosh.json.get_text(save, "path") ?? ""}/db/LOCK"
+        for holder in order {
+            for (by, file) in opened {
+                if by == holder && file == lock { return .Some(Open { pid: holder, world: blockintosh.json.get_text(save, "id") ?? "" }) }
+            }
+        }
+    }
+    .None
+}
+
+/// open_world, asked at most every INSPECTION_SECONDS for the same game processes: lsof lists every file the game has
+/// open, and the launcher asks every few seconds.
+priv fn open_world_throttled(pids: Vec<i64>, saves: Vec<std.json.Value>, path: str) -> Option<Open> needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { NotFound, blockintosh.json.Handoff } {
+    let at = blockintosh.content.now()
+    let numbers = blockintosh.json.list([blockintosh.json.int(pid) for pid in pids])
+    if blockintosh.files.read_json(path)? is .Some(cached) {
+        let same = match blockintosh.json.get(cached, "pids") {
+            .Some(old) => blockintosh.json.dumps(old, false) == blockintosh.json.dumps(numbers, false)
+            .None => false
+        }
+        let age = at - (blockintosh.json.get_number(cached, "checkedAt") ?? -1e12)
+        if same && age >= 0.0 && age < INSPECTION_SECONDS {
+            let world = blockintosh.json.get_text(cached, "world") ?? return .None
+            let pid = blockintosh.json.get_int(cached, "pid") ?? return .None
+            for save in saves {
+                if !world.is_empty() && blockintosh.json.get_text(save, "id") == .Some(world.clone()) { return .Some(Open { pid, world }) }
+            }
+            return .None
+        }
+    }
+    let current = open_world(pids, saves)?
+    let out = std.json.object()
+    out.push("pids", numbers)
+    out.push("checkedAt", blockintosh.json.float(at))
+    match current {
+        .Some(open) => {
+            out.push("pid", blockintosh.json.int(open.pid))
+            out.push("world", blockintosh.json.text(open.world))
+        }
+        .None => {
+            out.push("pid", std.json.Value.Null)
+            out.push("world", std.json.Value.Null)
+        }
+    }
+    blockintosh.files.write_json(path, out.finish()) catch { std.sys.IoError { .. } => {} }
+    current
+}
+
+/// Whether the game listens on a Bedrock LAN port.
+priv fn hosts_lan(pid: i64) -> bool needs { std.sys.Process } {
+    let result = output("/usr/sbin/lsof", ["-nP", "-a", "-p", "$pid", "-iUDP", "-Fn"], 2_000_000_000) ?? return false
+    for line in blockintosh.text.lines(result.stdout) {
+        if line.starts_with("n") && !line.contains("->") && line.len() > 7 && (line.ends_with(":19132") || line.ends_with(":19133")) { return true }
+    }
+    false
+}
+
+priv fn row(running: bool, in_game: bool, label: str, detail: Option<str>, started: std.json.Value, icon: Option<str>) -> std.json.ObjectBuilder {
+    let out = std.json.object()
+    out.push("running", blockintosh.json.flag(running))
+    out.push("inGame", blockintosh.json.flag(in_game))
+    out.push("label", blockintosh.json.text(label))
+    out.push("detail", match detail { .Some(value) => blockintosh.json.text(value), .None => std.json.Value.Null })
+    out.push("startedAt", started)
+    out.push("iconPath", match icon { .Some(value) => blockintosh.json.text(value), .None => std.json.Value.Null })
+    out
+}
+
+/// What the launcher shows as being played.
+pub fn snapshot(data: str, prefix: str, saves: std.json.Value) -> std.json.Value needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { blockintosh.json.Handoff } {
+    let pids = game_pids()
+    let scope = blockintosh.places.scope(prefix)
+    let path = "$data/game-sessions/$scope.json"
+    let worlds: Vec<std.json.Value> = match saves {
+        .List { items } => [items[i].clone() for i in 0..items.len()]
+        _ => []
+    }
+    let idle = row(!pids.is_empty(), false, "Minecraft", .None, std.json.Value.Null, .None)
+    let current: Option<Open> = .None
+    if !pids.is_empty() {
+        current = open_world_throttled(pids, worlds, "$data/game-sessions/$scope.inspection.json") catch {
+            NotFound { .. } => {
+                idle.push("inspectionAvailable", blockintosh.json.flag(false))
+                return idle.finish()
+            }
+            blockintosh.json.Handoff { why } => fail blockintosh.json.Handoff { why }
+        }
+    }
+    let .Some(open) = current else {
+        if blockintosh.files.exists(path) {
+            blockintosh.files.write_json(path, std.json.object().finish()) catch { std.sys.IoError { .. } => {} }
+        }
+        return idle.finish()
+    }
+    let key = "${open.pid}:${open.world}"
+    let at = blockintosh.content.now()
+    let started = at
+    let known = false
+    if blockintosh.files.read_json(path)? is .Some(previous) {
+        if blockintosh.json.get_text(previous, "key") == .Some(key.clone()) {
+            let before = blockintosh.json.get_number(previous, "startedAt") ?? 0.0
+            if before > 0.0 && before <= at {
+                started = before
+                known = true
+            }
+        }
+    }
+    if !known {
+        let out = std.json.object()
+        out.push("key", blockintosh.json.text(key))
+        out.push("startedAt", blockintosh.json.float(started))
+        blockintosh.files.write_json(path, out.finish()) catch { std.sys.IoError { .. } => {} }
+    }
+    let folder = ""
+    for save in worlds {
+        if blockintosh.json.get_text(save, "id") == .Some(open.world.clone()) { folder = blockintosh.json.get_text(save, "path") ?? "" }
+    }
+    let settings = settings_in(std.sys.Fs.read("$folder/level.dat") catch { std.sys.IoError { .. } => [] })
+    let label = if settings.multiplayer == .Some(0) { "Singleplayer" } else { "Local world" }
+    let detail: Option<str> = if settings.multiplayer == .Some(1) { .Some("Multiplayer enabled") } else { .None }
+    if settings.multiplayer == .Some(1) && settings.lan == .Some(1) && hosts_lan(open.pid) {
+        label = "LAN world"
+        detail = .Some("Hosting LAN")
+    }
+    let icon = "$folder/world_icon.jpeg"
+    let picture: Option<str> = if blockintosh.files.is_file(icon) { .Some(icon) } else { .None }
+    row(true, true, label, detail, blockintosh.json.float(started), picture).finish()
+}
+
+pub extern service User { fn id() -> u32 = "getuid" }
+
+/// `'%x' % n`.
+priv fn hex(n: u64) -> str {
+    let out = ""
+    let shift: u64 = 64
+    while shift > 0 {
+        shift -= 4
+        let digit = (n >> shift) & 15
+        if digit != 0 || !out.is_empty() || shift == 0 { out.push_byte(std.enc.hex_digit_lower(digit) & 127) }
+    }
+    out
+}
+
+/// Whether Blockintosh's own Steam runs: its wineserver answers on the socket Wine keeps for the prefix's folder.
+priv fn steam_runs(data: str) -> bool needs { std.sys.Fs, std.sys.Unix, User } {
+    let info = blockintosh.files.follow("$data/steam/prefix") ?? return false
+    let server = "server-${hex(info.dev)}-${hex(info.inode)}"
+    let path = "/tmp/.wine-${User.id()}/$server/socket"
+    if !blockintosh.files.exists(path) { return false }
+    let fd = std.sys.Unix.connect(path) catch { std.sys.IoError { .. } => return false }
+    blockintosh.files.close_quiet(move fd)
+    true
+}
+
+/// Dungeons and Legends games running now, of those the launcher started or its own Steam may have.
+pub fn dungeons_running(data: str) -> std.json.Value needs { std.sys.Fs, std.sys.Process, std.sys.Unix, User } fails { blockintosh.json.Handoff } {
+    let steam = steam_runs(data)
+    let out: Vec<str> = []
+    for game in ["dungeons", "dungeons2", "legends"] {
+        if !steam && !blockintosh.files.exists("$data/dungeons/launched/$game") { continue }
+        let pattern = "mirror[/\\\\]$game[/\\\\]([^/\\\\ ]+[/\\\\])*[^/\\\\ ]+\\.exe"
+        let result = output("/usr/bin/pgrep", ["-if", pattern], 0) ?? fail blockintosh.json.Handoff { why: "pgrep didn't run" }
+        match result.status {
+            .Code(0) => out.push(game.clone())
+            .Code(1) => {}
+            _ => fail blockintosh.json.Handoff { why: "pgrep failed" }
+        }
+    }
+    blockintosh.json.texts(out)
+}
+
+test "level.dat header flags" {
+    // header, root compound "", MultiplayerGame: byte 1, LANBroadcast: byte 0, end
+    let data: Vec<u8> = b"\x08\x00\x00\x00\x00\x00\x00\x00\x0a\x00\x00\x01\x0f\x00MultiplayerGame\x01\x01\x0c\x00LANBroadcast\x00\x00"
+    let found = settings_in(data)
+    assert found.multiplayer == .Some(1) && found.lan == .Some(0)
+    data.truncate(30)
+    let damaged = settings_in(data)
+    assert damaged.multiplayer is .None && damaged.lan is .None
+}
+
+test "hexadecimal without leading zeros" {
+    assert hex(0) == "0" && hex(16777231) == "100000f"
+}

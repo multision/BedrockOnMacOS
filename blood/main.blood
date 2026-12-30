@@ -1,0 +1,126 @@
+/// The launcher backend, one command at a time: a command that isn't written in Blood yet, or a case that is better
+/// left to Python, runs scripts/launcher_service.py in this process's place with the same arguments.
+namespace blockintosh
+
+pub struct Request {
+    command: str
+    profile: str = "default"
+    engine: str = blockintosh.places.ENGINE
+    prefix: Option<str> = .None
+}
+
+/// The arguments of a command that takes none of its own, else none.
+pub fn read_arguments(args: Vec<str>) -> Option<Request> {
+    let request = Request { command: "" }
+    let i: u64 = 0
+    while i < args.len() {
+        let arg = args[i].clone()
+        if !arg.starts_with("-") {
+            if i + 1 != args.len() { return .None }
+            request.command = arg
+            return .Some(request)
+        }
+        if i + 1 == args.len() { return .None }
+        let value = args[i + 1].clone()
+        match arg {
+            "--profile" => request.profile = value
+            "--prefix" => request.prefix = .Some(value)
+            "--runtime" => {
+                if !(value is "mcsoda-x64" | "metalsharp-fex" | "gamehub-x64") { return .None }
+                request.engine = if value == blockintosh.places.LEGACY_ENGINE { blockintosh.places.ENGINE } else { value }
+            }
+            _ => return .None
+        }
+        i += 2
+    }
+    .None
+}
+
+/// content-status
+fn content_status(p: blockintosh.places.Places, r: Request) -> std.json.Value
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Unix, blockintosh.session.User } fails { blockintosh.json.Handoff } {
+    let prefix = blockintosh.profiles.prefix_for(p, r.profile, r.engine)?
+    if r.prefix is .Some(chosen) {
+        if r.profile != "default" { fail blockintosh.json.Handoff { why: "a prefix for a managed profile" } }
+        prefix = blockintosh.places.expand(chosen)?
+    }
+    let (worlds, packs) = blockintosh.content.while_playing(p.data, prefix)?
+    let out = std.json.object()
+    out.push("worlds", worlds)
+    out.push("worldActivity", blockintosh.content.activity(p.data, prefix, worlds)?)
+    out.push("packs", packs)
+    out.push("gameSession", blockintosh.session.snapshot(p.data, prefix, worlds)?)
+    // polled while the launcher is busy, as it is for the whole of a Dungeons or Legends game
+    out.push("dungeonsRunning", blockintosh.session.dungeons_running(p.data)?)
+    out.finish()
+}
+
+fn answer(args: Vec<str>) -> std.json.Value
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Unix, std.os.Libc, blockintosh.session.User } fails { blockintosh.json.Handoff } {
+    let request = read_arguments(args) ?? fail blockintosh.json.Handoff { why: "arguments for Python" }
+    if !(request.command is "profile-list" | "content-status" | "cache-status") { fail blockintosh.json.Handoff { why: "not written in Blood yet" } }
+    let p = blockintosh.places.find()?
+    if !blockintosh.places.settled(p)? { fail blockintosh.json.Handoff { why: "this build's first run with this data" } }
+    match request.command {
+        "profile-list" => blockintosh.profiles.list_command(p)?
+        "content-status" => content_status(p, request)?
+        _ => {
+            // argparse is followed by a profile lookup for every command that isn't about the profiles themselves
+            let _ = blockintosh.profiles.prefix_for(p, request.profile, request.engine)?
+            if request.prefix is .Some(_) && request.profile != "default" { fail blockintosh.json.Handoff { why: "a prefix for a managed profile" } }
+            blockintosh.caches.status_command(p)?
+        }
+    }
+}
+
+/// The Python the launcher chose, else the first python3 in PATH.
+fn python() -> str needs { std.sys.Fs, std.sys.Env } {
+    let chosen = std.sys.Env.var("BOM_PYTHON") ?? ""
+    if !chosen.is_empty() { return chosen }
+    for folder in (std.sys.Env.var("PATH") ?? "").split(":") {
+        if folder.starts_with("/") && blockintosh.files.is_file("$folder/python3") { return "$folder/python3" }
+    }
+    "/usr/bin/python3"
+}
+
+fn run_python(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.ProcSys } {
+    let root = std.sys.Env.var("BOM_BACKEND_ROOT") ?? ""
+    if root.is_empty() {
+        std.sys.Stdio.eprintln("BOM_BACKEND_ROOT must name the backend's folder.")
+        return 2
+    }
+    let program = python()
+    let argv: Vec<str> = [program.clone(), "-u", "-B", "$root/scripts/launcher_service.py"]
+    for arg in args { argv.push(arg.clone()) }
+    std.sys.exec_replace(program, argv, std.sys.Env.snapshot()) catch {
+        std.os.Errno { code } => std.sys.Stdio.eprintln("Could not start $program (error $code).")
+    }
+    1
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, blockintosh.session.User } {
+        let args = std.os.args()
+        try {
+            let text = blockintosh.json.dumps(answer(args)?, false)
+            std.sys.Stdio.write_out("$text\n")?
+            0
+        } catch {
+            blockintosh.json.Handoff { why } => {
+                // Tests use this to see that Blood answered, or why it didn't.
+                if std.sys.Env.var("BOM_BLOOD_ONLY") == .Some("1") {
+                    std.sys.Stdio.eprintln("handed off: $why")
+                    3
+                } else { run_python(args) }
+            }
+            std.sys.IoError { .. } => 1
+        }
+    }
+}
+
+test "global options come before a command without options" {
+    let r = read_arguments(["--profile", "x", "--runtime", "gamehub-x64", "cache-status"]) ?? Request { command: "" }
+    assert r.command == "cache-status" && r.profile == "x" && r.engine == "mcsoda-x64"
+    assert read_arguments(["cache-status", "--help"]) is .None
+    assert read_arguments(["--runtime", "other", "cache-status"]) is .None
+}

@@ -1,0 +1,167 @@
+/// The profile list (scripts/launcher_profiles.py, and removed_profiles in launcher_profile_lifecycle.py).
+namespace blockintosh.profiles
+
+pub struct Profile {
+    id: str
+    name: str
+    /// Engine and prefix folder, in the launcher's order.
+    prefixes: Vec<(str, str)>
+}
+
+/// `str(uuid.UUID(id)) == id`.
+pub fn is_uuid(id: str) -> bool {
+    if id.len() != 36 { return false }
+    for i in 0..id.len() {
+        let c = id.byte(i)
+        if i == 8 || i == 13 || i == 18 || i == 23 {
+            if c != '-' { return false }
+        } else if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) { return false }
+    }
+    true
+}
+
+/// `profile_name`: 1 to 40 printable characters, else none.
+pub fn clean_name(name: str) -> Option<str> {
+    let value = blockintosh.text.strip(name)
+    if value.is_empty() || blockintosh.text.length(value) > 40 { return .None }
+    for i in 0..value.len() {
+        if value.byte(i) < 32 { return .None }
+    }
+    .Some(value)
+}
+
+priv fn record(p: blockintosh.places.Places, id: str, name: str) -> Profile {
+    let prefixes: Vec<(str, str)> = []
+    for (engine, folder) in blockintosh.places.engines() {
+        let path = if id == "default" { blockintosh.places.default_prefix(p, engine, folder) } else { "${p.data}/profiles/$id/prefixes/$engine" }
+        prefixes.push((engine.clone(), path))
+    }
+    Profile { id: id.clone(), name: name.clone(), prefixes }
+}
+
+/// The name in a profile's metadata when its ID is `id`, else none.
+priv fn name_in(metadata: std.json.Value, id: str) -> Option<str> fails { blockintosh.json.Handoff } {
+    if !(blockintosh.json.get_text(metadata, "id") == .Some(id.clone())) || !is_uuid(id) { return .None }
+    match blockintosh.json.get(metadata, "name") {
+        .Some(value) => clean_name(blockintosh.json.python_str(value)?)
+        .None => .None
+    }
+}
+
+pub struct Inventory {
+    profiles: Vec<Profile>
+    /// Folder name and reason.
+    issues: Vec<(str, str)>
+}
+
+pub fn inventory(p: blockintosh.places.Places) -> Inventory needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let found: Vec<Profile> = [record(p, "default", "Default")]
+    let issues: Vec<(str, str)> = []
+    let parent = "${p.data}/profiles"
+    for id in blockintosh.files.names(parent) {
+        let folder = "$parent/$id"
+        let path = "$folder/profile.json"
+        if !blockintosh.files.is_dir(folder) { continue }
+        if blockintosh.files.is_link(path) || blockintosh.files.is_link(folder) {
+            issues.push((id.clone(), "Profile metadata is linked; it was not followed."))
+            continue
+        }
+        if blockintosh.files.itself(path) is .None {
+            issues.push((id.clone(), "profile.json is missing; existing files were left untouched."))
+            continue
+        }
+        let raw = std.sys.Fs.read(path) catch { std.sys.IoError { .. } => fail blockintosh.json.Handoff { why: "a profile.json that can't be read" } }
+        let name: Option<str> = match blockintosh.json.parse_bytes(raw)? {
+            .Some(metadata) => name_in(metadata, id)?
+            .None => .None
+        }
+        match name {
+            .Some(value) => found.push(record(p, id, value))
+            .None => issues.push((id.clone(), "profile.json has invalid metadata or a mismatched ID; existing files were left untouched."))
+        }
+    }
+    Inventory { profiles: found, issues }
+}
+
+/// Removed profiles that can be recovered, as ID and name.
+pub fn removed(p: blockintosh.places.Places) -> Vec<(str, str)> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let parent = "${p.data}/removed-profiles"
+    if blockintosh.files.is_link(parent) { fail blockintosh.json.Handoff { why: "removed-profiles is a link" } }
+    let out: Vec<(str, str)> = []
+    for id in blockintosh.files.names(parent) {
+        let path = "$parent/$id/profile.json"
+        if blockintosh.files.is_link("$parent/$id") || blockintosh.files.is_link(path) { continue }
+        if blockintosh.files.read_json(path)? is .Some(metadata) {
+            if name_in(metadata, id)? is .Some(name) { out.push((id.clone(), name)) }
+        }
+    }
+    out
+}
+
+pub fn as_json(profile: Profile) -> std.json.Value {
+    let prefixes = std.json.object()
+    for (engine, path) in profile.prefixes { prefixes.push(engine, blockintosh.json.text(path)) }
+    let out = std.json.object()
+    out.push("id", blockintosh.json.text(profile.id))
+    out.push("name", blockintosh.json.text(profile.name))
+    out.push("prefixes", prefixes.finish())
+    out.push("managed", blockintosh.json.flag(profile.id != "default"))
+    out.finish()
+}
+
+priv fn pairs(rows: Vec<(str, str)>, second: str) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for (id, value) in rows {
+        let row = std.json.object()
+        row.push("id", blockintosh.json.text(id))
+        row.push(second, blockintosh.json.text(value))
+        out.push(row.finish())
+    }
+    blockintosh.json.list(move out)
+}
+
+/// profile-list
+pub fn list_command(p: blockintosh.places.Places) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let all = inventory(p)?
+    let shown: Vec<std.json.Value> = []
+    for profile in all.profiles { shown.push(as_json(profile)) }
+    let out = std.json.object()
+    out.push("profiles", blockintosh.json.list(move shown))
+    out.push("issues", pairs(all.issues, "reason"))
+    out.push("dataDirectory", blockintosh.json.text(p.data))
+    out.push("removedProfiles", pairs(removed(p)?, "name"))
+    out.finish()
+}
+
+/// The prefix a command for this profile and runtime uses. A prefix still under the former engine's name is for
+/// Python to move first (adopt_legacy_prefix).
+pub fn prefix_for(p: blockintosh.places.Places, id: str, engine: str) -> str needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
+    for profile in inventory(p)?.profiles {
+        if profile.id != id { continue }
+        let wanted = ""
+        let current = ""
+        let legacy = ""
+        for (name, path) in profile.prefixes {
+            if name == engine { wanted = path.clone() }
+            if name == blockintosh.places.ENGINE { current = path.clone() }
+            if name == blockintosh.places.LEGACY_ENGINE { legacy = path.clone() }
+        }
+        if legacy != current && blockintosh.files.itself(current) is .None && blockintosh.files.is_dir(legacy) && !blockintosh.files.is_link(legacy) {
+            fail blockintosh.json.Handoff { why: "a prefix under the former engine name" }
+        }
+        return blockintosh.places.expand(wanted)?
+    }
+    fail blockintosh.json.Handoff { why: "the selected profile no longer exists" }
+}
+
+test "only canonical UUIDs name a profile" {
+    assert is_uuid("0f8fad5b-d9cb-469f-a165-70867728950e")
+    assert !is_uuid("0F8FAD5B-d9cb-469f-a165-70867728950e")
+    assert !is_uuid("0f8fad5bd9cb469fa16570867728950e")
+}
+
+test "profile names are trimmed and limited to 40 characters" {
+    assert clean_name("  Luki ") == .Some("Luki")
+    assert clean_name(" ") is .None && clean_name("a\u{1}b") is .None
+    assert clean_name("é".repeat(40)) is .Some(_) && clean_name("é".repeat(41)) is .None
+}

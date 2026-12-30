@@ -1,0 +1,93 @@
+/// Where this backend's code and the player's data are (scripts/launcher_paths.py), and whether it may run at all.
+namespace blockintosh.places
+
+pub const ENGINE: str = "mcsoda-x64"
+pub const LEGACY_ENGINE: str = "gamehub-x64"
+
+/// Every prefix folder a profile can have, with its folder in a source checkout without a data folder of its own.
+pub fn engines() -> Vec<(str, str)> {
+    [("metalsharp-fex", "minecraft-metalsharp-probe-prefix"), (ENGINE, "minecraft-probe-prefix"),
+     (LEGACY_ENGINE, "minecraft-probe-prefix"), ("gamehub-fex", "minecraft-fex-probe-prefix"),
+     ("gamehub-10", "minecraft-10-probe-prefix")]
+}
+
+pub struct Places {
+    root: str
+    data: str
+    artifacts: str
+    /// Data is kept outside the checkout: a packaged app, or BOM_DATA_DIR.
+    user_storage: bool
+    packaged: bool
+}
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+/// `Path.expanduser().resolve()` for an absolute or home path.
+pub fn expand(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
+    let full = path.clone()
+    if path == "~" || path.starts_with("~/") {
+        let home = std.sys.Env.var("HOME") ?? ""
+        if home.is_empty() { fail no("HOME is not set") }
+        full = "$home${path[1..path.len()]}"
+    }
+    if !full.starts_with("/") { fail no("a relative path") }
+    blockintosh.files.resolve(full) catch { std.sys.IoError { .. } => fail no("a path that can't be resolved") }
+}
+
+pub fn find() -> Places needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
+    let root = expand(std.sys.Env.var("BOM_BACKEND_ROOT") ?? "")?
+    let bundle = "$root/bundle.json"
+    let packaged = blockintosh.files.is_file(bundle)
+    if !packaged && root.ends_with("/Resources/backend") { fail no("bundle.json is missing") }
+    let isolated = std.sys.Env.var("BOM_UNIFIED_AUTH") == .Some("1") && !(std.sys.Env.var("BOM_UNIFIED_AUTH_DATA") == .Some("shared"))
+    if packaged {
+        let manifest = blockintosh.files.read_json(bundle)? ?? fail no("bundle.json is unreadable")
+        isolated = match blockintosh.json.get(manifest, "unifiedAuthTest") {
+            .Some(.Bool { value }) => value
+            _ => false
+        }
+    }
+    let name = if isolated { "Blockintosh-UnifiedAuth-Test" } else { "BedrockOnMacOS" }
+    let chosen = std.sys.Env.var("BOM_DATA_DIR")
+    let user_storage = packaged || chosen.is_some()
+    let data = expand(chosen ?? "~/Library/Application Support/$name")?
+    let artifacts = if user_storage { data.clone() } else { "$root/artifacts" }
+    Places { root, data, artifacts, user_storage, packaged }
+}
+
+/// Whether the work every command starts with is already done for this build and data folder: the snapshot kept when a
+/// different build first opens the data (launcher_transition.check), and existing profiles' graphics defaults
+/// (launcher_defaults.settle_on_start). Until it is, Python runs the command and does both.
+pub fn settled(p: Places) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if !p.user_storage || !blockintosh.files.is_dir(p.data) { return true }
+    if !blockintosh.files.exists("${p.data}/automatic-defaults-settled.json") { return false }
+    let recorded = blockintosh.files.read_json("${p.data}/launcher-identity.json")? ?? return false
+    if !(blockintosh.json.get(recorded, "identity") is .Some(_)) { return false }
+    let key = blockintosh.json.get_text(recorded, "key") ?? return false
+    key == identity_key(p)?
+}
+
+/// The key launcher_transition.identity gives this build: a digest of the files that identify it.
+pub fn identity_key(p: Places) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let sources: Vec<str> = ["${p.root}/bundle.json"]
+    let app = blockintosh.files.parent_of(blockintosh.files.parent_of(blockintosh.files.parent_of(p.root)))
+    if p.packaged && blockintosh.files.name_of(p.root) == "backend" && blockintosh.files.suffix_of(blockintosh.files.name_of(app)) == ".app" {
+        sources.push("$app/Contents/Info.plist")
+        sources.push("$app/Contents/_CodeSignature/CodeResources")
+    }
+    let digest = std.crypto.Sha256.new()
+    for source in sources {
+        if blockintosh.files.is_file(source) {
+            digest.update(std.bytes.of_str(source))
+            digest.update(std.sys.Fs.read(source) catch { std.sys.IoError { .. } => fail no("a file that identifies this build is unreadable") })
+        }
+    }
+    std.enc.hex_str(digest.finish())
+}
+
+/// The name the launcher gives a prefix's own state files.
+pub fn scope(prefix: str) -> str { std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(prefix))) }
+
+pub fn default_prefix(p: Places, engine: str, folder: str) -> str {
+    if p.user_storage { "${p.data}/default/prefixes/$engine" } else { "${p.artifacts}/$folder" }
+}
