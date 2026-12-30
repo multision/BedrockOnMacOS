@@ -11,7 +11,7 @@ from launcher_paths import INTEL, ROOT, RUNTIME_ROOT, PACKAGED, ENGINE_VERSION
 
 # Retired IDs are accepted only when reading preferences/old shortcuts.
 RETIRED_BACKENDS = ('dxvk', 'd3dmetal-gptk4b3')
-# The FEX runtime's renderers: MetalVulkan's VKD3D-Proton, Mullion, and GPTK 4 (Blockintosh Wine 9.0's arm64 D3DMetal)
+# The FEX runtime's renderers: MetalVulkan's VKD3D-Proton, Mullion, and GPTK 4 (Blockintosh Wine 10.0's arm64 D3DMetal)
 FEX_BACKENDS = ('fex-vkd3d', 'fex-mullion', 'fex-d3dmetal')
 APPLE_SILICON_BACKENDS = ('d3dmetal', 'd3dmetal-gptk3', 'dxmt', *FEX_BACKENDS)
 # GPTK on either runtime, and GPTK 4 alone: they share the profile's GPTK preferences (launcher_metalfx)

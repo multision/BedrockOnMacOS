@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the UWP prototype's DLLs for Blockintosh Wine 9.0: x86_64 for Rosetta, or ARM64X for FEX (--arch arm64).
+"""Build the UWP prototype's DLLs for Blockintosh Wine 10.0: x86_64 for Rosetta, or ARM64X for FEX (--arch arm64).
 
 Inputs: the runtime's own x86_64 Wine source (MetalSharp Wine's src/wine-x86_64 at uwp_cache.ROSETTA_WINE_COMMIT, a git
 checkout with blockintosh-wine's wine-x86_64.patch applied and uncommitted; pass it with --source), geoffwoollams/wine-uwp
@@ -27,11 +27,11 @@ import uwp_cache
 ROOT = Path(__file__).resolve().parents[1]
 WINE_UWP = 'https://github.com/geoffwoollams/wine-uwp.git'
 WINE_UWP_COMMIT = '8ffa810850c6620085886e87bead6f1824a8ab09'  # tag 11.22-uwp6
-# Rosetta's Blockintosh Wine 9.0: MetalSharp Wine 15.0's x86_64 Wine. The set replaces system DLLs (ws2_32,
+# Rosetta's Blockintosh Wine 10.0: MetalSharp Wine 18.0's x86_64 Wine. The set replaces system DLLs (ws2_32,
 # kernelbase, combase), so it is rebuilt from the runtime's own source whenever that changes.
 SOURCE_COMMIT = uwp_cache.ROSETTA_WINE_COMMIT
 LOCK = json.loads((ROOT / 'sources.lock.json').read_text())
-# FEX's Blockintosh Wine 9.0: the arm64 tree at the runtime's own Wine commit, built by llvm-mingw 20261020.
+# FEX's Blockintosh Wine 10.0: the arm64 tree at the runtime's own Wine commit, built by llvm-mingw 20261020.
 ARM64_SOURCE_COMMIT = LOCK['metalsharp_blockintosh']['wineCommit']
 LLVM_MINGW = Path(os.environ.get('BOM_LLVM_MINGW', '/Volumes/AverySSD/MetalSharp-Wine-Arm64-FEX/toolchain/'
                                  'llvm-mingw-20261020-ucrt-macos-universal'))
@@ -66,8 +66,9 @@ def run(command, **options):
 
 
 def git(tree, *arguments, **options):
-    return run(['git', '-C', tree, '-c', 'user.name=Blockintosh', '-c', 'user.email=noreply@blockintosh.invalid',
-                *arguments], **options)
+    # No automatic repack: each of the series' 140 commits would start one in the background, all at the same time.
+    return run(['git', '-C', tree, '-c', 'maintenance.auto=false', '-c', 'gc.auto=0',
+                '-c', 'user.name=Blockintosh', '-c', 'user.email=noreply@blockintosh.invalid', *arguments], **options)
 
 
 def digest(path):
@@ -94,6 +95,15 @@ def apply_series(tree, patches):
             git(tree, 'add', '-A')
             git(tree, 'commit', '-qm', patch.name)
             continue
+        if patch.name.startswith('0116-'):
+            # MetalSharp Wine 18.0 has its own GetConnectionCost, without IConnectionCost2: the series' version, which
+            # has it, goes in its place.
+            own = subprocess.run(['git', '-C', str(tree), 'log', '-1', '--format=%H', '--fixed-strings',
+                                  '--grep=Implement IConnectionProfile::GetConnectionCost()', '--',
+                                  'dlls/windows.networking.connectivity/network_information.c'],
+                                 capture_output=True, text=True, check=True).stdout.strip()
+            if own:
+                git(tree, 'revert', '--no-edit', own, stdout=subprocess.DEVNULL)
         try:
             git(tree, 'apply', '--index', patch, stderr=subprocess.PIPE)
         except subprocess.CalledProcessError:
@@ -198,6 +208,8 @@ def main():
         git(tree, 'commit', '-qm', 'Blockintosh Wine ' + LOCK['metalsharp_blockintosh']['blockintoshWine'] + ' (' + ('wine.patch' if arm64 else 'wine-x86_64.patch') + ')')
         if not upstream.is_dir():
             run(['git', 'clone', '-q', WINE_UWP, upstream])
+            # wine-uwp rewrote its history since: a clone no longer holds the pinned commit, but GitHub serves it by hash
+            git(upstream, 'fetch', '-q', 'origin', WINE_UWP_COMMIT)
         git(upstream, 'checkout', '-q', WINE_UWP_COMMIT)
         apply_series(tree, upstream / 'patches/wine')
         for patch in sorted((ROOT / 'patches/uwp').glob('*.patch')):

@@ -28,8 +28,8 @@ ARCHIVE = 'uwp-build.tar.xz'
 RECORD = 'overlay.json'
 # Each lane's DLL folder and record: Rosetta's x86_64 DLLs, and FEX's ARM64X ones (build-uwp-overlay.py --arch arm64).
 LANES = {'x86_64-windows': RECORD, 'aarch64-windows': 'overlay-aarch64.json'}
-# Rosetta's Blockintosh Wine 9.0 is built from this commit of MetalSharp Wine's x86_64 Wine (blockintosh-wine BASES.txt).
-ROSETTA_WINE_COMMIT = 'b966080aa955b3914899a8a69c7919221cb86ca2'
+# Rosetta's Blockintosh Wine 10.0 is built from this commit of MetalSharp Wine's x86_64 Wine (blockintosh-wine BASES.txt).
+ROSETTA_WINE_COMMIT = '055487c21279c80a33a4bc5a266c0679cd1ba66e'
 
 
 def digest(data):
