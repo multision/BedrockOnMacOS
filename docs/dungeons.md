@@ -97,8 +97,11 @@ Prefixes live in `dungeons/prefixes/<lane>/<game>/<profile>`. Xbox sign-out scru
   registry-backed credentials, and the game then started over. CodeWeavers' CrossOver fix makes that listing return 0
   by patching `advapi32.dll` on disk. Blockintosh does the same in memory, in the game only: the launch folder's
   `version.dll` (`native/dungeons_compat`) forwards to Wine's, and when loaded into `Dungeons-Win64-Shipping.exe`
-  finds that internal function by CrossOver's pattern (once in Blockintosh Wine 6.0's `advapi32`) and makes it
-  return 0. The runtime stays as signed, and Steam and other programs are unaffected. The Microsoft Store and Xbox PC
+  finds that internal function and makes it return 0. Its code differs per Wine: until build 86 only Rosetta's was
+  known (CrossOver's pattern), so on FEX and on Intel Macs the fix found nothing and the sign-in still looped. All
+  three are known now; `tests/test_dungeons_compat.py` fails when a new Wine changes one. Checked in each engine with
+  `tests/dungeons_credentials_probe.c`; signing in to the game on FEX is not yet tested. Steam's game itself has not
+  changed since 1.17.0.0 (build 10005697, November 2022). The runtime stays as signed, and Steam and other programs are unaffected. The Microsoft Store and Xbox PC
   (GDK) build goes through WineGDK like Dungeons II, and the same fix applies inside its `Dungeons.exe`.
 - **Controllers.** Every launch (Dungeons, Dungeons II and Legends, any edition) sets up Wine's SDL controller bus as
   Bedrock's does (`scripts/launcher_controllers.py`): its environment before `wineboot` starts WineBus, then the
