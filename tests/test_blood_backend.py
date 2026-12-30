@@ -115,10 +115,18 @@ class BloodBackendTests(unittest.TestCase):
         return answer
 
     def everything(self):
-        """Every file's content and mode, with dates and random names made alike."""
-        plain = lambda text: re.sub(r'\d{8}T\d{6}\.\d{6}Z-[0-9a-f]{8}|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{6})?', '<now>', re.sub(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', '<id>', re.sub(r'launcher-\d{19}', 'launcher-<now>', text)))
-        return {plain(str(path.relative_to(self.data))): (oct(path.stat().st_mode & 0o777), plain(path.read_bytes().decode('latin-1')))
-                for path in sorted(self.data.rglob('*')) if path.is_file()}, plain
+        """Every file and folder, its mode and content, with dates and random names made alike."""
+        plain = lambda text: re.sub(r'\d{8}T\d{6}\.\d{6}Z-[0-9a-f]{8}|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{6})?', '<now>', re.sub(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', '<id>', re.sub(r'launcher-\d{19}|\b[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}\b', '<random>', text)))
+        def content(path):
+            if path.is_symlink():
+                return 'link to ' + os.readlink(path)
+            if path.is_dir():
+                return oct(path.stat().st_mode & 0o777)
+            text = path.read_bytes().decode('latin-1')
+            if path.name == '.blockintosh-quit-requested':
+                text = str(abs(float(text) - time.time()) < 60)
+            return oct(path.stat().st_mode & 0o777), plain(text)
+        return sorted(((plain(str(path.relative_to(self.data))), content(path)) for path in self.data.rglob('*')), key=repr), plain
 
     def same_change(self, *arguments, refused=False):
         """A command that changes something, by both backends from the same data."""
@@ -529,6 +537,316 @@ class BloodBackendTests(unittest.TestCase):
         self.same_change('enhancement-dll-setting', *here, refused=True)
         self.same_change('enhancement-dll-setting', *here, '--dll', 'gone.dll', '--dll-enabled', 'on', refused=True)
 
+    def test_arke_settings(self):
+        game, folder = self.installed_build()
+        here = ('--game-dir', str(game))
+        renderers = (('metalsharp-fex', 'fex-vkd3d'), ('metalsharp-fex', 'fex-mullion'), ('metalsharp-fex', 'fex-d3dmetal'),
+                     ('mcsoda-x64', 'dxmt'), ('mcsoda-x64', 'd3dmetal'), ('mcsoda-x64', 'd3dmetal-gptk3'))
+        self.same('arke-detected', *here)
+        self.same_change('arke-prepare', *here, '--graphics-backend', 'dxmt')
+        self.assertFalse(self.same('arke-settings-warning')['required'])
+        write(folder / 'levilamina/receipt.json', '{"version": "1.0"}')
+        write(folder / 'levilamina/payload/mods/arke/arke.dll')
+        self.assertTrue(self.same('arke-detected', *here)['detected'])
+        self.assertTrue(self.same('arke-settings-warning')['required'])
+        for saved in ({}, {'automaticDefaults': True}, {'arkeSettingsCustomized': True},
+                      {'fexRayTracing': True, 'fexDLSS': True, 'mullionMetalFXScale': '2', 'gptkDLSS': True, 'gptk3RayTracing': False, 'metal3Fallback': False}):
+            for engine, backend in renderers:
+                with self.subTest(saved=saved, backend=backend):
+                    self.settings(**saved)
+                    # Blood reads the settings Python has already brought up to date
+                    self.python('status')
+                    self.same_change('--runtime', engine, 'arke-prepare', *here, '--graphics-backend', backend)
+                    self.same_change('--runtime', engine, 'arke-prepare', *here, '--graphics-backend', backend)
+        # the notice, seen once
+        self.settings()
+        self.python('status')
+        notice = json.loads(self.same_change('arke-prepare', *here, '--graphics-backend', 'dxmt'))['notice']['id']
+        self.same_change('arke-settings-ack', '--graphics-backend', 'dxmt', '--notice', 'another', refused=True)
+        self.same_change('arke-settings-ack', '--graphics-backend', 'd3dmetal', '--notice', notice, refused=True)
+        self.same_change('arke-settings-ack', '--graphics-backend', 'dxmt', '--notice', notice)
+        self.assertIsNone(json.loads(self.same_change('arke-prepare', *here, '--graphics-backend', 'dxmt'))['notice'])
+        # the launcher's own older preset is corrected, a player's choice is not
+        for sharpness in ('0', '25'):
+            self.settings(mullionRayTracing=True, mullionMetalFXScale='1.75', mullionMetalFXSharpness=sharpness,
+                          arkeSettingsNotices={'mullion': {'id': 'old', 'acknowledged': True}, 'fex': {'id': 'kept'}})
+            self.python('status')
+            self.same_change('arke-prepare', *here, '--graphics-backend', 'dxmt')
+        self.same_change('arke-settings-warning', '--acknowledge')
+        self.assertFalse(self.same('arke-settings-warning')['required'])
+        self.same_change('arke-prepare', '--game-dir', str(self.top), '--graphics-backend', 'dxmt', refused=True)
+        self.same_change('arke-prepare', *here, '--graphics-backend', 'fex-vkd3d', refused=True)
+        write(folder / 'levilamina/disabled')
+        self.assertFalse(self.same('arke-detected', *here)['detected'])
+        write(game / 'mods/arke/arke.dll')
+        self.assertTrue(self.same('arke-detected', *here)['detected'])
+
+    def test_enhancements_page(self):
+        game, folder = self.installed_build()
+        here = ('--game-dir', str(game))
+        self.assertIsNotNone(self.same('enhancements-status', *here)['items'][0]['requiresGame'])
+        index = {'schema': 1, 'fetched': 9e9, 'releases': [
+            {'version': version, 'gameVersion': made, 'prerelease': early, 'asset': asset} for version, made, early, asset in (
+                ('26.3.0', '1.26.70', False, {'name': 'a'}), ('1.9.0-rc.1', '1.21.0', True, {'name': 'a'}), ('1.8.0', '1.21.0', False, {'name': 'a', 'available': False}),
+                ('1.7.2', '1.21.0', False, {'name': 'a'}), ('1.7.1', '1.21.0', False, None), ('1.6.0', '1.21', False, {'name': 'a'}))]}
+        write(self.data / 'levilamina-index.json', json.dumps(index))
+        self.assertEqual(self.same('enhancements-status', *here)['items'][0]['recommended'], '1.7.2')
+        # another build has it
+        write(folder.parent / 'other/levilamina/receipt.json', json.dumps({'version': '1', 'gameVersion': '1.20.0'}))
+        write(folder.parent / 'other/betterrtx/receipt.json', json.dumps({'gameVersion': 3}))
+        self.same('enhancements-status', *here)
+        for receipt in ({'version': '1.7.1', 'gameVersion': '1.21.0', 'loaderGameVersion': '1.21.0'}, {'version': '1.7.2', 'gameVersion': '1.20.0'},
+                        {'version': '1.7.10', 'packageVersion': '1.21.0.0'}, {'version': '1.7.2-rc.1', 'packageVersion': '1.2.0.0'}, {}):
+            with self.subTest(receipt=receipt):
+                write(folder / 'levilamina/receipt.json', json.dumps(receipt))
+                self.same('enhancements-status', *here)
+        write(folder / 'levilamina/receipt.json', json.dumps({'version': '1.7.1', 'gameVersion': '1.21.0'}))
+        write(folder / 'betterrtx/receipt.json', json.dumps({'version': '1.4', 'preset': 'Default §', 'gameVersion': '1.21.0'}))
+        write(folder / 'betterrtx/disabled')
+        # mods, from the library and not
+        mods = folder / 'levilamina/payload/mods'
+        write(mods / 'LeviLamina/manifest.json', '{}')
+        write(mods / 'Alpha/manifest.json', '\ufeff' + json.dumps({'name': 'Alpha mod', 'entry': 'a.dll', 'type': 'native', 'version': '1.2.0'}))
+        write(mods / 'beta/manifest.json', json.dumps({'name': 'Beta', 'entry': 'b.dll'}))
+        write(mods / 'gamma/file')
+        write(folder / 'levilamina/library.json', json.dumps({'Alpha': {'id': 'a/alpha', 'version': '1.2.0', 'leviLamina': '1.7.*'}, 'beta': {'id': 'b', 'leviLamina': '>=1.8'}, 'gamma': 1}))
+        # packs, worlds and tuning
+        header = {'name': '§lVivid§r RTX', 'uuid': 'ABCDEF00-0000-4000-8000-000000000001', 'version': [1, 2, 3]}
+        self.pack('vivid', {'header': header, 'capabilities': ['raytraced']})
+        self.pack('plain', {'header': {'name': 'Plain', 'uuid': 'p'}, 'capabilities': ['script_eval']})
+        self.pack('behave', {'header': {'name': 'B', 'uuid': 'b'}}, kind='behavior_packs')
+        first, second = self.world('one', 'First · world'), self.world('two', 'Second')
+        self.pack('carried', {'header': {'uuid': 'c1'}, 'capabilities': ['pbr']}, root=first)
+        self.pack('shown', {'header': {'name': 'Shown', 'uuid': 'C2'}, 'capabilities': ['raytraced', 'pbr']}, root=second)
+        self.pack('broken', '{', root=second)
+        write(first / 'world_resource_packs.json', json.dumps([{'pack_id': header['uuid'].lower()}, 'junk', {}]))
+        write(second / 'world_resource_packs.json', json.dumps([{'pack_id': 'c2'}, {'pack_id': 'p'}]))
+        write(second / 'world_icon.jpeg')
+        tuner = folder.parent / 'pack-tuner'
+        write(tuner / 'receipt.json', '{"version": "1"}')
+        pack = str(self.games / 'resource_packs/vivid')
+        write(tuner / 'backups/x/pack.json', json.dumps({'id': pack, 'tuning': {'fog': 2, 'emissivity': 1.25, 'applied': 1790000000.5}}))
+        write(tuner / 'backups/y/pack.json', json.dumps({'id': 'gone'}))
+        ids = {Path(world['path']).name: world['id'] for world in self.same('content-status')['worlds']}
+        one, two = ids['one'], ids['two']
+        write(folder / 'levilamina/sessions.json', json.dumps([
+            {'worlds': [one, 'missing'], 'mods': ['Alpha'], 'end': 10}, {'worlds': [two, one], 'mods': ['beta', 'Alpha'], 'end': 20.5}, {'worlds': [one]}]))
+        write(folder / 'dll-injection/dlls/a.dll')
+        write(folder / 'dll-injection/settings.json', json.dumps({'enabled': True, 'dlls': [{'file': 'a.dll', 'size': 1, 'sha256': 'x'}]}))
+        page = self.same('enhancements-status', *here)
+        self.assertEqual(len(page['rtxWorlds']), 2)
+        self.assertEqual([mod['fitsLoader'] for mod in page['mods']], [True, False, None])
+        self.assertEqual(sorted(world['sessions'] for world in page['moddedWorlds']), [1, 3])
+        self.assertTrue(any(pack['tuning'] for pack in page['packs']))
+        # with everything also active everywhere
+        write(self.games / 'minecraftpe/global_resource_packs.json', json.dumps([{'pack_id': header['uuid']}]))
+        self.same('enhancements-status', *here)
+        preview = self.build('1.21.1', '1.21.1.0', 'Microsoft.MinecraftWindowsBeta', 'preview')
+        self.same('enhancements-status', '--game-dir', str(preview))
+
+    def test_runtime_check(self):
+        for arguments in ((), ('--graphics-backend', 'd3dmetal-gptk3'), ('--graphics-backend', 'dxmt')):
+            with self.subTest(arguments=arguments):
+                expected = self.python('runtime-check', *arguments)
+                actual = self.blood('runtime-check', *arguments, only='')
+                self.assertEqual((actual.returncode, actual.stdout, actual.stderr), (expected.returncode, expected.stdout, expected.stderr))
+        self.assertEqual(self.blood('runtime-check', '--graphics-backend', 'dxmt').returncode, 0)
+        self.assertEqual(self.blood('--runtime', 'metalsharp-fex', 'runtime-check').returncode, 3)
+
+    def profile(self, identifier=PROFILE, name='Friend', parent='profiles'):
+        folder = self.data / parent / identifier
+        self.metadata(folder, {'version': 1, 'id': identifier, 'name': name})
+        write(folder / 'prefixes/mcsoda-x64/drive_c/world')
+        write(self.data / 'backups' / identifier / 'World.mcworld')
+        return folder
+
+    def test_removing_and_deleting_profiles(self):
+        other = '7c9e6679-7425-40de-944b-e07fc1f90ae7'
+        here = ('--profile', PROFILE)
+        self.profile()
+        self.same_change(*here, 'profile-remove')
+        self.same_change(*here, 'profile-delete', refused=True)
+        self.same_change(*here, 'profile-delete', '--removed')
+        self.assertFalse((self.data / 'removed-profiles' / PROFILE).exists() or (self.data / 'backups' / PROFILE).exists())
+        self.same_change(*here, 'profile-delete', '--removed', refused=True)
+        self.same_change('profile-remove', refused=True)
+        self.same_change('profile-delete', refused=True)
+        # with accounts
+        selection = {'version': 1, 'accounts': [{'id': other, 'storeScope': 'default'}], 'selected': other, 'profiles': {PROFILE: other, other: 'offline'},
+                     'removed': [], 'storeProfiles': {PROFILE: other}, 'storeGlobal': None, 'kept': 1.50}
+        for value in (selection, {key: selection[key] for key in ('version', 'accounts', 'selected', 'profiles')}):
+            self.profile()
+            write(self.data / 'account-selection.json', json.dumps(value))
+            self.same_change(*here, 'profile-delete')
+        self.profile()
+        for damage in ({'version': 2}, {'selected': 'x'}, {'accounts': [{'id': other}]}, {'profiles': {'x': 'offline'}}, {'storeProfiles': {other: 'inherit'}}):
+            with self.subTest(damage=damage):
+                write(self.data / 'account-selection.json', json.dumps({**selection, **damage}))
+                self.same_change(*here, 'profile-remove', refused=True)
+                self.same_change(*here, 'profile-delete', refused=True)
+        write(self.data / 'account-selection.json', json.dumps(selection))
+        self.profile(parent='removed-profiles')
+        self.same_change(*here, 'profile-remove', refused=True)
+        shutil.rmtree(self.data / 'removed-profiles')
+        # Python's: a sign-in to list, and a prefix whose registry may hold one
+        write(self.data / 'accounts' / PROFILE / 'account.json', '{}')
+        self.assertIn('sign-in', self.blood(*here, 'profile-remove').stderr.decode())
+        shutil.rmtree(self.data / 'accounts')
+        write(self.data / 'profiles' / PROFILE / 'prefixes/metalsharp-fex/system.reg')
+        before = self.everything()[0]
+        for command in ('profile-remove', 'profile-delete'):
+            self.assertIn('registry', self.blood(*here, command).stderr.decode())
+        self.assertEqual(self.everything()[0], before)
+
+    def test_deleting_a_build(self):
+        game, folder = self.installed_build()
+        write(folder / 'levilamina/receipt.json', '{}')
+        write(game / 'data/deep/.hidden', 'four')
+        (game / 'data/link').symlink_to(self.top)
+        write(game.with_name('.deleting-1.21.0') / 'left')
+        self.build('1.20.0', '1.20.0.0')
+        answer = json.loads(self.same_change('delete-build', '--game-dir', str(game)))
+        self.assertGreater(answer['freedBytes'], 4)
+        self.assertTrue(self.top.is_dir() and folder.is_dir() and not game.exists())
+        self.same_change('delete-build', '--game-dir', str(game), refused=True)
+        self.same_change('delete-build', '--game-dir', str(self.top), refused=True)
+        # a file that can't be deleted: the build is out of the library, and Python says where it is
+        game, _ = self.installed_build()
+        locked = write(game / 'locked/file').parent
+        locked.chmod(0o555)
+        self.addCleanup(lambda: [folder.chmod(0o755) for folder in self.data.rglob('locked')])
+        failed = self.blood('delete-build', '--game-dir', str(game), only='')
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn('could not be removed', failed.stderr.decode())
+        self.assertTrue((game.parent / '.deleting-1.21.0/locked/file').is_file() and not game.exists())
+
+    def servers(self):
+        """Stand-ins for both runtimes' wineserver, which only log. -k says whether something ran in the prefix."""
+        self.use_backend()
+        for name in ('x86_64', 'arm64'):
+            server = write(self.root / f'artifacts/runtime/engines/blockintosh-wine-9.0-{name}/bin/wineserver',
+                           '#!/bin/sh\necho "' + name + ' $@ $WINEPREFIX $WINEDEBUG $KEPT" >> "$BOM_DATA_DIR/server.log"\n'
+                           '[ "$1" = -w ] || [ -f "$WINEPREFIX/session" ]\n')
+            server.chmod(0o755)
+        self.env.update(KEPT='yes', WINEPREFIX='/elsewhere', WINEDEBUG='+all')
+
+    def test_stopping_the_game(self):
+        self.servers()
+        self.same_change('stop-game')
+        for engine in ('mcsoda-x64', 'metalsharp-fex', 'gamehub-10'):
+            write(self.data / 'default/prefixes' / engine / 'system.reg')
+        self.assertEqual(json.loads(self.same_change('stop-game')), {'stopped': []})
+        write(self.prefix / 'session')
+        self.assertEqual(json.loads(self.same_change('stop-game')), {'stopped': ['mcsoda-x64']})
+        self.assertIn('x86_64 -k ' + str(self.prefix) + ' -all yes\n', (self.data / 'server.log').read_text())
+        write(self.data / 'default/prefixes/metalsharp-fex/session')
+        self.assertEqual(len(json.loads(self.same_change('stop-game'))['stopped']), 2)
+        self.profile()
+        self.same_change('--profile', PROFILE, 'stop-game')
+
+    def test_stopping_dungeons(self):
+        self.servers()
+        self.same_change('dungeons-stop', '--game', 'dungeons')
+        for path in ('rosetta/dungeons/default', 'rosetta/dungeons/other', 'fex/dungeons/default', 'fex/legends/default'):
+            write(self.data / 'dungeons/prefixes' / path / 'system.reg')
+        write(self.data / 'dungeons/prefixes/rosetta/dungeons/other/session')
+        write(self.data / 'dungeons/prefixes/fex/legends/default/session')
+        self.assertEqual(json.loads(self.same_change('dungeons-stop', '--game', 'dungeons')), {'stopped': ['rosetta/other']})
+        self.assertEqual(json.loads(self.same_change('dungeons-stop', '--game', 'legends')), {'stopped': ['fex/default']})
+        self.own_steam()
+        self.same_change('dungeons-status')
+        write(self.data / 'steam/prefix/system.reg')
+        self.same_change('dungeons-stop', '--game', 'dungeons')
+        write(self.data / 'steam/prefix/session')
+        self.assertEqual(json.loads(self.same_change('dungeons-stop', '--game', 'dungeons'))['stopped'][0], 'steam')
+
+    def test_steam_status(self):
+        self.servers()
+        self.same_change('steam-status')
+        self.own_steam()
+        prefix = self.data / 'steam/prefix'
+        write(prefix / 'system.reg')
+        self.assertTrue(json.loads(self.same_change('steam-status', '--game', 'legends'))['needsUpdate'])
+        runtime = self.root / 'artifacts/runtime/engines/blockintosh-wine-9.0-x86_64'
+        write(prefix / '.blockintosh-steam-runtime', str(runtime / 'bin/wine'))
+        write(prefix / '.blockintosh-steam-lane', 'rosetta\n')
+        self.assertFalse(json.loads(self.same_change('steam-status'))['needsUpdate'])
+        self.assertTrue(json.loads(self.same_change('--runtime', 'metalsharp-fex', 'steam-status', '--graphics-backend', 'fex-vkd3d'))['needsUpdate'])
+        write(runtime / '.blockintosh-runtime.json', '{"a": 1}\n')
+        self.assertTrue(json.loads(self.same_change('steam-status'))['needsUpdate'])
+        write(prefix / '.blockintosh-steam-runtime', '{"a": 1}\n')
+        write(prefix / '.blockintosh-steam-lane', 'other')
+        self.assertFalse(json.loads(self.same_change('steam-status'))['needsUpdate'])
+        for client in (self.top / 'Steam/steam.exe', prefix / 'drive_c/Program Files (x86)/Steam/Steam.exe'):
+            write(client)
+            write(self.data / 'dungeons/locations.json', json.dumps({'steamClient': str(client)}))
+            self.same_change('steam-status')
+        (self.top / 'Steam/steam.exe').unlink()
+        write(self.data / 'dungeons/locations.json', json.dumps({'steamClient': str(self.top / 'Steam/steam.exe')}))
+        self.same_change('steam-status')
+
+    def test_dungeons_mods(self):
+        mods = self.data / 'dungeons/mods'
+        for game in ('dungeons', 'dungeons2'):
+            self.same_change('dungeons-mods-installed', '--game', game)
+        write(mods / 'dungeons/curseforge-12-3/.bom-source.json', json.dumps({
+            'provider': 'curseforge', 'project': 12, 'file': 3, 'name': 'Fancy “mod”', 'version': None, 'files': ['a.pak', 'deep/b.pak', 'gone.pak', 4], 'installedAt': '2026-01-01T00:00:00', 'extra': 1}))
+        write(mods / 'dungeons/curseforge-12-3/a.pak', 'abc')
+        write(mods / 'dungeons/curseforge-12-3/deep/b.pak', 'de')
+        write(mods / 'dungeons/local-x/.bom-source.json', '{"files": null}')
+        write(mods / 'dungeons/local-y/.bom-source.json', '{')
+        write(mods / 'dungeons/other-x/.bom-source.json', '{}')
+        (mods / 'dungeons/local-link').symlink_to(mods / 'dungeons/local-x')
+        listed = json.loads(self.same_change('dungeons-mods-installed', '--game', 'dungeons'))['mods']
+        self.assertEqual([(mod['name'], mod['size'], mod['complete']) for mod in listed], [('Fancy “mod”', 5, False), ('local-x', 0, True)])
+        self.same_change('dungeons-mods-remove', '--game', 'dungeons', '--mod', 'curseforge-12-3')
+        self.assertEqual(len(list((mods / '.removed').iterdir())), 1)
+        for name in ('curseforge-12-3', 'local-y', 'local-link', '../dungeons'):
+            self.same_change('dungeons-mods-remove', '--game', 'dungeons', '--mod', name, refused=True)
+        self.same_change('dungeons-mods-remove', '--game', 'dungeons', '--mod', 'local-x')
+        # the game's own mods, and Dungeons II's, are described by Python
+        game = self.top / 'game'
+        write(game / 'Dungeons/Binaries/Win64/Dungeons-Win64-Shipping.exe')
+        self.same_change('dungeons-locate', '--game', 'dungeons', '--folder', str(game))
+        self.same_change('dungeons-mods-installed', '--game', 'dungeons')
+        write(game / 'Dungeons/Content/Paks/~mods/Own.pak')
+        self.assertIn("game's own folder", self.blood('dungeons-mods-installed', '--game', 'dungeons').stderr.decode())
+        write(mods / 'dungeons2/nexus-1-2/.bom-source.json', '{}')
+        self.assertEqual(self.blood('dungeons-mods-installed', '--game', 'dungeons2').returncode, 3)
+
+    def dll(self, name, machine=0x8664, flags=0x2022, size=200):
+        data = bytearray(size)
+        data[:2], data[0x3c:0x40] = b'MZ', (0x80).to_bytes(4, 'little')
+        data[0x80:0x84], data[0x84:0x86], data[0x96:0x98] = b'PE\0\0', machine.to_bytes(2, 'little'), flags.to_bytes(2, 'little')
+        return write(self.top / 'downloads' / name, bytes(data))
+
+    def test_adding_dlls_and_removing_enhancements(self):
+        game, folder = self.installed_build()
+        here = ('--game-dir', str(game))
+        for name in ('Client.DLL', 'Ünïcode (1) client.dll', 'two..dll', '%%.dll', 'x' * 100 + '.dll'):
+            with self.subTest(name=name):
+                self.same_change('enhancement-dll-add', *here, '--source', str(self.dll(name)))
+        self.same_change('enhancement-dll-setting', *here, '--dll', 'Client.dll', '--dll-enabled', 'off', '--enabled', 'off')
+        self.same_change('enhancement-dll-add', *here, '--source', str(self.dll('Client.dll', size=300_000)))
+        (self.top / 'downloads/link.dll').symlink_to(self.top / 'downloads/Client.DLL')
+        for source in (self.dll('arm.dll', machine=0xaa64), self.dll('old.dll', machine=0x14c), self.dll('program.dll', flags=0x22), self.dll('name.txt'),
+                       write(self.top / 'downloads/short.dll', b'MZ'), self.top / 'downloads/link.dll', self.top / 'downloads/gone.dll'):
+            with self.subTest(refused=source.name):
+                self.same_change('enhancement-dll-add', *here, '--source', str(source), refused=True)
+        for kind in ('betterrtx', 'levilamina'):
+            self.same_change('enhancement-remove', *here, '--id', kind)
+            write(folder / kind / 'receipt.json', '{}')
+            write(folder / kind / 'payload/mods/LeviLamina/x')
+            self.same_change('enhancement-remove', *here, '--id', kind)
+            self.assertFalse((folder / kind).exists())
+        for extra in ('payload/mods/Mine/deep/file', 'config/a/b.json', 'payload/mods/loose.txt'):
+            with self.subTest(extra=extra):
+                write(folder / 'levilamina/receipt.json', '{}')
+                write(folder / 'levilamina' / extra)
+                self.same_change('enhancement-remove', *here, '--id', 'levilamina')
+        self.assertEqual(len(list((self.prefix / '.blockintosh-enhancement-backups').iterdir())), 3)
+        self.assertEqual(self.blood('enhancement-remove', *here, '--id', 'vanillartx-tuner').returncode, 3)
+
     def test_clearing_caches(self):
         # never shaders: those are the Mac's own, wherever this test's data is
         self.assertIn('shader', self.blood('cache-clear', '--kind', 'shaders').stderr.decode())
@@ -592,7 +910,8 @@ class BloodBackendTests(unittest.TestCase):
         shutil.rmtree(legends)
         self.assertTrue(json.loads(self.same_change('dungeons-status'))['legends']['missing'])
 
-    def test_dungeons_from_blockintoshs_own_steam(self):
+    def own_steam(self):
+        """Blockintosh's own Steam with Dungeons installed and Legends downloading."""
         drive = self.data / 'steam/prefix/drive_c'
         steam = drive / 'Program Files (x86)/Steam'
         write(steam / 'Steam.exe')
@@ -602,6 +921,10 @@ class BloodBackendTests(unittest.TestCase):
         folder = drive / 'Games/steamapps/common/Dungeons/Dungeons/Binaries/Win64'
         write(folder / 'Dungeons-Win64-Shipping.exe')
         write(folder / 'steam_api64.dll')
+        return folder
+
+    def test_dungeons_from_blockintoshs_own_steam(self):
+        folder = self.own_steam()
         answer = json.loads(self.same_change('dungeons-status'))
         self.assertTrue(answer['dungeons']['ownSteam'])
         self.assertIsNone(answer['legends'])
@@ -681,7 +1004,7 @@ class BloodBackendTests(unittest.TestCase):
         self.assertEqual(self.same('content-status')['dungeonsRunning'], ['legends'])
 
     def test_other_commands_and_errors_are_pythons(self):
-        for arguments in (['steam-status', '--game', 'dungeons'], ['cache-status', '--nonsense'], ['--profile', PROFILE, 'content-status'], []):
+        for arguments in (['transition-restore', '--snapshot', 'none'], ['cache-status', '--nonsense'], ['--profile', PROFILE, 'content-status'], []):
             with self.subTest(arguments=arguments):
                 expected, actual = self.python(*arguments), self.blood(*arguments, only='')
                 self.assertEqual((actual.returncode, actual.stdout, actual.stderr), (expected.returncode, expected.stdout, expected.stderr))

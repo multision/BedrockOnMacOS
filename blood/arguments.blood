@@ -11,10 +11,13 @@ pub struct Request {
 }
 
 /// An option of a command: the values it takes (none for any) and whether it must be there.
-pub struct Rule { name: str, choices: Vec<str>, required: bool }
+pub struct Rule { name: str, choices: Vec<str>, required: bool, bare: bool = false }
 
 priv fn must(name: str, choices: Vec<str>) -> Rule { Rule { name: name.clone(), choices: choices.clone(), required: true } }
 priv fn may(name: str, choices: Vec<str>) -> Rule { Rule { name: name.clone(), choices: choices.clone(), required: false } }
+
+/// An option that takes no value.
+priv fn bare(name: str) -> Rule { Rule { name: name.clone(), choices: [], required: false, bare: true } }
 
 /// The options of a command written in Blood; none for a command that isn't.
 pub fn rules(command: str) -> Option<Vec<Rule>> {
@@ -22,6 +25,7 @@ pub fn rules(command: str) -> Option<Vec<Rule>> {
     let editions: Vec<str> = ["release", "preview"]
     let lanes: Vec<str> = ["fex", "mullion"]
     let scales: Vec<str> = ["off", "1.5", "1.75", "2"]
+    let renderers: Vec<str> = ["d3dmetal", "d3dmetal-gptk3", "dxmt", "fex-vkd3d", "fex-mullion", "fex-d3dmetal"]
     let amounts: Vec<str> = ["auto", "0", "10", "15", "25"]
     match command {
         "profile-list" | "transition-list" | "status" | "content-status" | "cache-status" | "worlds" => .Some([])
@@ -44,6 +48,20 @@ pub fn rules(command: str) -> Option<Vec<Rule>> {
         "dungeons-locate" => .Some([must("game", ["dungeons", "dungeons2", "legends"]), must("folder", [])])
         "dungeons-steam" => .Some([must("folder", [])])
         "dungeons-forget" => .Some([must("game", ["dungeons", "dungeons2", "legends"])])
+        "arke-prepare" => .Some([must("game-dir", []), must("graphics-backend", renderers)])
+        "arke-detected" | "enhancements-status" => .Some([must("game-dir", [])])
+        "arke-settings-ack" => .Some([must("graphics-backend", renderers), must("notice", [])])
+        "stop-game" | "profile-remove" => .Some([])
+        "profile-delete" => .Some([bare("removed")])
+        "delete-build" => .Some([must("game-dir", [])])
+        "dungeons-stop" => .Some([must("game", ["dungeons", "dungeons2", "legends"])])
+        "steam-status" => .Some([may("game", ["dungeons", "dungeons2", "legends"]), may("graphics-backend", renderers)])
+        "dungeons-mods-installed" => .Some([must("game", ["dungeons", "dungeons2"])])
+        "dungeons-mods-remove" => .Some([must("game", ["dungeons", "dungeons2"]), must("mod", [])])
+        "enhancement-remove" => .Some([must("game-dir", []), must("id", ["levilamina", "betterrtx"])])
+        "enhancement-dll-add" => .Some([must("game-dir", []), must("source", [])])
+        "arke-settings-warning" => .Some([bare("acknowledge")])
+        "runtime-check" => .Some([may("graphics-backend", renderers)])
         "enhancement-folder" => .Some([must("game-dir", [])])
         "enhancement-enable" => .Some([must("game-dir", []), must("id", ["levilamina", "betterrtx", "vanillartx-tuner"]), must("enabled", switch)])
         "enhancement-mod-remove" => .Some([must("game-dir", []), must("folder", [])])
@@ -81,8 +99,17 @@ pub fn read(args: Vec<str>) -> Option<Request> {
     let known = rules(request.command) ?? return .Some(request)
     i += 1
     while i < args.len() {
-        if i + 1 == args.len() || !args[i].starts_with("--") || args[i + 1].starts_with("-") { return .None }
+        if !args[i].starts_with("--") { return .None }
         let name = args[i][2..args[i].len()].clone()
+        let alone = false
+        for rule in known { if rule.name == name && rule.bare { alone = true } }
+        if alone {
+            if request.has(name) { return .None }
+            request.options.push((name, ""))
+            i += 1
+            continue
+        }
+        if i + 1 == args.len() || args[i + 1].starts_with("-") { return .None }
         let value = args[i + 1].clone()
         let fits = false
         for rule in known { if rule.name == name && (rule.choices.is_empty() || rule.choices.contains(value)) { fits = true } }
@@ -98,6 +125,9 @@ pub fn Request.option(r: Request, name: str) -> Option<str> {
     for (key, value) in r.options { if key == name { return .Some(value.clone()) } }
     .None
 }
+
+/// Whether an option was given.
+pub fn Request.has(r: Request, name: str) -> bool { r.option(name) is .Some(_) }
 
 /// Whether an on/off option is on.
 pub fn Request.on(r: Request, name: str) -> bool { r.option(name) == .Some("on") }

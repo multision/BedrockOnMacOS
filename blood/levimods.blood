@@ -1,0 +1,96 @@
+/// The LeviLamina mods installed on a build and the worlds played with them (installed_mods and modded_worlds in
+/// scripts/launcher_enhancements.py).
+namespace blockintosh.levimods
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+/// A mod's manifest when it names the mod, its library and its type.
+priv fn manifest(folder: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let text = blockintosh.files.read_text("$folder/manifest.json") ?? return .None
+    let value = blockintosh.json.parse(blockintosh.content.without_bom(text))? ?? return .None
+    for key in ["name", "entry", "type"] { if (blockintosh.json.get_text(value, key) ?? "").is_empty() { return .None } }
+    .Some(value)
+}
+
+pub fn installed(levi: str) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let root = "$levi/payload/mods"
+    let records = blockintosh.files.read_json("$levi/library.json")? ?? std.json.Value.Null
+    let loader = blockintosh.json.get(blockintosh.files.read_json("$levi/receipt.json")? ?? std.json.Value.Null, "version") ?? std.json.Value.Null
+    let out: Vec<std.json.Value> = []
+    for folder in blockintosh.files.names(root) {
+        if std.text.lower(folder) == "levilamina" || blockintosh.files.is_link("$root/$folder") || !blockintosh.files.is_dir("$root/$folder") { continue }
+        let about = manifest("$root/$folder")?
+        let shown = about ?? std.json.object().finish()
+        let version = blockintosh.content.header_text(shown, "version")?
+        let record = blockintosh.json.get(records, folder) ?? std.json.Value.Null
+        let wanted = blockintosh.json.get(record, "leviLamina") ?? std.json.Value.Null
+        let row = std.json.object()
+        row.push("folder", blockintosh.json.text(folder))
+        row.push("name", blockintosh.json.text(blockintosh.json.get_text(shown, "name") ?? folder))
+        row.push("version", if version.is_empty() { std.json.Value.Null } else { blockintosh.json.text(version) })
+        row.push("valid", blockintosh.json.flag(about is .Some(_)))
+        row.push("libraryId", blockintosh.changes.normal(blockintosh.json.get(record, "id") ?? std.json.Value.Null)?)
+        row.push("libraryVersion", blockintosh.changes.normal(blockintosh.json.get(record, "version") ?? std.json.Value.Null)?)
+        row.push("leviLamina", blockintosh.changes.normal(wanted)?)
+        row.push("fitsLoader", if blockintosh.content.is_falsy(wanted) || blockintosh.content.is_falsy(loader) { std.json.Value.Null } else {
+            blockintosh.json.flag(blockintosh.levilamina.satisfies(blockintosh.json.python_str(loader)?, blockintosh.json.python_str(wanted)?)?)
+        })
+        out.push(row.finish())
+    }
+    blockintosh.json.list(move out)
+}
+
+priv struct Played { id: str, world: std.json.Value, last: std.json.Value, when: f64, count: i64, mods: Vec<str> }
+
+priv fn listed(session: std.json.Value, key: str) -> Vec<str> fails { blockintosh.json.Handoff } {
+    match blockintosh.json.get(session, key) {
+        .None => []
+        .Some(.List { items }) => {
+            let out: Vec<str> = []
+            for i in 0..items.len() { out.push(blockintosh.json.text_of(items[i]) ?? fail no("an unusual mod session")) }
+            out
+        }
+        _ => fail no("an unusual mod session")
+    }
+}
+
+/// The worlds played with mods on this build, newest modded play first.
+pub fn worlds(levi: str, saves: Vec<std.json.Value>) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let found: Vec<Played> = []
+    if blockintosh.files.read_json("$levi/sessions.json")? is .Some(sessions) {
+        let .List { items } = sessions else { fail no("an unusual mod session") }
+        for i in 0..items.len() {
+            if !blockintosh.json.is_object(items[i]) { fail no("an unusual mod session") }
+            let end = blockintosh.json.get_number(items[i], "end") ?? 0.0
+            let mods = listed(items[i], "mods")?
+            for id in listed(items[i], "worlds")? {
+                let world: Option<std.json.Value> = .None
+                for save in saves { if blockintosh.json.get_text(save, "id") == .Some(id.clone()) { world = .Some(save.clone()) } }
+                let .Some(save) = world else { continue }
+                let at = found.len()
+                for j in 0..found.len() { if found[j].id == id { at = j } }
+                if at == found.len() { found.push(Played { id: id.clone(), world: save, last: blockintosh.json.int(0), when: 0.0, count: 0, mods: [] }) }
+                found[at].count += 1
+                if end > found[at].when {
+                    found[at].when = end
+                    found[at].last = blockintosh.changes.normal(blockintosh.json.get(items[i], "end") ?? blockintosh.json.int(0))?
+                }
+                for name in mods { if !found[at].mods.contains(name) { found[at].mods.push(name.clone()) } }
+            }
+        }
+    }
+    let order: Vec<u64> = [i for i in 0..found.len()]
+    order.sort_by { a, b => if found[a].when == found[b].when { a.cmp(b) } else if found[a].when > found[b].when { Ordering.Less } else { Ordering.Greater } }
+    let out: Vec<std.json.Value> = []
+    for i in order {
+        if out.len() == 24 { break }
+        let row = std.json.object()
+        row.push("id", blockintosh.json.text(found[i].id))
+        for key in ["name", "path", "modified"] { row.push(key, blockintosh.json.get(found[i].world, key) ?? std.json.Value.Null) }
+        row.push("lastModded", found[i].last.clone())
+        row.push("sessions", blockintosh.json.int(found[i].count))
+        row.push("mods", blockintosh.json.texts(found[i].mods))
+        out.push(row.finish())
+    }
+    blockintosh.json.list(move out)
+}

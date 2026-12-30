@@ -1,0 +1,169 @@
+/// LeviLamina's release index as it is on disk, which release suits a build, and the version ranges mods ask for
+/// (scripts/launcher_levilamina.py and satisfies in launcher_levimc_mods.py). Checking for new ones is Python's.
+namespace blockintosh.levilamina
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+priv fn is_digits(s: str) -> bool {
+    for i in 0..s.len() { if s.byte(i) < '0' || s.byte(i) > '9' { return false } }
+    !s.is_empty() && s.len() < 18
+}
+
+priv fn whole(s: str) -> i64 { std.num.parse_i64(s) catch { _ => 0 } }
+
+/// A version to order by: its numbers, whether it is a full release, and a pre-release's parts.
+pub struct Version { numbers: Vec<i64>, full: bool, tail: Vec<str> }
+
+/// Unreadable versions sort first.
+pub fn version(text: str) -> Version {
+    let from: u64 = 0
+    while from < text.len() && text.byte(from) == 'v' { from += 1 }
+    let rest = text[from..text.len()].clone()
+    let cut = rest.find("-") catch { NotFound { .. } => rest.len() }
+    let numbers: Vec<i64> = []
+    for part in rest[0..cut].clone().split(".") {
+        if !is_digits(part) { return Version { numbers: [], full: false, tail: [] } }
+        numbers.push(whole(part))
+    }
+    let pre = if cut + 1 < rest.len() { rest[cut + 1..rest.len()].clone() } else { "" }
+    Version { numbers, full: pre.is_empty(), tail: if pre.is_empty() { [] } else { pre.split(".") } }
+}
+
+pub fn Version.compare(a: Version, b: Version) -> Ordering {
+    for i in 0..std.num.min(a.numbers.len(), b.numbers.len()) { if a.numbers[i] != b.numbers[i] { return a.numbers[i].cmp(b.numbers[i]) } }
+    if a.numbers.len() != b.numbers.len() { return a.numbers.len().cmp(b.numbers.len()) }
+    if a.full != b.full { return if b.full { Ordering.Less } else { Ordering.Greater } }
+    for i in 0..std.num.min(a.tail.len(), b.tail.len()) {
+        let (x, y) = (is_digits(a.tail[i]), is_digits(b.tail[i]))
+        // numbers come before words
+        if x != y { return if x { Ordering.Less } else { Ordering.Greater } }
+        let order = if x { whole(a.tail[i]).cmp(whole(b.tail[i])) } else { a.tail[i].cmp(b.tail[i]) }
+        if !(order is .Equal) { return order }
+    }
+    a.tail.len().cmp(b.tail.len())
+}
+
+pub struct Release { version: str, game: str, prerelease: bool }
+
+priv fn saved(path: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let value = blockintosh.files.read_json(path)? ?? return .None
+    if blockintosh.json.get_int(value, "schema") == .Some(1) && blockintosh.json.get(value, "releases") is .Some(.List { .. }) { .Some(value) } else { .None }
+}
+
+/// The client releases that can be installed, from the newer of the launcher's index and the shipped one.
+pub fn releases(p: blockintosh.places.Places) -> Vec<Release> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let own = saved("${p.data}/levilamina-index.json")?
+    let shipped = saved("${p.root}/levilamina-index.json")?
+    let index = match own {
+        .None => shipped ?? return []
+        .Some(mine) => match shipped {
+            .Some(theirs) => if (blockintosh.json.get_number(theirs, "fetched") ?? 0.0) > (blockintosh.json.get_number(mine, "fetched") ?? 0.0) { theirs.clone() } else { mine.clone() }
+            .None => mine.clone()
+        }
+    }
+    let out: Vec<Release> = []
+    if blockintosh.json.get(index, "releases") is .Some(.List { items }) {
+        for i in 0..items.len() {
+            let game = blockintosh.json.get_text(items[i], "gameVersion") ?? ""
+            let asset = blockintosh.json.get(items[i], "asset") ?? std.json.Value.Null
+            if game.is_empty() || asset is .Null || blockintosh.json.get(asset, "available") is .Some(.Bool { value: false }) { continue }
+            let prerelease = match blockintosh.json.get(items[i], "prerelease") { .Some(.Bool { value }) => value, _ => fail no("an unusual LeviLamina index") }
+            out.push(Release { version: blockintosh.json.get_text(items[i], "version") ?? fail no("an unusual LeviLamina index"), game, prerelease })
+        }
+    }
+    out
+}
+
+/// Whether a release made for `wanted` runs on `have`.
+priv fn supports(wanted: str, have: str) -> bool { have == wanted || have.starts_with("$wanted.") }
+
+/// The newest compatible full release, or a pre-release when there is nothing else.
+pub fn recommended(known: Vec<Release>, game: str) -> Option<str> {
+    let first: Option<str> = .None
+    for release in known {
+        if !supports(release.game, game) { continue }
+        if !release.prerelease { return .Some(release.version.clone()) }
+        if first is .None { first = .Some(release.version.clone()) }
+    }
+    first
+}
+
+/// The newest Minecraft build any full release supports.
+pub fn newest_game(known: Vec<Release>) -> Option<str> {
+    let best: Option<str> = .None
+    for release in known {
+        if release.prerelease { continue }
+        let newer = match best { .Some(game) => version(release.game).compare(version(game)) is .Greater, .None => true }
+        if newer { best = .Some(release.game.clone()) }
+    }
+    best
+}
+
+/// Whether a full version satisfies a range such as `26.60.*`, `^1.2.0` or `>=1.4 <2`. Hyphen ranges, pre-releases and
+/// anything else unusual are left to Python.
+pub fn satisfies(have: str, range: str) -> bool fails { blockintosh.json.Handoff } {
+    let mine = version(have)
+    if mine.numbers.len() != 3 || !mine.full { fail no("an unusual LeviLamina version") }
+    for alternative in range.split("||") {
+        let fits = true
+        for token in blockintosh.text.strip(alternative).split(" ") {
+            if token.is_empty() { continue }
+            let op = ""
+            for known in ["", "=", "^", "~", ">", "<", ">=", "<="] { if token.starts_with(known) && known.len() >= op.len() { op = known.clone() } }
+            let numbers: Vec<i64> = []
+            let open = false
+            for part in token[op.len()..token.len()].clone().split(".") {
+                if part is "*" | "x" | "X" { open = true } else if open || !is_digits(part) { fail no("an unusual version range") } else { numbers.push(whole(part)) }
+            }
+            if numbers.is_empty() { if op.is_empty() || op == "=" { continue } else { fail no("an unusual version range") } }
+            if numbers.len() > 3 { fail no("an unusual version range") }
+            if !within(mine.numbers, op, numbers) { fits = false }
+        }
+        if fits { return true }
+    }
+    false
+}
+
+/// The first version after every one that starts with the first `keep` numbers.
+priv fn after(numbers: Vec<i64>, keep: u64) -> Vec<i64> {
+    let out: Vec<i64> = [0, 0, 0]
+    for i in 0..keep { out[i] = numbers[i] }
+    out[keep - 1] += 1
+    out
+}
+
+priv fn at_least(a: Vec<i64>, b: Vec<i64>) -> bool {
+    for i in 0..3 { if a[i] != b[i] { return a[i] > b[i] } }
+    true
+}
+
+priv fn within(have: Vec<i64>, op: str, given: Vec<i64>) -> bool {
+    let low: Vec<i64> = [0, 0, 0]
+    for i in 0..given.len() { low[i] = given[i] }
+    let span = after(given, given.len())
+    match op {
+        "" | "=" => at_least(have, low) && !at_least(have, span)
+        "^" => {
+            let keep: u64 = if given[0] > 0 || given.len() == 1 { 1 } else if given.len() == 2 || given[1] > 0 { 2 } else { 3 }
+            at_least(have, low) && !at_least(have, after(given, keep))
+        }
+        "~" => at_least(have, low) && !at_least(have, after(given, std.num.min(given.len(), 2)))
+        ">" => at_least(have, span)
+        "<=" => !at_least(have, span)
+        ">=" => at_least(have, low)
+        _ => !at_least(have, low)
+    }
+}
+
+test "versions in order" {
+    for (low, high) in [("26.60.5", "26.60.12"), ("1.8.0-rc.2", "1.8.0"), ("26.60.5-client.9", "26.60.5-client.20"), ("nonsense", "0.1"), ("1.0-1", "1.0-a")] {
+        assert version(low).compare(version(high)) is .Less && version(high).compare(version(low)) is .Greater
+    }
+}
+
+test "version ranges" {
+    for (range, fits) in [("26.60.*", true), ("*", true), ("26", true), ("^26.1.0", true), ("~26.60.2", true), (">=26.61", false), ("<26.60.12", false), ("<=26.60", true),
+                          (">26.60", false), ("1.0.0 || 26.60.12", true), (">=26.1 <26.60", false), ("26.60.5", false)] {
+        assert satisfies("26.60.12", range)? == fits
+    }
+}

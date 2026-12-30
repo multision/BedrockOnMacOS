@@ -84,7 +84,7 @@ pub fn without_comments(text: str) -> str {
     out.to_str() catch { std.Malformed { .. } => text.clone() }
 }
 
-priv fn without_bom(text: str) -> str {
+pub fn without_bom(text: str) -> str {
     if text.starts_with("\u{feff}") { text[3..text.len()].clone() } else { text.clone() }
 }
 
@@ -111,14 +111,14 @@ priv fn pack_translations(folder: str) -> Map<str, str> needs { std.sys.Fs } {
 }
 
 /// `'.'.join(map(str, items))`.
-priv fn dotted(items: buf<std.json.Value>) -> str fails { blockintosh.json.Handoff } {
+pub fn dotted(items: buf<std.json.Value>) -> str fails { blockintosh.json.Handoff } {
     let parts: Vec<str> = []
     for i in 0..items.len() { parts.push(blockintosh.json.python_str(items[i])?) }
     std.text.join(parts, ".")
 }
 
 /// `str(header.get(key, ''))`.
-priv fn header_text(header: std.json.Value, key: str) -> str fails { blockintosh.json.Handoff } {
+pub fn header_text(header: std.json.Value, key: str) -> str fails { blockintosh.json.Handoff } {
     match blockintosh.json.get(header, key) {
         .Some(value) => blockintosh.json.python_str(value)?
         .None => ""
@@ -126,7 +126,7 @@ priv fn header_text(header: std.json.Value, key: str) -> str fails { blockintosh
 }
 
 /// Whether Python takes the value as false in `value or other`.
-priv fn is_falsy(v: std.json.Value) -> bool {
+pub fn is_falsy(v: std.json.Value) -> bool {
     match v {
         .Null => true
         .Bool { value } => !value
@@ -146,10 +146,15 @@ priv fn optional_int(source: Option<std.json.Value>, key: str) -> std.json.Value
     std.json.Value.Null
 }
 
+/// A pack's manifest, comments and all; none when it can't be read.
+pub fn manifest(folder: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let raw = blockintosh.files.read_text("$folder/manifest.json") ?? return .None
+    blockintosh.json.parse(without_comments(without_bom(raw)))?
+}
+
 priv fn pack(folder: str, kind: str, edition: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     if !blockintosh.files.is_dir(folder) { return .None }
-    let raw = blockintosh.files.read_text("$folder/manifest.json") ?? return .None
-    let manifest = blockintosh.json.parse(without_comments(without_bom(raw)))? ?? return .None
+    let manifest = manifest(folder)? ?? return .None
     let header = blockintosh.json.get(manifest, "header") ?? return .None
     if !blockintosh.json.is_object(header) { return .None }
     let shown = pack_translations(folder)

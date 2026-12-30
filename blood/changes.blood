@@ -42,7 +42,7 @@ priv fn write(path: str, value: std.json.Value) needs { std.sys.Fs } fails { blo
 }
 
 /// launcher_graphics.save_settings: a profile's first settings file goes on following this Mac's automatic defaults.
-priv fn save(p: blockintosh.places.Places, id: str, s: blockintosh.settings.Settings, changes: Vec<Change>) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+pub fn save(p: blockintosh.places.Places, id: str, s: blockintosh.settings.Settings, changes: Vec<Change>) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let path = blockintosh.settings.path_for(p, id)
     let before = s.values.clone()
     if !blockintosh.files.exists(path) { before = merged(before, [flag("automaticDefaults", true)])? }
@@ -263,12 +263,17 @@ priv fn change(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -
     needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Random, std.os.Libc } fails { blockintosh.json.Handoff } {
     if r.command == "profile-create" { return create(p, r)? }
     if r.command == "profile-recover" { return recover(p, r)? }
+    if r.command == "profile-delete" { return blockintosh.lifecycle.delete(p, r)? }
     let prefix = blockintosh.profiles.prefix_of(p, r)?
     match r.command {
         "profile-rename" => return rename(p, r)?
+        "profile-remove" => return blockintosh.lifecycle.remove(p, r.profile)?
+        "delete-build" => return blockintosh.lifecycle.delete_build(p, r)?
+        "dungeons-mods-remove" => return blockintosh.dungeonmods.remove(p, r)?
         "runtime-compatibility" | "preview-compatibility" => return compatibility(p, r.on("enabled"))?
         "uwp-setting" => return uwp(p, r.on("enabled"))?
-        "enhancement-enable" | "enhancement-mod-remove" | "enhancement-dll-remove" | "enhancement-dll-setting" => return blockintosh.enhancements.change(p, r, prefix)?
+        "enhancement-enable" | "enhancement-mod-remove" | "enhancement-dll-remove" | "enhancement-dll-setting" | "enhancement-dll-add" | "enhancement-remove" => return blockintosh.enhancements.change(p, r, prefix)?
+        "arke-prepare" | "arke-detected" | "arke-settings-ack" | "arke-settings-warning" => return blockintosh.arke.command(p, r, prefix)?
         "remove-pack" => return blockintosh.removal.remove_pack(p, r, prefix)?
         "clear-treatment-cache" => return blockintosh.removal.clear_treatment(p, r, prefix)?
         "cache-clear" => {

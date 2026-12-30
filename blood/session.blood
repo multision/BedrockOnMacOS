@@ -288,7 +288,7 @@ priv fn hex(n: u64) -> str {
 }
 
 /// Whether Blockintosh's own Steam runs: its wineserver answers on the socket Wine keeps for the prefix's folder.
-priv fn steam_runs(data: str) -> bool needs { std.sys.Fs, std.sys.Unix, User } {
+pub fn steam_runs(data: str) -> bool needs { std.sys.Fs, std.sys.Unix, User } {
     let info = blockintosh.files.follow("$data/steam/prefix") ?? return false
     let server = "server-${hex(info.dev)}-${hex(info.inode)}"
     let path = "/tmp/.wine-${User.id()}/$server/socket"
@@ -309,7 +309,7 @@ pub fn dungeons_running(data: str) -> std.json.Value needs { std.sys.Fs, std.sys
 }
 
 /// Whether a game runs from its launch mirror.
-priv fn dungeon_running(game: str) -> bool needs { std.sys.Process } fails { blockintosh.json.Handoff } {
+pub fn dungeon_running(game: str) -> bool needs { std.sys.Process } fails { blockintosh.json.Handoff } {
     let pattern = "mirror[/\\\\]$game[/\\\\]([^/\\\\ ]+[/\\\\])*[^/\\\\ ]+\\.exe"
     let result = output("/usr/bin/pgrep", ["-if", pattern], 0) ?? fail blockintosh.json.Handoff { why: "pgrep didn't run" }
     match result.status {

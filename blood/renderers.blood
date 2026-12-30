@@ -64,3 +64,17 @@ pub fn available(p: blockintosh.places.Places, m: blockintosh.settings.Machine) 
                 && blockintosh.settings.plays_on(p, m, "fex-d3dmetal")?),
     ])
 }
+
+/// runtime-check, for the Rosetta runtime: FEX's own files are Python's to verify.
+pub fn check(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> std.json.Value needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { blockintosh.json.Handoff } {
+    let _ = blockintosh.profiles.prefix_of(p, r)?
+    let m = blockintosh.settings.machine(p)?
+    let backend = r.option("graphics-backend") ?? blockintosh.settings.backend(p, blockintosh.settings.read(p, r.profile, m)?, blockintosh.places.ENGINE)?
+    if r.engine != blockintosh.places.ENGINE || backend.starts_with("fex-") { fail blockintosh.json.Handoff { why: "a FEX renderer" } }
+    if p.root.contains("/AppTranslocation/") || !blockintosh.settings.plays_on(p, m, backend)? { fail blockintosh.json.Handoff { why: "a runtime that can't play here" } }
+    let probe = blockintosh.session.output("/usr/bin/arch", ["-x86_64", "/usr/bin/true"], 10_000_000_000) ?? fail blockintosh.json.Handoff { why: "Rosetta can't be checked" }
+    if !(probe.status is .Code(0)) { fail blockintosh.json.Handoff { why: "Rosetta isn't ready" } }
+    let out = std.json.object()
+    out.push("ready", blockintosh.json.flag(true))
+    out.finish()
+}

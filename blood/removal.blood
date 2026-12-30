@@ -64,7 +64,8 @@ pub fn clear_cache(p: blockintosh.places.Places, kind: str) -> str needs { std.s
     "Cleared $kind: $removed item${if removed == 1 { "" } else { "s" }}, ${format_size(freed)} freed."
 }
 
-priv fn pad(n: i64, width: u64) -> str {
+/// A number with zeros before it.
+pub fn pad(n: i64, width: u64) -> str {
     let text = "$n"
     while text.len() < width { text = "0$text" }
     text
@@ -181,6 +182,29 @@ priv fn require_regular(folder: str) needs { std.sys.Fs } fails { blockintosh.js
     }
 }
 
+/// `datetime.now().isoformat()`
+pub fn local_now() -> str needs { std.sys.Clock } fails { blockintosh.json.Handoff } {
+    let now = std.sys.Clock.wall()
+    let local = std.time.local(now) catch { std.sys.IoError { .. } => fail no("no time zone") }
+    let micros = now.ns % 1_000_000_000 / 1000
+    "${date_text(local, "-", ":")}${if micros == 0 { "" } else { ".${pad(micros, 6)}" }}"
+}
+
+/// Move a folder into a new recovery folder, with a note of what it was. A failed move leaves everything as it was.
+pub fn set_aside(folder: str, destination: str, note: std.json.Value) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    std.sys.Fs.make_dir_all(destination) catch { std.sys.IoError { .. } => fail no("the recovery folder can't be made") }
+    try {
+        blockintosh.files.replace_text("$destination/removal.json", "${blockintosh.json.dumps(note, true)}\n", "$destination/.removal.tmp")?
+        std.sys.Fs.rename(folder, "$destination/${blockintosh.files.name_of(folder)}")?
+    } catch {
+        std.sys.IoError { .. } => {
+            blockintosh.files.remove_quiet("$destination/removal.json")
+            blockintosh.files.remove_quiet(destination)
+            fail no("the files can't be moved")
+        }
+    }
+}
+
 /// remove-pack
 pub fn remove_pack(p: blockintosh.places.Places, r: blockintosh.arguments.Request, prefix: str) -> str
     needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { blockintosh.json.Handoff } {
@@ -204,26 +228,13 @@ pub fn remove_pack(p: blockintosh.places.Places, r: blockintosh.arguments.Reques
     let removed = "$prefix/.removed-packs"
     if blockintosh.files.is_link(removed) { fail no("the removed-pack folder is a link") }
     let destination = "$removed/${blockintosh.changes.new_id()?}"
-    let now = std.sys.Clock.wall()
-    let local = std.time.local(now) catch { std.sys.IoError { .. } => fail no("no time zone") }
-    let micros = now.ns % 1_000_000_000 / 1000
     let below = folder[prefix.len() + 1..folder.len()].clone()
     let note = std.json.object()
     note.push("name", blockintosh.json.text(name))
     note.push("originalPath", blockintosh.json.text(below))
     note.push("edition", blockintosh.json.text(edition))
-    note.push("removedAt", blockintosh.json.text("${date_text(local, "-", ":")}${if micros == 0 { "" } else { ".${pad(micros, 6)}" }}"))
-    std.sys.Fs.make_dir_all(destination) catch { std.sys.IoError { .. } => fail no("the recovery folder can't be made") }
-    try {
-        blockintosh.files.replace_text("$destination/removal.json", "${blockintosh.json.dumps(note.finish(), true)}\n", "$destination/.removal.tmp")?
-        std.sys.Fs.rename(folder, "$destination/${blockintosh.files.name_of(folder)}")?
-    } catch {
-        std.sys.IoError { .. } => {
-            blockintosh.files.remove_quiet("$destination/removal.json")
-            blockintosh.files.remove_quiet(destination)
-            fail no("the pack can't be moved")
-        }
-    }
+    note.push("removedAt", blockintosh.json.text(local_now()?))
+    set_aside(folder, destination, note.finish())?
     "Pack removed. Recovery files: $destination"
 }
 

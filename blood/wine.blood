@@ -1,0 +1,132 @@
+/// Stopping the Wine processes of one prefix with its own wineserver: stop-game and dungeons-stop
+/// (scripts/launcher_quit.py, and stop in launcher_dungeons.py).
+namespace blockintosh.wine
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+/// A launch waiting on the game reads this as a normal quit.
+priv const MARKER: str = ".blockintosh-quit-requested"
+
+/// A runtime's folder (engine_root in scripts/launcher_paths.py).
+pub fn runtime(p: blockintosh.places.Places, engine: str) -> str {
+    let base = if p.packaged { "${p.root}/runtime" } else { "${p.root}/artifacts/runtime" }
+    let version = blockintosh.renderers.VERSION
+    match engine {
+        "metalsharp-fex" => if p.packaged { "$base/blockintosh-wine-$version" } else { "$base/engines/blockintosh-wine-$version-arm64" }
+        "gamehub-fex" => "$base/containers/wine_installations/10000074"
+        "gamehub-10" => "$base/containers/wine_installations/10000033"
+        _ => if p.packaged { "$base/wine" } else { "$base/engines/blockintosh-wine-$version-x86_64" }
+    }
+}
+
+/// `wineserver -k`, then `-w`, for this prefix alone. False when nothing was running there.
+priv fn stop(prefix: str, server: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { blockintosh.json.Handoff } {
+    let real = blockintosh.files.resolve(prefix) catch { std.sys.IoError { .. } => fail no("a prefix that can't be resolved") }
+    for part in real.split("/") { if part.ends_with(".") || part.ends_with(" ") { fail no("a prefix Wine needs another name for") } }
+    let env: Vec<str> = []
+    for (key, value) in std.sys.Env.vars() { if !(key is "WINEPREFIX" | "WINEDEBUG" | "DYLD_INSERT_LIBRARIES") { env.push("$key=$value") } }
+    env.push("WINEPREFIX=$real")
+    env.push("WINEDEBUG=-all")
+    let killed = false
+    for flag in ["-k", "-w"] {
+        let result = std.sys.Process.run_status(std.sys.Command { args: [flag.clone()], env: .Some(env.clone()), timeout_ns: 25_000_000_000, ..std.sys.command(server) }) catch {
+            std.sys.IoError { .. } => fail no("wineserver didn't run")
+        }
+        if result.timed_out { fail no("wineserver took too long") }
+        if flag == "-k" { killed = result.status is .Code(0) }
+    }
+    killed
+}
+
+/// Stop a prefix's processes, saying first that the player asked for it.
+priv fn quit(prefix: str, servers: Vec<str>) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { blockintosh.json.Handoff } {
+    let marker = "$prefix/$MARKER"
+    let now = std.sys.Clock.wall().ns
+    blockintosh.files.replace_text(marker, "${now / 1_000_000_000}.${blockintosh.removal.pad(now % 1_000_000_000 / 1000, 6)}\n", "$marker.tmp") catch { std.sys.IoError { .. } => fail no("the quit can't be recorded") }
+    let stopped = false
+    for server in servers { if stop(prefix, server)? { stopped = true } }
+    if !stopped && blockintosh.files.is_file(marker) { blockintosh.files.remove_quiet(marker) }
+    stopped
+}
+
+priv fn answer(stopped: Vec<str>) -> std.json.Value {
+    let out = std.json.object()
+    out.push("stopped", blockintosh.json.texts(stopped))
+    out.finish()
+}
+
+/// stop-game: every prefix of the profile, whichever runtime ran the game.
+pub fn stop_game(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> std.json.Value
+    needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { blockintosh.json.Handoff } {
+    let _ = blockintosh.settings.machine(p)?
+    let _ = blockintosh.profiles.prefix_of(p, r)?
+    let stopped: Vec<str> = []
+    for profile in blockintosh.profiles.inventory(p)?.profiles {
+        if profile.id != r.profile { continue }
+        for (engine, path) in profile.prefixes {
+            let server = "${runtime(p, engine)}/bin/wineserver"
+            if !blockintosh.files.is_file("$path/system.reg") || !blockintosh.files.is_file(server) { continue }
+            if quit(path, [server])? { stopped.push(engine.clone()) }
+        }
+    }
+    answer(stopped)
+}
+
+/// dungeons-stop: the game's prefixes on each runtime, and Blockintosh's own Steam when the game is played with it.
+pub fn stop_dungeons(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> std.json.Value
+    needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { blockintosh.json.Handoff } {
+    let _ = blockintosh.settings.machine(p)?
+    let game = r.option("game") ?? ""
+    let stopped: Vec<str> = []
+    let lanes = [("rosetta", "${runtime(p, blockintosh.places.ENGINE)}/bin/wineserver"), ("fex", "${runtime(p, "metalsharp-fex")}/bin/wineserver")]
+    let steam = "${p.data}/steam/prefix"
+    let record = blockintosh.json.get(blockintosh.dungeons.status(p)?, game) ?? std.json.Value.Null
+    if blockintosh.json.get(record, "ownSteam") is .Some(.Bool { value: true }) && blockintosh.files.is_file("$steam/system.reg") {
+        let servers: Vec<str> = []
+        for (_, server) in lanes { if blockintosh.files.is_file(server) { servers.push(server.clone()) } }
+        if quit(steam, servers)? { stopped.push("steam") }
+    }
+    for (lane, server) in lanes {
+        if !blockintosh.files.is_file(server) { continue }
+        let folder = "${p.data}/dungeons/prefixes/$lane/$game"
+        for name in blockintosh.files.names(folder) {
+            if !blockintosh.files.is_file("$folder/$name/system.reg") { continue }
+            if quit("$folder/$name", [server.clone()])? { stopped.push("$lane/$name") }
+        }
+    }
+    answer(stopped)
+}
+
+/// steam-status: Blockintosh's own Steam, and the Steam folder the player located.
+pub fn steam_status(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> std.json.Value
+    needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Unix, blockintosh.session.User } fails { blockintosh.json.Handoff } {
+    let _ = blockintosh.profiles.prefix_of(p, r)?
+    let m = blockintosh.settings.machine(p)?
+    // a renderer Python can't read is Python's to report
+    if !r.has("graphics-backend") { let _ = blockintosh.settings.backend(p, blockintosh.settings.read(p, r.profile, m)?, r.engine)? }
+    let prefix = "${p.data}/steam/prefix"
+    let client = blockintosh.dungeons.steam_exe("$prefix/drive_c/Program Files (x86)/Steam")
+    let lane = blockintosh.text.strip(blockintosh.files.read_text("$prefix/.blockintosh-steam-lane") ?? "")
+    let root = runtime(p, if r.engine == "metalsharp-fex" { r.engine.clone() } else { blockintosh.places.ENGINE })
+    let outdated = false
+    if client is .Some(_) && blockintosh.files.is_file("$prefix/system.reg") {
+        let record = "$root/.blockintosh-runtime.json"
+        let wanted = if blockintosh.files.is_file(record) { blockintosh.files.read_text(record) ?? fail no("an unreadable runtime record") } else { "$root/bin/wine" }
+        let stamp = "$prefix/.blockintosh-steam-runtime"
+        outdated = !blockintosh.files.is_file(stamp) || !(blockintosh.files.read_text(stamp) == .Some(wanted))
+    }
+    let out = std.json.object()
+    let shown: Option<std.json.Value> = .None
+    if client is .Some(path) { shown = .Some(blockintosh.json.text(path)) }
+    out.push("installed", blockintosh.json.flag(client is .Some(_)))
+    out.push("client", shown ?? std.json.Value.Null)
+    out.push("prefix", blockintosh.json.text(prefix))
+    out.push("lane", if lane is "rosetta" | "fex" { blockintosh.json.text(lane) } else { std.json.Value.Null })
+    out.push("running", blockintosh.json.flag(client is .Some(_) && blockintosh.session.steam_runs(p.data)))
+    out.push("needsUpdate", blockintosh.json.flag(outdated))
+    let games = std.json.object()
+    for (id, path) in blockintosh.dungeons.own_games(p.data)? { games.push(id, blockintosh.json.text(path)) }
+    out.push("games", games.finish())
+    out.push("located", blockintosh.dungeons.located_steam(p)?)
+    out.finish()
+}

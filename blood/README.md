@@ -14,8 +14,14 @@ An experiment: `scripts/launcher_service.py`, one command at a time, in
 | the settings commands (`display-setting` to `uwp-setting`), `graphics-backend`, `profile-create`, `profile-rename`, `profile-recover` | `changes.blood`, `arguments.blood` |
 | `graphics` | `pacing.blood` |
 | `dungeons-status`, `dungeons-locate`, `dungeons-steam`, `dungeons-forget` | `dungeons.blood` |
+| `dungeons-mods-installed`, `dungeons-mods-remove` | `dungeonmods.blood` |
 | `global-skins-list`, `global-skins-setting`, `global-skins-remove` | `skins.blood` |
-| `enhancement-folder`, `enhancement-enable`, `enhancement-mod-remove`, `enhancement-dll-setting`, `enhancement-dll-remove` | `enhancements.blood` |
+| `enhancement-folder`, `enhancement-enable`, `enhancement-remove` (not `vanillartx-tuner`), `enhancement-mod-remove`, `enhancement-dll-add`, `enhancement-dll-setting`, `enhancement-dll-remove` | `enhancements.blood` |
+| `enhancements-status` | `enhancements.blood`, `levilamina.blood`, `levimods.blood`, `raytracing.blood` |
+| `arke-prepare`, `arke-detected`, `arke-settings-ack`, `arke-settings-warning` | `arke.blood` |
+| `profile-remove`, `profile-delete`, `delete-build` | `lifecycle.blood` |
+| `stop-game`, `dungeons-stop`, `steam-status` | `wine.blood` |
+| `runtime-check` (Rosetta) | `renderers.blood` |
 | `cache-clear` (not `shaders`), `clear-treatment-cache`, `remove-pack` | `removal.blood` |
 
 Every other command, and any case these don't cover, runs the Python service in
@@ -24,9 +30,12 @@ first run with a data folder, and a prefix still under the former engine name,
 so those stay exactly as Python does them.
 
 Sign-in, tokens and HTTPS stay out of this backend: Blood's cryptography and TLS
-are unaudited. The SHA-256 used here only names files and recognizes builds.
+are unaudited. The SHA-256 used here only names files, recognizes builds and
+records an added DLL's checksum.
 `status` asks `scripts/launcher_account_status.py` for its account part, so no
-saved sign-in is read here.
+saved sign-in is read here. For the same reason, removing a profile whose Wine
+prefix has been used is left to Python, which also clears a sign-in left in that
+prefix's registry.
 
 One answer differs on purpose: `status` lists installed builds by folder name,
 where Python keeps the disk's own order.

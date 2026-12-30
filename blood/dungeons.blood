@@ -107,7 +107,7 @@ priv fn values(path: str) -> Option<Map<str, str>> needs { std.sys.Fs } fails { 
     .Some(out)
 }
 
-priv fn steam_exe(folder: str) -> Option<str> needs { std.sys.Fs } {
+pub fn steam_exe(folder: str) -> Option<str> needs { std.sys.Fs } {
     for name in blockintosh.files.names(folder) {
         if std.text.ascii_lower_str(name) == "steam.exe" && blockintosh.files.is_file("$folder/$name") { return .Some("$folder/$name") }
     }
@@ -156,7 +156,7 @@ priv fn libraries(client: str) -> Vec<str> needs { std.sys.Fs } fails { blockint
 }
 
 /// The games Blockintosh's own Steam has fully installed.
-priv fn own_games(data: str) -> Vec<(str, str)> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+pub fn own_games(data: str) -> Vec<(str, str)> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let client = steam_exe("$data/steam/prefix/drive_c/Program Files (x86)/Steam") ?? return []
     let found = libraries(client)?
     let out: Vec<(str, str)> = []
@@ -293,7 +293,7 @@ priv fn placed(located: std.json.Value, id: str, path: str) -> std.json.Value fa
     blockintosh.changes.merged(located, changes)?
 }
 
-priv fn status(p: blockintosh.places.Places) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+pub fn status(p: blockintosh.places.Places) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let located = locations(p)?
     let out = std.json.object()
     for game in games() {
@@ -312,6 +312,16 @@ priv fn status(p: blockintosh.places.Places) -> std.json.Value needs { std.sys.F
         }
     }
     out.finish()
+}
+
+/// The Steam the player located, unless it's gone or is Blockintosh's own.
+pub fn located_steam(p: blockintosh.places.Places) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let path = folder_of(locations(p)?, "steamClient")? ?? return std.json.Value.Null
+    if !path.starts_with("/") { fail no("an unusual path") }
+    if !blockintosh.files.is_file(path) { return std.json.Value.Null }
+    let real = blockintosh.files.resolve(path) catch { std.sys.IoError { .. } => fail no("a Steam folder that can't be resolved") }
+    let ours = blockintosh.files.resolve("${p.data}/steam/prefix/drive_c/Program Files (x86)/Steam") catch { std.sys.IoError { .. } => fail no("a Steam folder that can't be resolved") }
+    if blockintosh.files.parent_of(real) == ours { std.json.Value.Null } else { blockintosh.json.text(path) }
 }
 
 /// Take up games Blockintosh's own Steam has finished installing.

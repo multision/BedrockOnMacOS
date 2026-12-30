@@ -36,6 +36,18 @@ fn answer(args: Vec<str>) -> str
             let _ = blockintosh.profiles.prefix_of(p, request)?
             blockintosh.dungeons.command(p, request)?
         }
+        "enhancements-status" => blockintosh.enhancements.status(p, request, blockintosh.profiles.prefix_of(p, request)?)?
+        "stop-game" => blockintosh.wine.stop_game(p, request)?
+        "dungeons-stop" => {
+            let _ = blockintosh.profiles.prefix_of(p, request)?
+            blockintosh.wine.stop_dungeons(p, request)?
+        }
+        "steam-status" => blockintosh.wine.steam_status(p, request)?
+        "dungeons-mods-installed" => {
+            let _ = blockintosh.profiles.prefix_of(p, request)?
+            blockintosh.dungeonmods.list_command(p, request)?
+        }
+        "runtime-check" => blockintosh.renderers.check(p, request)?
         "enhancement-folder" => blockintosh.enhancements.folder(p, request, blockintosh.profiles.prefix_of(p, request)?)?
         "global-skins-list" | "global-skins-remove" | "global-skins-setting" => return blockintosh.skins.command(p, request)?
         "cache-status" => {

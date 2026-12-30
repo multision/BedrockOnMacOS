@@ -44,6 +44,9 @@ pub fn take(s: str, n: u64) -> str {
     s[0..at].clone()
 }
 
+/// The text after its first `n` characters.
+pub fn drop(s: str, n: u64) -> str { s[take(s, n).len()..s.len()].clone() }
+
 /// `len(s)`.
 pub fn length(s: str) -> u64 {
     let at: u64 = 0
