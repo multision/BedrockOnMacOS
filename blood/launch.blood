@@ -71,35 +71,14 @@ priv fn read(args: Vec<str>) -> Options fails { blockintosh.json.Handoff } {
 
 priv fn Options.has(o: Options, flag: str) -> bool { o.flags.contains(flag) }
 
-/// A file's SHA-256; none when it can't be read.
-priv fn digest(path: str) -> Option<str> needs { std.sys.Fs } {
-    let content = std.sys.Fs.read(path) catch { std.sys.IoError { .. } => return .None }
-    .Some(std.enc.hex_str(std.crypto.sha256(content)))
-}
+priv fn digest(path: str) -> Option<str> needs { std.sys.Fs } { blockintosh.runtimes.digest(path) }
 
-/// The FEX runtime is the release this build was made with, and none of its files changed (require_integration).
+/// The FEX runtime is the release this build was made with, and whole (require_supported).
 priv fn intact(p: blockintosh.places.Places, root: str) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
-    let changed = no("a Wine runtime that is missing or changed")
-    let lock = blockintosh.files.read_json("${p.root}/sources.lock.json")? ?? fail changed.clone()
-    let record = blockintosh.files.read_json("$root/.blockintosh-runtime.json")? ?? fail changed.clone()
-    let receipt = blockintosh.files.read_json("$root/.blockintosh-install.json")? ?? fail changed.clone()
-    let expected = blockintosh.json.get(lock, "metalsharp_blockintosh") ?? fail changed.clone()
-    let pin = blockintosh.json.get(lock, "blockintosh_wine_release") ?? fail changed.clone()
-    let pairs: Vec<(Option<str>, Option<str>)> = [(blockintosh.json.get_text(receipt, "archiveSHA256"), blockintosh.json.get_text(pin, "sha256")),
-                                                  (blockintosh.json.get_text(receipt, "recordSHA256"), digest("$root/.blockintosh-runtime.json")),
-                                                  (blockintosh.json.get_text(receipt, "recordSHA256"), blockintosh.json.get_text(expected, "recordSHA256"))]
-    for key in ["integration", "metalsharpVersion", "wineCommit", "architecture"] { pairs.push((blockintosh.json.get_text(record, key), blockintosh.json.get_text(expected, key))) }
-    for (have, want) in pairs { if have is .None || !(have == want) { fail changed.clone() } }
-    let unix = "lib/wine/aarch64-unix"
-    let files: Vec<(str, str)> = [("$unix/ntdll.so", blockintosh.json.get_text(record, "coreSHA256") ?? ""), ("$unix/winemac.so", blockintosh.json.get_text(record, "driverSHA256") ?? "")]
-    match blockintosh.json.get(record, "graphicsSHA256") {
-        .Some(.Object { keys, values }) => { for i in 0..keys.len() { files.push((keys[i].clone(), blockintosh.json.text_of(values[i]) ?? "")) } }
-        _ => fail changed.clone()
+    if !blockintosh.runtimes.integrated(p, root, "arm64")?
+        || !blockintosh.renderers.all_files(root, ["bin/wine", "bin/wineserver", "lib/wine/aarch64-unix/wine", "lib/wine/aarch64-windows/libarm64ecfex.dll"]) {
+        fail no("a Wine runtime that is missing or changed")
     }
-    for (name, want) in files {
-        if name.starts_with("/") || "/$name/".contains("/../") || !(digest("$root/$name") == .Some(want.clone())) { fail changed.clone() }
-    }
-    if !blockintosh.renderers.all_files(root, ["bin/wine", "bin/wineserver", "lib/wine/aarch64-unix/wine", "lib/wine/aarch64-windows/libarm64ecfex.dll"]) { fail changed }
 }
 
 /// The unified sign-in core, else the development one (launcher_auth.enabled).

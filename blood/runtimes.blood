@@ -1,0 +1,234 @@
+/// install-runtime: put the pinned Blockintosh Wine and its game hosts in a source checkout from a downloaded archive, with
+/// the arguments of scripts/install-metalsharp.py. Everything is unpacked and checked beside the runtime before anything
+/// changes, and a swap that fails is undone, so whatever this doesn't handle runs that script from the start: a download,
+/// a packaged app, Blockintosh Wine Intel, an archive that isn't the pinned one.
+namespace blockintosh.runtimes
+
+priv const CHUNK: u64 = 4_194_304
+priv const MINUTES: u64 = 600_000_000_000
+
+/// What one kind of Mac program needs: its app, its game hosts, and its keys in sources.lock.json.
+priv struct Lane { arch: str, app: str, hosts: Vec<str>, suffix: str, engine: str }
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+priv fn lane(arch: str) -> Lane {
+    if arch == "arm64" {
+        return Lane { arch: arch.clone(), app: "Blockintosh Wine.app", hosts: ["MinecraftFEXGameHost.app", "MinecraftPreviewFEXGameHost.app"], suffix: "", engine: "metalsharp-fex" }
+    }
+    Lane { arch: arch.clone(), app: "Blockintosh Wine x86_64.app", hosts: ["MinecraftGameHost.app", "MinecraftPreviewGameHost.app"], suffix: "_x86_64", engine: blockintosh.places.ENGINE }
+}
+
+/// A file's SHA-256, read a piece at a time; none when it can't be read.
+pub fn digest(path: str) -> Option<str> needs { std.sys.Fs } {
+    let file = std.sys.Fs.open(path, .Read) catch { std.sys.IoError { .. } => return .None }
+    defer { blockintosh.files.close_quiet(move file) }
+    let hash = std.crypto.Sha256.new()
+    let at: u64 = 0
+    while true {
+        let piece = std.bytes.Bytes.new()
+        let count = std.sys.Fs.read_at(file, at, CHUNK, mut piece) catch { std.sys.IoError { .. } => return .None }
+        if count == 0 { break }
+        std.crypto.Sha256.update(mut hash, piece.view_of())
+        at = at + count
+    }
+    .Some(std.enc.hex_str(std.crypto.Sha256.finish(mut hash)))
+}
+
+/// A runtime folder is the release this build was made with, and none of its files changed (require_integration).
+pub fn integrated(p: blockintosh.places.Places, root: str, arch: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let suffix = lane(arch).suffix
+    let lock = blockintosh.files.read_json("${p.root}/sources.lock.json")? ?? return false
+    let record = blockintosh.files.read_json("$root/.blockintosh-runtime.json")? ?? return false
+    let receipt = blockintosh.files.read_json("$root/.blockintosh-install.json")? ?? return false
+    let expected = blockintosh.json.get(lock, "metalsharp_blockintosh$suffix") ?? return false
+    let pin = blockintosh.json.get(lock, "blockintosh_wine_release$suffix") ?? return false
+    let pairs: Vec<(Option<str>, Option<str>)> = [(blockintosh.json.get_text(receipt, "archiveSHA256"), blockintosh.json.get_text(pin, "sha256")),
+                                                  (blockintosh.json.get_text(receipt, "recordSHA256"), digest("$root/.blockintosh-runtime.json")),
+                                                  (blockintosh.json.get_text(receipt, "recordSHA256"), blockintosh.json.get_text(expected, "recordSHA256"))]
+    for key in ["integration", "metalsharpVersion", "wineCommit", "architecture"] { pairs.push((blockintosh.json.get_text(record, key), blockintosh.json.get_text(expected, key))) }
+    for (have, want) in pairs { if have is .None || !(have == want) { return false } }
+    let unix = "lib/wine/${if arch == "arm64" { "aarch64" } else { "x86_64" }}-unix"
+    let files: Vec<(str, str)> = [("$unix/ntdll.so", blockintosh.json.get_text(record, "coreSHA256") ?? ""), ("$unix/winemac.so", blockintosh.json.get_text(record, "driverSHA256") ?? "")]
+    match blockintosh.json.get(record, "graphicsSHA256") {
+        .Some(.Object { keys, values }) => { for i in 0..keys.len() { files.push((keys[i].clone(), blockintosh.json.text_of(values[i]) ?? "")) } }
+        _ => return false
+    }
+    for (name, want) in files {
+        if name.starts_with("/") || "/$name/".contains("/../") || !(digest("$root/$name") == .Some(want.clone())) { return false }
+    }
+    true
+}
+
+/// Run a program that must succeed.
+priv fn must(program: str, args: Vec<str>, why: str) needs { std.sys.Process } fails { blockintosh.json.Handoff } {
+    let said = blockintosh.session.output(program, args.clone(), MINUTES) ?? fail no(why)
+    if !(said.status is .Code(0)) { fail no(why) }
+}
+
+/// Both hosts say they match the runtime beside them (hosts_ready).
+priv fn hosts_ready(p: blockintosh.places.Places, l: Lane) -> bool needs { std.sys.Fs, std.sys.Process } {
+    for name in l.hosts {
+        let binary = "${p.root}/artifacts/$name/Contents/MacOS/MinecraftGameHost"
+        if !blockintosh.files.is_file(binary) { return false }
+        let said = blockintosh.session.output(binary, ["--verify"], MINUTES) ?? return false
+        if !(said.status is .Code(0)) { return false }
+    }
+    true
+}
+
+/// Every folder below one that has this name; links aren't followed.
+priv fn named(folder: str, name: str, mut out: Vec<str>) needs { std.sys.Fs } {
+    for entry in blockintosh.files.names(folder) {
+        let path = "$folder/$entry"
+        if entry == name { out.push(path.clone()) }
+        if !blockintosh.files.is_link(path) && blockintosh.files.is_dir(path) { named(path, name, mut out) }
+    }
+}
+
+/// The runtime folder: the signed app, links into it, and none of the libraries for other games (install_runtime_app).
+priv fn stage(app: str, staged: str, name: str) needs { std.sys.Fs, std.sys.Process } fails { blockintosh.json.Handoff, std.sys.IoError } {
+    std.sys.Fs.create_dir(staged)?
+    must("/bin/cp", ["-cR", app.clone(), "$staged/$name"], "a runtime that can't be copied")?
+    let links: Vec<(str, str)> = [("bin", "Contents/bin"), ("lib", "Contents/lib"), ("share", "Contents/share"), ("libexec", "Contents/libexec"),
+                                  (".blockintosh-runtime.json", "Contents/Resources/.blockintosh-runtime.json")]
+    for (link, inside) in links {
+        if !blockintosh.files.exists("$app/$inside") {
+            // the x86_64 release has no loader helpers of FEX
+            if link == "libexec" { continue }
+            fail no("a runtime app without its $inside")
+        }
+        std.sys.Fs.symlink("$name/$inside", "$staged/$link")?
+    }
+    let base = "$staged/$name/Contents"
+    let optional: Vec<str> = ["assets/shims", "assets/sdl3", "assets/fnalibs", "assets/fna-kickstart", "assets/unity-mono", "runtime/host"]
+    for shim in optional {
+        let current = base.clone()
+        for part in "share/metalsharp/$shim".split("/") {
+            current = "$current/$part"
+            if blockintosh.files.is_link(current) { fail no("optional game libraries behind a link") }
+        }
+    }
+    for shim in optional { if blockintosh.files.is_dir("$base/share/metalsharp/$shim") { std.sys.Fs.remove_tree("$base/share/metalsharp/$shim")? } }
+}
+
+/// Take away what was put in place, and put back what was there. False when something couldn't be.
+priv fn undo(installed: Vec<str>, previous: Vec<(str, str)>) -> bool needs { std.sys.Fs } {
+    let whole = true
+    for i in 0..installed.len() {
+        let target = installed[installed.len() - 1 - i]
+        std.sys.Fs.remove_tree(target) catch { std.sys.IoError { .. } => { whole = false } }
+    }
+    for i in 0..previous.len() {
+        let (old, target) = previous[previous.len() - 1 - i]
+        std.sys.Fs.rename(old, target) catch { std.sys.IoError { .. } => { whole = false } }
+    }
+    whole
+}
+
+/// Put the runtime and its hosts in place together, or leave everything as it was.
+priv fn swap(p: blockintosh.places.Places, l: Lane, work: str, moves: Vec<(str, str)>, mut stuck: bool) needs { std.sys.Fs, std.sys.Process } fails { blockintosh.json.Handoff } {
+    let installed: Vec<str> = []
+    let previous: Vec<(str, str)> = []
+    let placed = try {
+        for i in 0..moves.len() {
+            let (new, target) = moves[i]
+            if blockintosh.files.itself(target) is .Some(_) {
+                std.sys.Fs.rename(target, "$work/previous-$i")?
+                previous.push(("$work/previous-$i", target.clone()))
+            }
+            std.sys.Fs.rename(new, target)?
+            installed.push(target.clone())
+        }
+        true
+    } catch { std.sys.IoError { .. } => false }
+    if placed && hosts_ready(p, l) { return }
+    stuck = !undo(installed, previous)
+    fail no("a runtime that can't be put in place")
+}
+
+priv fn install(p: blockintosh.places.Places, l: Lane, archive: str) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Stdio } fails { blockintosh.json.Handoff } {
+    let lock = blockintosh.files.read_json("${p.root}/sources.lock.json")? ?? fail no("an unreadable sources.lock.json")
+    let pin = blockintosh.json.get(lock, "blockintosh_wine_release${l.suffix}") ?? fail no("a runtime without a pin")
+    let sum = blockintosh.json.get_text(pin, "sha256") ?? fail no("a runtime without a pin")
+    if !(digest(archive) == .Some(sum.clone())) { fail no("an archive that isn't the pinned one") }
+    let destination = blockintosh.wine.runtime(p, l.engine)
+    let parent = blockintosh.files.parent_of(destination)
+    let work = "$parent/.blockintosh-wine-${blockintosh.changes.random_hex()?[0..8]}"
+    let stuck = false
+    let done = try {
+        std.sys.Fs.make_dir_all(parent)?
+        std.sys.Fs.create_dir_mode(work, 0o700)?
+        must("/usr/bin/ditto", ["-x", "-k", archive.clone(), "$work/unpacked"], "an archive that can't be unpacked")?
+        let apps: Vec<str> = []
+        named("$work/unpacked", l.app, mut apps)
+        if apps.len() != 1 { fail no("an archive without exactly one ${l.app}") }
+        let source = blockintosh.files.parent_of(apps[0])
+        let bundles: Vec<str> = [apps[0].clone()]
+        for name in l.hosts { bundles.push("$source/$name") }
+        for bundle in bundles { must("/usr/bin/codesign", ["--verify", "--deep", "--strict", bundle.clone()], "an app macOS can't validate")? }
+        let staged = "$work/runtime"
+        stage(apps[0], staged, l.app)?
+        let record = digest("$staged/.blockintosh-runtime.json") ?? fail no("a runtime without its record")
+        blockintosh.steps.write_plain("$staged/.blockintosh-install.json", std.bytes.of_str("{\"archiveSHA256\": \"$sum\", \"recordSHA256\": \"$record\"}").view_of())?
+        if !integrated(p, staged, l.arch)? { fail no("an archive of another runtime") }
+        let moves: Vec<(str, str)> = [(staged.clone(), destination.clone())]
+        for name in l.hosts {
+            must("/bin/cp", ["-cR", "$source/$name", "$work/$name"], "a game host that can't be copied")?
+            moves.push(("$work/$name", "${p.root}/artifacts/$name"))
+        }
+        swap(p, l, work, moves, mut stuck)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false
+        blockintosh.json.Handoff { why } => {
+            // what couldn't be put back is only here
+            if stuck { std.sys.Stdio.eprintln("The previous Blockintosh Wine could not be put back. It is in $work.") }
+            else { clean(work) }
+            fail no(why)
+        }
+    }
+    clean(work)
+    if !done { fail no("a runtime that can't be staged") }
+    blockintosh.steps.say("Blockintosh Wine ${blockintosh.renderers.VERSION} is ready: ${l.arch} $destination")
+}
+
+priv fn clean(work: str) needs { std.sys.Fs } {
+    if blockintosh.files.itself(work) is .Some(_) { std.sys.Fs.remove_tree(work) catch { std.sys.IoError { .. } => {} } }
+}
+
+pub fn command(args: Vec<str>) -> u8
+    needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, std.sys.Stdio } fails { blockintosh.json.Handoff } {
+    let archive = ""
+    let arch = "all"
+    let i: u64 = 0
+    while i < args.len() {
+        if i + 1 >= args.len() || args[i + 1].starts_with("-") || args[i + 1].is_empty() { fail no("installer arguments for Python") }
+        match args[i] {
+            "--archive" => { archive = args[i + 1].clone() }
+            "--arch" => { arch = args[i + 1].clone() }
+            _ => fail no("installer arguments for Python")
+        }
+        i = i + 2
+    }
+    if !(arch is "all" | "arm64" | "x86_64") { fail no("another runtime than the ones for Apple silicon") }
+    let p = blockintosh.places.find()?
+    if p.packaged { fail no("a packaged app's own runtime") }
+    let _ = blockintosh.settings.machine(p)?
+    if archive.is_empty() {
+        let wanted: Vec<str> = if arch == "all" { ["arm64", "x86_64"] } else { [arch.clone()] }
+        for each in wanted {
+            let l = lane(each)
+            if !integrated(p, blockintosh.wine.runtime(p, l.engine), each)? || !hosts_ready(p, l) { fail no("a runtime to download") }
+        }
+        for each in wanted { blockintosh.steps.say("Blockintosh Wine ${blockintosh.renderers.VERSION} is ready: $each") }
+        return 0
+    }
+    if arch == "all" {
+        let name = blockintosh.files.name_of(archive)
+        if name.contains("intel") { fail no("Blockintosh Wine Intel") }
+        arch = if name.contains("x86_64") { "x86_64" } else { "arm64" }
+    }
+    install(p, lane(arch), blockintosh.places.expand(archive)?)?
+    0
+}

@@ -397,6 +397,104 @@ class BloodLaunchTests(unittest.TestCase):
         self.assertEqual(plain[:3], [sys.executable, '-u', str(self.root / 'scripts/launch-experiment.py')])
         self.assertEqual(blood, ['/b', 'launch', *plain[3:]])
 
+    def package(self, engine, hosts='/usr/bin/true', change=lambda folder: None):
+        """A downloaded release of one runtime, pinned as the real ones are."""
+        folder, app = self.top / 'release' / engine, 'Blockintosh Wine' + (' x86_64' if engine == 'x86_64' else '') + '.app'
+        shutil.rmtree(folder, ignore_errors=True)
+        contents = folder / app / 'Contents'
+        unix = 'lib/wine/' + ('aarch64' if engine == 'arm64' else 'x86_64') + '-unix/'
+        for name in (*RENDERERS[engine], 'bin/wine', unix + 'winemac.so', 'share/metalsharp/assets/sdl3/a.dll', 'share/metalsharp/runtime/host/b.dll', 'share/metalsharp/assets/kept.txt'):
+            write(contents / name, 'new ' + name)
+        if engine == 'arm64':
+            write(contents / 'libexec/loader', 'loader')
+        os.symlink('wine', contents / 'bin/wine64')
+        lock = json.loads((self.root / 'sources.lock.json').read_text())
+        suffix = '' if engine == 'arm64' else '_x86_64'
+        expected, digest = lock['metalsharp_blockintosh' + suffix], lambda path: hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        record = write(contents / 'Resources/.blockintosh-runtime.json', json.dumps({
+            **{key: expected[key] for key in ('integration', 'metalsharpVersion', 'wineCommit', 'architecture')}, 'graphicsSHA256': {name: digest(contents / name) for name in RENDERERS[engine][:5]},
+            'coreSHA256': digest(contents / unix / 'ntdll.so'), 'driverSHA256': digest(contents / unix / 'winemac.so')}))
+        expected['recordSHA256'] = digest(record)
+        shutil.copyfile('/usr/bin/true', write(contents / 'MacOS/wine-app')).chmod(0o755)
+        write(contents / 'Info.plist', '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>wine-app</string>'
+              '<key>CFBundleIdentifier</key><string>test.wine</string></dict></plist>\n')
+        subprocess.run(['/usr/bin/codesign', '--force', '--sign', '-', str(folder / app)], check=True, capture_output=True)
+        for name in HOSTS[engine]:
+            shutil.copytree(self.artifacts / name, folder / name, symlinks=True)
+            shutil.copyfile(hosts, folder / name / 'Contents/MacOS/MinecraftGameHost')
+            subprocess.run(['/usr/bin/codesign', '--force', '--sign', '-', str(folder / name)], check=True, capture_output=True)
+        change(folder)
+        archive = self.top / f'Blockintosh-Wine-{VERSION}-{engine}.zip'
+        archive.unlink(missing_ok=True)
+        subprocess.run(['/usr/bin/ditto', '-c', '-k', '--keepParent', str(folder), str(archive)], check=True)
+        lock['blockintosh_wine_release' + suffix]['sha256'] = digest(archive)
+        write(self.root / 'sources.lock.json', json.dumps(lock))
+        return archive
+
+    def installed(self):
+        found = {}
+        for path in sorted(self.artifacts.rglob('*')):
+            kind = 'link ' + os.readlink(path) if path.is_symlink() else oct(path.stat().st_mode & 0o777)
+            found[str(path.relative_to(self.artifacts))] = (kind, path.read_bytes() if path.is_file() and not path.is_symlink() else b'')
+        return found
+
+    def same_install(self, *arguments, status=0, handed=False):
+        """Both installers over the same runtimes; what they leave."""
+        kept = self.top / 'kept'
+        shutil.copytree(self.artifacts, kept, symlinks=True)
+        before, outcomes = self.installed(), []
+        for command, only in (([sys.executable, '-B', self.root / 'scripts/install-metalsharp.py'], ''), ([BINARY, 'install-runtime'], '' if handed else '1')):
+            result = self.run_with(command, [str(argument) for argument in arguments], BOM_BLOOD_ONLY=only)
+            outcomes.append((result.returncode, result.stdout.decode(), re.sub(r'\.blockintosh-wine-\w+', '<work>', result.stderr.decode()), self.installed()))
+            if len(outcomes) == 1:
+                shutil.rmtree(self.artifacts)
+                shutil.copytree(kept, self.artifacts, symlinks=True)
+        shutil.rmtree(kept)
+        self.assertEqual(outcomes[1][:3], outcomes[0][:3])
+        self.assertEqual(outcomes[0][0], status, outcomes[0][2])
+        self.assertEqual(outcomes[1][3], outcomes[0][3])
+        if status:
+            self.assertEqual(outcomes[1][3], before)
+        return outcomes[1]
+
+    def test_installing_a_runtime_from_its_archive(self):
+        for engine in ('arm64', 'x86_64'):
+            archive = self.package(engine)
+            for again in (False, True):
+                with self.subTest(engine, again=again):
+                    left = self.same_install('--archive', archive)[3]
+                    base = f'runtime/engines/blockintosh-wine-{VERSION}-{engine}/'
+                    self.assertIn(base + '.blockintosh-install.json', left)
+                    self.assertFalse([name for name in left if 'sdl3' in name or 'runtime/host' in name or '.blockintosh-wine-' in name])
+        self.same_install('--archive', archive, '--arch', 'x86_64')
+        self.same_install()
+        self.same_install('--arch', 'arm64')
+        for name in ('runtime', *HOSTS['arm64'], *HOSTS['x86_64']):
+            shutil.rmtree(self.artifacts / name)
+        self.same_install('--archive', archive)
+
+    def test_an_install_that_fails_keeps_the_runtime(self):
+        self.assertIn('the pinned one', self.run_with([BINARY, 'install-runtime'], ['--archive', str(write(self.top / 'x-arm64.zip', 'other'))], BOM_BLOOD_ONLY='1').stderr.decode())
+        self.same_install('--archive', self.top / 'x-arm64.zip', status=1, handed=True)
+        def another_record(folder):
+            app = folder / 'Blockintosh Wine.app'
+            write(app / 'Contents' / RENDERERS['arm64'][0], 'changed')
+            subprocess.run(['/usr/bin/codesign', '--force', '--sign', '-', str(app)], check=True, capture_output=True)
+        for why, options in (('put in place', {'hosts': '/usr/bin/false'}), ('another runtime', {'change': another_record}),
+                             ('validate', {'change': lambda folder: write(folder / 'Blockintosh Wine.app/Contents/lib/added', 'x')}),
+                             ('exactly one', {'change': lambda folder: shutil.copytree(folder / 'Blockintosh Wine.app', folder / 'second/Blockintosh Wine.app', symlinks=True)})):
+            with self.subTest(why):
+                archive = self.package('arm64', **options)
+                before = self.installed()
+                self.assertIn(why, self.run_with([BINARY, 'install-runtime'], ['--archive', str(archive)], BOM_BLOOD_ONLY='1').stderr.decode())
+                self.assertEqual(self.installed(), before)
+                self.same_install('--archive', archive, status=1, handed=True)
+
+    def test_what_the_installer_leaves_to_python(self):
+        for arguments, env in ((['--arch', 'intel'], {}), (['--archive', '/a-intel.zip'], {}), (['--arch', 'x86_64'], {}), (['--help'], {}), ([], {'BOM_INTEL': '1'})):
+            result = self.run_with([BINARY, 'install-runtime'], arguments, BOM_BLOOD_ONLY='1', **env)
+            self.assertEqual((result.returncode, result.stderr[:10]), (3, b'handed off'), arguments)
+
 
 if __name__ == '__main__':
     unittest.main()

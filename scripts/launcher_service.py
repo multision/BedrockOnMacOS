@@ -1079,7 +1079,8 @@ def main():
             elif args.command == 'onboarding-login':
                 print(json.dumps(onboarding.sign_in(args.profile, args.expected_store_scope, XODUS)))
             elif args.command == 'install-metalsharp':
-                command = [sys.executable, str(ROOT / 'scripts/install-metalsharp.py')]
+                blood = os.environ.get('BOM_BLOOD_BACKEND')
+                command = [blood, 'install-runtime'] if blood else [sys.executable, str(ROOT / 'scripts/install-metalsharp.py')]
                 if args.archive:
                     command += ['--archive', str(args.archive.resolve())]
                 run_streamed(command, check=True)
