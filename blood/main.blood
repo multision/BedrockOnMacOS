@@ -32,6 +32,10 @@ fn answer(args: Vec<str>) -> str
             let prefix = blockintosh.profiles.prefix_of(p, request)?
             blockintosh.json.list(blockintosh.content.worlds(prefix, blockintosh.shared.content_roots(p.data, prefix, .None)?))
         }
+        "dungeons-status" | "dungeons-locate" | "dungeons-steam" | "dungeons-forget" => {
+            let _ = blockintosh.profiles.prefix_of(p, request)?
+            blockintosh.dungeons.command(p, request)?
+        }
         "enhancement-folder" => blockintosh.enhancements.folder(p, request, blockintosh.profiles.prefix_of(p, request)?)?
         "global-skins-list" | "global-skins-remove" | "global-skins-setting" => return blockintosh.skins.command(p, request)?
         "cache-status" => {

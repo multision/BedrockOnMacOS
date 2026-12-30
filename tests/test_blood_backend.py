@@ -563,6 +563,52 @@ class BloodBackendTests(unittest.TestCase):
                 shutil.rmtree(self.prefix / '.removed-packs')   # this test's own: every recovery folder compares under one name
         self.same_change('remove-pack', '--pack', 'missing', '--edition', 'release', refused=True)
 
+    def test_dungeons_locations(self):
+        self.same_change('dungeons-status')
+        config = '<Game configVersion="1"><Identity Name="%s" Publisher="CN=x" Version="1.0.0.0"/><ExecutableList><Executable Name="%s" Id="Game"/></ExecutableList></Game>'
+        dungeons = self.top / 'library/steamapps/common/MinecraftDungeons'
+        write(dungeons / 'Dungeons/Binaries/Win64/Dungeons-Win64-Shipping.exe')
+        write(dungeons / 'Engine/Binaries/ThirdParty/Steamworks/Steamv147/Win64/steam_api64.dll')
+        write(dungeons.parents[1] / 'appmanifest_5.acf', '"AppState"\n{\n\t"appid"\t\t"555"\n\t"installdir"\t\t"minecraftdungeons"\n}\n')
+        second = self.top / 'two'
+        write(second / 'Dungeons/Binaries/WinGDK/Dungeons-WinGDK-Shipping.exe')
+        write(second / 'MicrosoftGame.config', config % ('Microsoft.MinecraftDungeons2', 'x.exe'))
+        write(second / '.xodus-streaming.msixvc')
+        legends = self.top / 'legends'
+        write(legends / 'bin/Legends.exe')
+        write(legends / 'MicrosoftGame.config', config % ('Microsoft.BadgerWin10', 'bin\\Legends.exe'))
+        write(self.data / 'dungeons/downloads.json', json.dumps({'dungeons2': {'method': 'store', 'path': str(second)}}))
+        self.same_change('dungeons-locate', '--game', 'dungeons', '--folder', str(dungeons / 'Dungeons/Binaries/Win64'))
+        self.same_change('dungeons-locate', '--game', 'dungeons2', '--folder', str(second / 'Dungeons/Binaries/WinGDK/Dungeons-WinGDK-Shipping.exe'))
+        self.same_change('dungeons-locate', '--game', 'legends', '--folder', str(legends))
+        self.same_change('dungeons-locate', '--game', 'legends', '--folder', str(second), refused=True)
+        self.same_change('dungeons-locate', '--game', 'legends', '--folder', str(self.top / 'nowhere'), refused=True)
+        self.assertEqual(json.loads(self.same_change('dungeons-status'))['dungeons']['steamAppId'], '555')
+        write(self.top / 'Steam/Steam.exe')
+        self.same_change('dungeons-steam', '--folder', str(self.top / 'Steam'))
+        self.same_change('dungeons-steam', '--folder', str(self.top / 'two'), refused=True)
+        self.same_change('dungeons-forget', '--game', 'dungeons2')
+        self.same_change('dungeons-forget', '--game', 'dungeons2')
+        shutil.rmtree(legends)
+        self.assertTrue(json.loads(self.same_change('dungeons-status'))['legends']['missing'])
+
+    def test_dungeons_from_blockintoshs_own_steam(self):
+        drive = self.data / 'steam/prefix/drive_c'
+        steam = drive / 'Program Files (x86)/Steam'
+        write(steam / 'Steam.exe')
+        write(steam / 'steamapps/libraryfolders.vdf', '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"C:\\\\Program Files (x86)\\\\Steam"\n\t}\n\t"1"\n\t{\n\t\t"path"\t\t"C:\\\\Games"\n\t}\n}\n')
+        for flags, app, name in (('4', '1672970', 'Dungeons'), ('1026', '1928870', 'Legends')):
+            write(drive / 'Games/steamapps' / f'appmanifest_{app}.acf', f'"AppState"\n{{\n\t"appid"\t\t"{app}"\n\t"StateFlags"\t\t"{flags}"\n\t"installdir"\t\t"{name}"\n}}\n')
+        folder = drive / 'Games/steamapps/common/Dungeons/Dungeons/Binaries/Win64'
+        write(folder / 'Dungeons-Win64-Shipping.exe')
+        write(folder / 'steam_api64.dll')
+        answer = json.loads(self.same_change('dungeons-status'))
+        self.assertTrue(answer['dungeons']['ownSteam'])
+        self.assertIsNone(answer['legends'])
+        self.same_change('dungeons-forget', '--game', 'dungeons')
+        self.assertIsNone(json.loads(self.same_change('dungeons-status'))['dungeons'])
+        self.same_change('dungeons-locate', '--game', 'dungeons', '--folder', str(folder))
+
     def test_one_operation_at_a_time(self):
         with (self.data / 'operation.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
@@ -635,7 +681,7 @@ class BloodBackendTests(unittest.TestCase):
         self.assertEqual(self.same('content-status')['dungeonsRunning'], ['legends'])
 
     def test_other_commands_and_errors_are_pythons(self):
-        for arguments in (['dungeons-status'], ['cache-status', '--nonsense'], ['--profile', PROFILE, 'content-status'], []):
+        for arguments in (['steam-status', '--game', 'dungeons'], ['cache-status', '--nonsense'], ['--profile', PROFILE, 'content-status'], []):
             with self.subTest(arguments=arguments):
                 expected, actual = self.python(*arguments), self.blood(*arguments, only='')
                 self.assertEqual((actual.returncode, actual.stdout, actual.stderr), (expected.returncode, expected.stdout, expected.stderr))

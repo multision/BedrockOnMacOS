@@ -1,0 +1,366 @@
+/// Where the player's Minecraft Dungeons, Dungeons II and Legends are: dungeons-status, dungeons-locate,
+/// dungeons-steam and dungeons-forget (scripts/launcher_dungeons.py, and games in launcher_steam.py). Playing,
+/// downloading, stopping and deleting them stay Python's.
+namespace blockintosh.dungeons
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+priv struct Game { id: str, name: str, identity: str, steam: str }
+
+priv fn games() -> Vec<Game> {
+    [Game { id: "dungeons", name: "Minecraft Dungeons", identity: "Microsoft.Lovika", steam: "1672970" },
+     Game { id: "dungeons2", name: "Minecraft Dungeons II", identity: "Microsoft.MinecraftDungeons2", steam: "1912410" },
+     Game { id: "legends", name: "Minecraft Legends", identity: "Microsoft.BadgerWin10", steam: "1928870" }]
+}
+
+priv fn game_of(id: str) -> Game fails { blockintosh.json.Handoff } {
+    for game in games() { if game.id == id { return game.clone() } }
+    fail no("an unknown game")
+}
+
+priv const LEGENDS: str = "MinecraftLegends.Windows.exe"
+
+priv fn layouts() -> Vec<str> {
+    ["Dungeons/Binaries/Win64/Dungeons-Win64-Shipping.exe", "Dungeons/Binaries/WinGDK/Dungeons-WinGDK-Shipping.exe",
+     "Dungeons/Binaries/Win64/Dungeons.exe", LEGENDS]
+}
+
+priv fn config(root: str) -> Vec<blockintosh.xml.Element> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    for name in ["MicrosoftGame.config", "MicrosoftGame.Config"] {
+        if !blockintosh.files.is_file("$root/$name") { continue }
+        let text = std.sys.Fs.read_text("$root/$name") catch { _ => fail no("an unreadable MicrosoftGame.config") }
+        // Python looks these elements up without a namespace
+        if text.contains("xmlns") { fail no("a MicrosoftGame.config with namespaces") }
+        return blockintosh.xml.elements(text)?
+    }
+    []
+}
+
+priv fn identity(root: str) -> Option<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    for element in config(root)? {
+        if element.name == "Identity" && element.depth == 1 { return .Some(element.attribute("Name") ?? fail no("a game without a name")) }
+    }
+    .None
+}
+
+/// The PC executable a MicrosoftGame.config names, if it is there.
+priv fn named_executable(root: str) -> Option<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    for element in config(root)? {
+        if element.name != "Executable" || (element.attribute("TargetDeviceFamily") ?? "PC") != "PC" { continue }
+        let parts: Vec<str> = []
+        for part in (element.attribute("Name") ?? "").replace("\\", "/").split("/") { if !part.is_empty() && part != "." { parts.push(part.clone()) } }
+        let relative = std.text.join(parts, "/")
+        if (element.attribute("Name") ?? "").starts_with("/") { fail no("an unusual executable name") }
+        if !parts.is_empty() && !parts.contains("..") && blockintosh.files.is_file("$root/$relative") { return .Some(relative) }
+    }
+    .None
+}
+
+priv fn executable(root: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    for path in layouts() { if blockintosh.files.is_file("$root/$path") { return path.clone() } }
+    named_executable(root)? ?? layouts()[0].clone()
+}
+
+/// A path spelled the way Python would keep it.
+priv fn is_plain(path: str) -> bool {
+    path.starts_with("/") && path.len() > 1 && !path.ends_with("/") && !path.contains("//") && !"$path/".contains("/./") && !"$path/".contains("/../")
+}
+
+/// The installation a folder, one inside it, or its executable belongs to.
+priv fn find_root(chosen: str) -> Option<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if !is_plain(chosen) { fail no("an unusual path") }
+    let folder = if blockintosh.files.is_file(chosen) { blockintosh.files.parent_of(chosen) } else { chosen.clone() }
+    for _ in 0..6 {
+        let found = false
+        for path in layouts() { if blockintosh.files.is_file("$folder/$path") { found = true } }
+        if !found && identity(folder)? is .Some(name) {
+            for game in games() { if game.identity == name && named_executable(folder)? is .Some(_) { found = true } }
+        }
+        if found { return .Some(blockintosh.files.resolve(folder) catch { std.sys.IoError { .. } => fail no("a game folder that can't be resolved") }) }
+        if folder == "/" { break }
+        folder = blockintosh.files.parent_of(folder)
+    }
+    .None
+}
+
+priv fn kind_of(root: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if identity(root)? is .Some(name) { for game in games() { if game.identity == name { return game.id.clone() } } }
+    if blockintosh.files.is_file("$root/$LEGENDS") { return "legends" }
+    let beside = blockintosh.files.parent_of("$root/${executable(root)?}")
+    if blockintosh.files.is_dir("$beside/D3D12") { "dungeons2" } else { "dungeons" }
+}
+
+/// The `"key" "value"` lines of a Steam file, the last of each key.
+priv fn values(path: str) -> Option<Map<str, str>> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if !blockintosh.files.exists(path) { return .None }
+    let text = blockintosh.files.read_text(path) ?? fail no("an unreadable Steam file")
+    let out: Map<str, str> = Map.new()
+    for line in text.split("\n") {
+        let trimmed = blockintosh.text.strip(line)
+        if !trimmed.starts_with("\"") { continue }
+        let parts = trimmed.split("\"")
+        // "key", or "key" "value": an odd number of quotes is a value that goes on
+        if parts.len() == 3 { continue }
+        if parts.len() != 5 || !blockintosh.text.strip(parts[2]).is_empty() || parts[2].is_empty() || !parts[4].is_empty() { fail no("an unusual Steam file") }
+        out.insert(parts[1].clone(), parts[3].clone())
+    }
+    .Some(out)
+}
+
+priv fn steam_exe(folder: str) -> Option<str> needs { std.sys.Fs } {
+    for name in blockintosh.files.names(folder) {
+        if std.text.ascii_lower_str(name) == "steam.exe" && blockintosh.files.is_file("$folder/$name") { return .Some("$folder/$name") }
+    }
+    .None
+}
+
+priv fn is_digits(s: str) -> bool {
+    for i in 0..s.len() { if s.byte(i) < '0' || s.byte(i) > '9' { return false } }
+    !s.is_empty()
+}
+
+priv fn app_id(steamapps: str, folder: str) -> Option<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    for name in blockintosh.files.names(steamapps) {
+        if !name.starts_with("appmanifest_") || !name.ends_with(".acf") { continue }
+        let found = values("$steamapps/$name")? ?? continue
+        let id = found.get("appid") ?? ""
+        if std.text.lower(found.get("installdir") ?? "") == std.text.lower(folder) && is_digits(id) { return .Some(id.clone()) }
+    }
+    .None
+}
+
+/// The steamapps folders of a Steam client: its own, and those it lists by Windows paths.
+priv fn libraries(client: str) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let steam = blockintosh.files.parent_of(client)
+    let out: Vec<str> = ["$steam/steamapps"]
+    let list = "$steam/steamapps/libraryfolders.vdf"
+    if !blockintosh.files.exists(list) { return out }
+    let text = blockintosh.files.read_text(list) ?? fail no("an unreadable Steam file")
+    let drive = blockintosh.files.parent_of(steam)
+    while drive != "/" && std.text.ascii_lower_str(blockintosh.files.name_of(drive)) != "drive_c" { drive = blockintosh.files.parent_of(drive) }
+    for line in text.split("\n") {
+        let parts = line.split("\"")
+        if !line.contains("\"path\"") { continue }
+        if parts.len() != 5 || parts[1] != "path" || parts[3].contains("/") { fail no("an unusual Steam library") }
+        let path = parts[3].replace("\\\\", "\\")
+        if path.len() < 3 || path.byte(1) != ':' || path.byte(2) != '\\' { continue }
+        let letter = std.text.ascii_lower_str(path[0..1].clone())
+        let base = if letter == "c" && drive != "/" { drive.clone() } else if letter == "z" { "" } else { continue }
+        for part in path[3..path.len()].clone().split("\\") {
+            if part == ".." { fail no("an unusual Steam library") }
+            if !part.is_empty() && part != "." { base.push("/$part") }
+        }
+        out.push("$base/steamapps")
+    }
+    out
+}
+
+/// The games Blockintosh's own Steam has fully installed.
+priv fn own_games(data: str) -> Vec<(str, str)> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let client = steam_exe("$data/steam/prefix/drive_c/Program Files (x86)/Steam") ?? return []
+    let found = libraries(client)?
+    let out: Vec<(str, str)> = []
+    for game in games() {
+        for library in found {
+            let manifest = values("$library/appmanifest_${game.steam}.acf")? ?? continue
+            let folder = manifest.get("installdir") ?? ""
+            if folder.contains("/") || folder == "." || folder == ".." { fail no("an unusual Steam game folder") }
+            if (manifest.get("StateFlags") ?? "") == "4" && !folder.is_empty() && blockintosh.files.is_dir("$library/common/$folder") {
+                out.push((game.id.clone(), "$library/common/$folder"))
+                break
+            }
+        }
+    }
+    out
+}
+
+/// The Steam client to run a Steam edition with, and its app ID.
+priv fn steam_for(root: str, located: Option<str>) -> (Option<str>, Option<str>) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let common = blockintosh.files.parent_of(root)
+    let steamapps = blockintosh.files.parent_of(common)
+    let in_library = std.text.lower(blockintosh.files.name_of(common)) == "common" && std.text.lower(blockintosh.files.name_of(steamapps)) == "steamapps"
+    let candidates: Vec<str> = []
+    if located is .Some(path) {
+        if !is_plain(path) { fail no("an unusual path") }
+        if blockintosh.files.is_file(path) { candidates.push(blockintosh.files.parent_of(path)) }
+    }
+    if in_library { candidates.push(blockintosh.files.parent_of(steamapps)) }
+    let above = root.clone()
+    while above != "/" {
+        above = blockintosh.files.parent_of(above)
+        let drive = if above == "/" { "/drive_c" } else { "$above/drive_c" }
+        if blockintosh.files.is_dir(drive) {
+            candidates.push("$drive/Program Files (x86)/Steam")
+            candidates.push("$drive/Program Files/Steam")
+            break
+        }
+    }
+    let client: Option<str> = .None
+    for folder in candidates { if client is .None { client = steam_exe(folder) } }
+    let id: Option<str> = .None
+    if in_library { id = app_id(steamapps, blockintosh.files.name_of(root))? }
+    if client is .Some(path) && id is .None {
+        for library in libraries(path)? { if id is .None { id = app_id(library, blockintosh.files.name_of(root))? } }
+    }
+    (client, id)
+}
+
+priv fn optional(v: Option<str>) -> std.json.Value { if v is .Some(text) { blockintosh.json.text(text) } else { std.json.Value.Null } }
+
+priv enum Inspected { Found { path: str, record: std.json.Value }, Problem { text: str } }
+
+priv fn inspect(p: blockintosh.places.Places, game: Game, folder: str, located: std.json.Value) -> Inspected needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let root = find_root(folder)? ?? return Inspected.Problem { text: "That folder has no ${game.name}. Choose the folder the game is installed in." }
+    let kind = kind_of(root)?
+    if kind != game.id { return Inspected.Problem { text: "That folder holds ${game_of(kind)?.name}, not ${game.name}." } }
+    let program = executable(root)?
+    let steam = blockintosh.files.is_file("${blockintosh.files.parent_of("$root/$program")}/steam_api64.dll")
+        || !blockintosh.shared.matching(root, "Engine/Binaries/ThirdParty/Steamworks/*/Win64/steam_api64.dll").is_empty()
+    let client: Option<str> = .None
+    let id: Option<str> = .None
+    if steam {
+        let (found, app) = steam_for(root, blockintosh.json.get_text(located, "steamClient"))?
+        client = found
+        id = app
+    }
+    let own = false
+    if client is .Some(path) {
+        let here = blockintosh.files.resolve(path) catch { std.sys.IoError { .. } => fail no("a Steam folder that can't be resolved") }
+        let ours = blockintosh.files.resolve("${p.data}/steam/prefix/drive_c/Program Files (x86)/Steam") catch { std.sys.IoError { .. } => fail no("a Steam folder that can't be resolved") }
+        own = blockintosh.files.parent_of(here) == ours
+    }
+    let method: Option<str> = .None
+    let downloads = blockintosh.files.read_json("${p.data}/dungeons/downloads.json")? ?? std.json.Value.Null
+    if blockintosh.json.get(downloads, game.id) is .Some(entry) {
+        if blockintosh.json.get_text(entry, "path") == .Some(root.clone()) && !(blockintosh.json.get(entry, "complete") is .Some(.Bool { value: false })) {
+            if blockintosh.json.get_text(entry, "method") is .Some(how) { if how is "gamepass" | "store" { method = .Some(how) } }
+        }
+    }
+    let out = std.json.object()
+    out.push("game", blockintosh.json.text(game.id))
+    out.push("name", blockintosh.json.text(game.name))
+    out.push("path", blockintosh.json.text(root))
+    out.push("executable", blockintosh.json.text(program))
+    out.push("gdk", blockintosh.json.flag(identity(root)? is .Some(_)))
+    out.push("steam", blockintosh.json.flag(steam))
+    out.push("steamClient", optional(client))
+    out.push("ownSteam", blockintosh.json.flag(own))
+    out.push("steamAppId", if id is .Some(found) { blockintosh.json.text(found) } else if steam { blockintosh.json.text(game.steam) } else { std.json.Value.Null })
+    out.push("store", optional(method))
+    out.push("encrypted", blockintosh.json.flag(blockintosh.files.is_file("$root/.xodus-streaming.msixvc")))
+    Inspected.Found { path: root, record: out.finish() }
+}
+
+priv fn locations(p: blockintosh.places.Places) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let value = blockintosh.files.read_json("${p.data}/dungeons/locations.json")? ?? std.json.object().finish()
+    if blockintosh.json.is_object(value) { value } else { std.json.object().finish() }
+}
+
+priv fn save(p: blockintosh.places.Places, value: std.json.Value) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    blockintosh.files.write_json("${p.data}/dungeons/locations.json", value) catch { std.sys.IoError { .. } => fail no("the game locations can't be written") }
+}
+
+priv fn declined(located: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    if blockintosh.json.get(located, "steamDeclined") is .Some(.List { items }) {
+        for i in 0..items.len() {
+            if blockintosh.json.text_of(items[i]) is .Some(name) { for game in games() { if game.id == name { out.push(name.clone()) } } }
+        }
+    }
+    out
+}
+
+/// A game's saved folder; a value that isn't text is Python's to refuse.
+priv fn folder_of(located: std.json.Value, id: str) -> Option<str> fails { blockintosh.json.Handoff } {
+    match blockintosh.json.get(located, id) {
+        .None | .Some(.Null) => .None
+        .Some(.Str { value }) => if value.is_empty() { .None } else { .Some(value.clone()) }
+        _ => fail no("damaged game locations")
+    }
+}
+
+priv fn change(key: str, value: std.json.Value) -> blockintosh.changes.Change { blockintosh.changes.Change { key: key.clone(), value: value.clone() } }
+
+/// The locations with a game found at `path`.
+priv fn placed(located: std.json.Value, id: str, path: str) -> std.json.Value fails { blockintosh.json.Handoff } {
+    let changes: Vec<blockintosh.changes.Change> = [change(id, blockintosh.json.text(path))]
+    let taken = declined(located)
+    if taken.contains(id) {
+        let rest: Vec<str> = []
+        for other in taken { if other != id { rest.push(other.clone()) } }
+        changes.push(change("steamDeclined", blockintosh.json.texts(rest)))
+    }
+    blockintosh.changes.merged(located, changes)?
+}
+
+priv fn status(p: blockintosh.places.Places) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let located = locations(p)?
+    let out = std.json.object()
+    for game in games() {
+        let path = folder_of(located, game.id)? ?? { out.push(game.id, std.json.Value.Null); continue }
+        match inspect(p, game, path, located)? {
+            .Found { record, .. } => out.push(game.id, record)
+            .Problem { text } => {
+                let row = std.json.object()
+                row.push("game", blockintosh.json.text(game.id))
+                row.push("name", blockintosh.json.text(game.name))
+                row.push("path", blockintosh.json.text(path))
+                row.push("missing", blockintosh.json.flag(true))
+                row.push("problem", blockintosh.json.text(text))
+                out.push(game.id, row.finish())
+            }
+        }
+    }
+    out.finish()
+}
+
+/// Take up games Blockintosh's own Steam has finished installing.
+priv fn adopt(p: blockintosh.places.Places) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    for (id, path) in own_games(p.data)? {
+        let located = locations(p)?
+        if folder_of(located, id)? is .Some(known) { if blockintosh.files.is_dir(known) { continue } }
+        if declined(located).contains(id) { continue }
+        if inspect(p, game_of(id)?, path, located)? is .Found { path: root, .. } { save(p, placed(located, id, root)?)? }
+    }
+}
+
+pub fn command(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let id = r.option("game") ?? ""
+    let folder = r.option("folder") ?? ""
+    match r.command {
+        "dungeons-status" => adopt(p)?
+        "dungeons-locate" => {
+            let located = locations(p)?
+            match inspect(p, game_of(id)?, folder, located)? {
+                .Found { path, record } => {
+                    save(p, placed(located, id, path)?)?
+                    return record.clone()
+                }
+                .Problem { .. } => fail no("a folder without that game")
+            }
+        }
+        "dungeons-steam" => {
+            if !is_plain(folder) { fail no("an unusual path") }
+            let chosen = blockintosh.files.is_file(folder) && std.text.ascii_lower_str(blockintosh.files.name_of(folder)) == "steam.exe"
+            let client = if chosen { folder.clone() } else { steam_exe(folder) ?? fail no("a folder without Steam") }
+            let real = blockintosh.files.resolve(client) catch { std.sys.IoError { .. } => fail no("a Steam folder that can't be resolved") }
+            save(p, blockintosh.changes.merged(locations(p)?, [change("steamClient", blockintosh.json.text(real))])?)?
+        }
+        _ => {
+            let located = locations(p)?
+            if folder_of(located, id)? is .Some(path) {
+                let rest = blockintosh.changes.without(located, id)?
+                for (own, at) in own_games(p.data)? {
+                    if own == id && at == path {
+                        let names = declined(rest)
+                        if !names.contains(id) { names.push(id.clone()) }
+                        names.sort()
+                        rest = blockintosh.changes.merged(rest, [change("steamDeclined", blockintosh.json.texts(names))])?
+                    }
+                }
+                save(p, rest)?
+            } else if blockintosh.json.get(located, id) is .Some(_) { fail no("damaged game locations") }
+        }
+    }
+    status(p)?
+}
