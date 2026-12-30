@@ -91,14 +91,14 @@ def install_dll(source, destination):
     return True
 
 
-def install_gameinput(wine, prefix, installer, env, *, repair=False):
-    """Copy the licensed MSI payload directly; never run MSI installation actions."""
+def place_gameinput(prefix, installer, *, repair=False):
+    """Copy the licensed MSI payload directly; never run MSI installation actions. False when it is already there."""
     from launcher_gameinput import extract_payload
     prefix, installer = Path(prefix), Path(installer)
     destination = prefix / 'drive_c/Program Files/Microsoft GameInput'
     redist = destination / 'x64/GameInputRedist.dll'
     if redist.is_file() and (destination / 'x64/GameInputRedistService.exe').is_file() and not repair:
-        return redist
+        return False
     if not installer.is_file():
         raise SystemExit("The selected licensed game has no bundled GameInput installer.")
     if not destination.resolve().is_relative_to(prefix.resolve()):
@@ -115,6 +115,16 @@ def install_gameinput(wine, prefix, installer, env, *, repair=False):
             target.parent.mkdir(parents=True, exist_ok=True)
             if install_dll(staging / relative, target):
                 print('Installed GameInput payload:', relative, flush=True)
+    return True
+
+
+def install_gameinput(wine, prefix, installer, env, *, repair=False):
+    """Put the licensed GameInput files in the prefix, then register them with Wine."""
+    prefix = Path(prefix)
+    destination = prefix / 'drive_c/Program Files/Microsoft GameInput'
+    redist = destination / 'x64/GameInputRedist.dll'
+    if not place_gameinput(prefix, installer, repair=repair):
+        return redist
     # The MSI normally invokes this same helper. Register from the canonical C:
     # location so service paths cannot retain a literal %SystemDrive% directory.
     print('Registering the Microsoft GameInput runtime (timeout: 60 seconds)...', flush=True)

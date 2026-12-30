@@ -71,7 +71,7 @@ pub fn pad(n: i64, width: u64) -> str {
     text
 }
 
-priv fn date_text(d: std.time.DateTime, dash: str, colon: str) -> str {
+pub fn date_text(d: std.time.DateTime, dash: str, colon: str) -> str {
     "${pad(d.date.year.to_i64(), 4)}$dash${pad(d.date.month.to_i64(), 2)}$dash${pad(d.date.day.to_i64(), 2)}T${pad(d.time.hour.to_i64(), 2)}$colon${pad(d.time.minute.to_i64(), 2)}$colon${pad(d.time.second.to_i64(), 2)}"
 }
 

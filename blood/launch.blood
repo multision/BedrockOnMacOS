@@ -1,0 +1,571 @@
+/// launch: prepare a profile's Wine prefix and start Minecraft in it, with the arguments of scripts/launch-experiment.py.
+/// Until the game starts every step checks what is there before it changes anything, so whatever this doesn't handle runs
+/// launch-experiment.py from the start: other options, a damaged prefix or runtime, a step that failed. The steps that move
+/// worlds and packs are Python's own (scripts/launcher_launch_step.py), and so is the account, which this never reads.
+namespace blockintosh.launch
+
+priv const FEX: str = "metalsharp-fex"
+priv const GAMEINPUT: str = "drive_c/Program Files/Microsoft GameInput/x64"
+
+priv struct Options {
+    game: str = ""
+    prefix: str = ""
+    engine: str = blockintosh.places.ENGINE
+    graphics: str = ""
+    debug: str = "-all,err+all,warn+seh"
+    dxr: Option<bool> = .None
+    flags: Vec<str> = []
+}
+
+priv struct Session {
+    p: blockintosh.places.Places
+    o: Options
+    wine: blockintosh.steps.Wine
+    python: str
+}
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+priv fn stop(message: str) -> blockintosh.steps.Stopped { blockintosh.steps.Stopped { message: message.clone(), status: 1 } }
+priv fn say(line: str) needs { std.sys.Stdio } { blockintosh.steps.say(line) }
+
+priv fn read(args: Vec<str>) -> Options fails { blockintosh.json.Handoff } {
+    let o = Options {}
+    let i: u64 = 0
+    while i < args.len() {
+        let arg = args[i].clone()
+        i += 1
+        if arg.starts_with("--debug-channels=") {
+            o.debug = arg[17..arg.len()].clone()
+            continue
+        }
+        if arg is "--winrt" | "--native-gameinput" | "--install-gameinput" | "--setup-only" | "--disable-d3d12" | "--gptk-dlss" | "--repair-gameinput"
+            | "--metal-hud" | "--editor" | "--game-mode" | "--native-threading" {
+            o.flags.push(arg)
+            continue
+        }
+        if i == args.len() || args[i].starts_with("-") { fail no("launch arguments for Python") }
+        let value = args[i].clone()
+        i += 1
+        match arg {
+            "--game-dir" => o.game = value
+            "--prefix" => o.prefix = value
+            "--engine" => o.engine = if value == blockintosh.places.LEGACY_ENGINE { blockintosh.places.ENGINE } else { value }
+            "--graphics" => o.graphics = value
+            "--gptk-dxr" => {
+                if !(value is "on" | "off") { fail no("launch arguments for Python") }
+                o.dxr = .Some(value == "on")
+            }
+            _ => fail no("the launch option $arg")
+        }
+    }
+    if o.graphics.is_empty() { o.graphics = if o.engine == FEX { "fex-vkd3d" } else { "d3dmetal" } }
+    let known = if o.engine == FEX { o.graphics is "fex-vkd3d" | "fex-mullion" | "fex-d3dmetal" } else { o.graphics is "d3dmetal" | "d3dmetal-gptk3" | "dxmt" }
+    let gptk = blockintosh.stacks.is_gptk(o.graphics)
+    if o.game.is_empty() || o.prefix.is_empty() || !(o.engine == FEX || o.engine == blockintosh.places.ENGINE) || !known
+        || (!gptk && (o.dxr is .Some(_) || o.has("--gptk-dlss"))) || (o.has("--gptk-dlss") && o.has("--disable-d3d12")) || (o.has("--game-mode") && o.has("--setup-only"))
+        || (o.has("--repair-gameinput") && !(o.has("--install-gameinput") && o.has("--native-gameinput") && o.has("--setup-only"))) {
+        fail no("launch arguments for Python")
+    }
+    o
+}
+
+priv fn Options.has(o: Options, flag: str) -> bool { o.flags.contains(flag) }
+
+/// A file's SHA-256; none when it can't be read.
+priv fn digest(path: str) -> Option<str> needs { std.sys.Fs } {
+    let content = std.sys.Fs.read(path) catch { std.sys.IoError { .. } => return .None }
+    .Some(std.enc.hex_str(std.crypto.sha256(content)))
+}
+
+/// The FEX runtime is the release this build was made with, and none of its files changed (require_integration).
+priv fn intact(p: blockintosh.places.Places, root: str) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let changed = no("a Wine runtime that is missing or changed")
+    let lock = blockintosh.files.read_json("${p.root}/sources.lock.json")? ?? fail changed.clone()
+    let record = blockintosh.files.read_json("$root/.blockintosh-runtime.json")? ?? fail changed.clone()
+    let receipt = blockintosh.files.read_json("$root/.blockintosh-install.json")? ?? fail changed.clone()
+    let expected = blockintosh.json.get(lock, "metalsharp_blockintosh") ?? fail changed.clone()
+    let pin = blockintosh.json.get(lock, "blockintosh_wine_release") ?? fail changed.clone()
+    let pairs: Vec<(Option<str>, Option<str>)> = [(blockintosh.json.get_text(receipt, "archiveSHA256"), blockintosh.json.get_text(pin, "sha256")),
+                                                  (blockintosh.json.get_text(receipt, "recordSHA256"), digest("$root/.blockintosh-runtime.json")),
+                                                  (blockintosh.json.get_text(receipt, "recordSHA256"), blockintosh.json.get_text(expected, "recordSHA256"))]
+    for key in ["integration", "metalsharpVersion", "wineCommit", "architecture"] { pairs.push((blockintosh.json.get_text(record, key), blockintosh.json.get_text(expected, key))) }
+    for (have, want) in pairs { if have is .None || !(have == want) { fail changed.clone() } }
+    let unix = "lib/wine/aarch64-unix"
+    let files: Vec<(str, str)> = [("$unix/ntdll.so", blockintosh.json.get_text(record, "coreSHA256") ?? ""), ("$unix/winemac.so", blockintosh.json.get_text(record, "driverSHA256") ?? "")]
+    match blockintosh.json.get(record, "graphicsSHA256") {
+        .Some(.Object { keys, values }) => { for i in 0..keys.len() { files.push((keys[i].clone(), blockintosh.json.text_of(values[i]) ?? "")) } }
+        _ => fail changed.clone()
+    }
+    for (name, want) in files {
+        if name.starts_with("/") || "/$name/".contains("/../") || !(digest("$root/$name") == .Some(want.clone())) { fail changed.clone() }
+    }
+    if !blockintosh.renderers.all_files(root, ["bin/wine", "bin/wineserver", "lib/wine/aarch64-unix/wine", "lib/wine/aarch64-windows/libarm64ecfex.dll"]) { fail changed }
+}
+
+/// The unified sign-in core, else the development one (launcher_auth.enabled).
+priv fn core(p: blockintosh.places.Places, env: blockintosh.environment.Environment) -> str {
+    let unified = if p.packaged { blockintosh.json.get(p.manifest, "unifiedAuth") is .Some(.Bool { value: true }) } else { false }
+    if unified || env.text("BOM_UNIFIED_AUTH") == "1" { "${p.root}/artifacts/unified-auth/blockintosh-core" } else { "${p.root}/upstream/xodus/target/release/xodus-cli" }
+}
+
+/// Every file of the game is there and whole, as its own package lists them (launcher_installation.verify).
+priv fn verify(core: str, game: str) needs { std.sys.Process } fails { blockintosh.json.Handoff } {
+    let said = blockintosh.session.output(core, ["verify-install", game.clone()], 60_000_000_000) ?? fail no("the game can't be verified")
+    let report = blockintosh.json.parse(said.stdout)? ?? fail no("the game can't be verified")
+    let whole = match blockintosh.json.get(report, "incompleteFiles") { .Some(.List { items }) => items.len() == 0, _ => false }
+    if !(said.status is .Code(0)) || !whole || (blockintosh.json.get_int(report, "checkedFiles") ?? 0) < 1 { fail no("a game with missing files") }
+}
+
+/// Whether a game folder is Preview's, from its package's own identity (bundle_for_game).
+priv fn is_preview(game: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    for name in ["appxmanifest.xml", "AppxManifest.xml"] {
+        if !blockintosh.files.is_file("$game/$name") { continue }
+        let text = std.sys.Fs.read_text("$game/$name") catch { _ => fail no("an unreadable app manifest") }
+        for element in blockintosh.xml.elements(text)? {
+            if element.depth == 1 && element.name == "Identity" { return std.text.ascii_lower_str(element.attribute("Name") ?? fail no("an app without a name")).contains("beta") }
+        }
+        break
+    }
+    fail no("a game without its app manifest")
+}
+
+/// The native app the game runs in, when it belongs to this runtime and is signed (executable in launcher_game_host.py).
+priv fn host(s: Session) -> str needs { std.sys.Fs, std.sys.Process } fails { blockintosh.json.Handoff } {
+    let arm = s.o.engine == FEX
+    let bundle = "${s.p.root}/artifacts/Minecraft${if is_preview(s.o.game)? { "Preview" } else { "" }}${if arm { "FEX" } else { "" }}GameHost.app"
+    let binary = "$bundle/Contents/MacOS/MinecraftGameHost"
+    let config = blockintosh.files.read_text("$bundle/Contents/Resources/WineRuntime.plist") ?? fail no("a game host without its runtime record")
+    let info = blockintosh.files.read_text("$bundle/Contents/Info.plist") ?? fail no("a game host without its app record")
+    let mode = "<key>LSSupportsGameMode</key>"
+    let at = info.find(mode) catch { NotFound { .. } => fail no("a game host without Game Mode") }
+    if !blockintosh.text.strip(info[at + mode.len()..info.len()].clone()).starts_with("<true/>")
+        || !(blockintosh.settings.plist_text(info, "LSApplicationCategoryType") == .Some("public.app-category.games")) || !blockintosh.files.is_file(binary) { fail no("a game host without Game Mode") }
+    let folder = blockintosh.files.parent_of(binary)
+    let paths: Vec<str> = []
+    for path in ["$folder/${blockintosh.settings.plist_text(config, "wine") ?? ""}", "$folder/${blockintosh.settings.plist_text(config, "ntdll") ?? ""}", s.wine.program.clone()] {
+        paths.push(blockintosh.files.resolve(path) catch { std.sys.IoError { .. } => fail no("a game host for another runtime") })
+    }
+    let unix = if arm { "aarch64-unix" } else { "x86_64-unix" }
+    if paths[0] != paths[2] || paths[1] != "${blockintosh.files.parent_of(blockintosh.files.parent_of(paths[2]))}/lib/wine/$unix/ntdll.so"
+        || (blockintosh.settings.plist_text(config, "architecture") ?? "x86_64") != (if arm { "arm64" } else { "x86_64" })
+        || !(digest(paths[1]) == blockintosh.settings.plist_text(config, "sha256")) { fail no("a game host for another runtime") }
+    let signed = blockintosh.session.output("/usr/bin/codesign", ["--verify", "--strict", "--verbose=2", bundle], 60_000_000_000) ?? fail no("a game host that can't be checked")
+    if !(signed.status is .Code(0)) { fail no("a game host whose signature is broken") }
+    binary
+}
+
+/// Python's part of a launch: moving the player's data, and unpacking an installer.
+priv fn ask(s: Session, env: blockintosh.environment.Environment, args: Vec<str>) needs { std.sys.Process } fails { blockintosh.json.Handoff, blockintosh.steps.Stopped } {
+    let all: Vec<str> = ["-u", "-B", "${s.p.root}/scripts/launcher_launch_step.py"]
+    for arg in args { all.push(arg.clone()) }
+    let result = std.sys.Process.run_status(std.sys.Command { args: all, env: .Some(env.entries()), stdout: .Inherit, stderr: .Inherit, ..std.sys.command(s.python) }) catch {
+        std.sys.IoError { .. } => fail no("Python's part of the launch didn't start")
+    }
+    // it has said what is wrong
+    if !(result.status is .Code(0)) { fail blockintosh.steps.Stopped { message: "", status: 1 } }
+}
+
+/// Whether every Windows user of the profile's prefixes already plays with its one shared library.
+priv fn is_shared(data: str, root: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if blockintosh.files.itself("$root/.blockintosh-content-transaction.json") is .Some(_) { return false }
+    for (engine, _) in blockintosh.places.engines() {
+        let prefix = "$root/prefixes/$engine"
+        for user in blockintosh.files.names("$prefix/drive_c/users") {
+            let home = "$prefix/drive_c/users/$user"
+            if std.text.ascii_lower_str(user) is "public" | "default" | "default user" || !blockintosh.files.is_dir(home) { continue }
+            let folders = blockintosh.shared.matching(home, "AppData/Local/Packages/Microsoft.Minecraft*/LocalState/games/com.mojang")
+            for edition in ["Minecraft Bedrock", "Minecraft Bedrock Preview"] { folders.push("$home/AppData/Roaming/$edition") }
+            for folder in folders { if !blockintosh.shared.managed(data, folder, prefix)? { return false } }
+        }
+    }
+    true
+}
+
+/// One library of worlds and packs for the profile, whichever runtime plays (launcher_shared_content.prepare).
+priv fn share(s: Session, env: blockintosh.environment.Environment)
+    needs { std.sys.Fs, std.sys.Process } fails { blockintosh.json.Handoff, blockintosh.steps.Stopped } {
+    let (root, _) = blockintosh.shared.context(s.p.data, s.o.prefix)? ?? return
+    blockintosh.files.make_private_dir(root) catch { std.sys.IoError { .. } => fail no("a profile folder that can't be made") }
+    let path = "$root/.blockintosh-shared-content.lock"
+    if blockintosh.files.is_link(path) { fail no("a linked library lock") }
+    let ready = false
+    {
+        let lock = std.sys.Fs.open(path, .Append) catch { std.sys.IoError { .. } => fail no("the library lock can't be opened") }
+        defer blockintosh.files.close_quiet(move lock)
+        std.sys.Fs.lock(lock, .Exclusive) catch { std.sys.IoError { .. } => fail no("the library can't be locked") }
+        if blockintosh.changes.game_running()? { fail no("Minecraft is running") }
+        ready = is_shared(s.p.data, root)?
+    }
+    if !ready { ask(s, env, ["share-content", s.o.prefix.clone()])? }
+}
+
+/// Data another Windows user of this prefix played with, in a prefix that isn't a profile's (launcher_content_migration).
+priv fn recover(s: Session, env: blockintosh.environment.Environment, roaming: str)
+    needs { std.sys.Fs, std.sys.Process } fails { blockintosh.json.Handoff, blockintosh.steps.Stopped } {
+    if blockintosh.changes.game_running()? { fail no("Minecraft is running") }
+    for edition in ["Minecraft Bedrock", "Minecraft Bedrock Preview"] {
+        let target = "$roaming/$edition"
+        if blockintosh.shared.managed(s.p.data, target, s.o.prefix)? { continue }
+        let others = blockintosh.files.is_link(target) || blockintosh.files.itself("$target/.blockintosh-content-migration.json") is .Some(_)
+        for folder in blockintosh.shared.matching("${s.o.prefix}/drive_c/users", "*/AppData/Roaming/$edition") { if folder != target { others = true } }
+        if others { return ask(s, env, ["recover-content", s.o.prefix.clone(), roaming.clone()])? }
+    }
+}
+
+/// Why Wine can't start in a prefix it set up before: damage it doesn't repair itself (prefix_problem).
+priv fn is_damaged(prefix: str) -> bool needs { std.sys.Fs } {
+    if blockintosh.files.exists("$prefix/.blockintosh-boot-pending") { return true }
+    if !blockintosh.files.is_file("$prefix/system.reg") { return false }
+    if blockintosh.files.is_dir("$prefix/dosdevices") {
+        let leads = try { blockintosh.files.resolve("$prefix/dosdevices/c:")? == blockintosh.files.resolve("$prefix/drive_c")? } catch { std.sys.IoError { .. } => false }
+        if !leads || !blockintosh.files.is_dir("$prefix/dosdevices/c:") { return true }
+    }
+    for name in ["ntdll.dll", "kernel32.dll", "kernelbase.dll"] {
+        let library = "$prefix/drive_c/windows/system32/$name"
+        if blockintosh.files.itself(library) is .None { continue }
+        let content = std.sys.Fs.read(library) catch { std.sys.IoError { .. } => return true }
+        if content.len() < 2 || content[0] != 'M' || content[1] != 'Z' { return true }
+    }
+    false
+}
+
+/// Update the prefix for this Wine, and end any session of another one (prepare in launcher_engine.py). A prefix that has
+/// to be rebuilt is Python's.
+priv fn settle(s: Session, env: blockintosh.environment.Environment)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio } fails { blockintosh.json.Handoff, blockintosh.steps.Stopped } {
+    let prefix = s.o.prefix.clone()
+    let libraries = "${blockintosh.files.parent_of(blockintosh.files.parent_of(s.wine.program))}/lib/wine"
+    let current = digest(if blockintosh.files.is_file("$libraries/x86_64-unix/ntdll.so") { "$libraries/x86_64-unix/ntdll.so" } else { "$libraries/aarch64-unix/ntdll.so" }) ?? fail no("a runtime without its core")
+    let marker = "$prefix/.blockintosh-engine.json"
+    let pending = "$prefix/.blockintosh-boot-pending"
+    if blockintosh.files.is_link(marker) || is_damaged(prefix) { fail no("a prefix to rebuild") }
+    let previous = blockintosh.files.read_json(marker)? ?? std.json.Value.Null
+    let sync = if env.text("WINEMSYNC") == "1" { "msync" } else { "server" }
+    let updated = blockintosh.json.get_text(previous, "coreSHA256") == .Some(current.clone())
+    if updated && blockintosh.json.get_text(previous, "synchronization") == .Some(sync.clone()) { return }
+    let failed = "The selected Wine session could not stop for its runtime update."
+    let late = blockintosh.steps.LATE
+    blockintosh.files.make_private_dir(prefix) catch { std.sys.IoError { .. } => fail no("a prefix that can't be made") }
+    blockintosh.steps.restart(s.wine, env, failed, late)?
+    if !updated {
+        let seconds: u64 = if blockintosh.files.is_file("$prefix/system.reg") { 90 } else { 300 }
+        blockintosh.steps.write_plain(pending, []) catch { std.sys.IoError { .. } => fail no("a prefix that can't be written") }
+        blockintosh.steps.run(s.wine, env, ["wineboot", "-u"], "Wine prefix initialization (wineboot -u)", seconds, late, .None, "") catch {
+            // stopped partway, the marker stays and the next launch rebuilds the prefix; Python tries a failed update again
+            blockintosh.json.Handoff { why } => {
+                blockintosh.files.remove_quiet(pending)
+                fail no(why)
+            }
+            e => fail e
+        }
+        blockintosh.steps.restart(s.wine, env, failed, late)?
+    }
+    let record = std.json.object()
+    record.push("coreSHA256", blockintosh.json.text(current))
+    record.push("synchronization", blockintosh.json.text(sync))
+    blockintosh.files.write_json(marker, record.finish()) catch { std.sys.IoError { .. } => fail no("the prefix's runtime can't be recorded") }
+    blockintosh.files.remove_quiet(pending)
+}
+
+/// The Windows classes the game asks for, and the module here that has each.
+priv fn classes() -> Vec<blockintosh.steps.Key> {
+    let out: Vec<blockintosh.steps.Key> = []
+    for (module, names) in [
+        ("twinapi.appcore", ["Windows.Security.ExchangeActiveSyncProvisioning.EasClientDeviceInformation", "Windows.System.Profile.AnalyticsInfo", "Windows.System.UserProfile.AdvertisingManager",
+                             "Windows.UI.ViewManagement.ApplicationView", "Windows.ApplicationModel.DataTransfer.DataTransferManager", "Windows.ApplicationModel.Core.CoreApplication"].to_vec()),
+        ("windows.web", ["Windows.Data.Json.JsonValue", "Windows.Data.Json.JsonObject", "Windows.Data.Json.JsonArray"].to_vec()),
+        ("wintypes", ["Windows.Foundation.Metadata.ApiInformation"].to_vec()),
+        ("windows.ui.core.textinput", ["Windows.UI.ViewManagement.Core.CoreInputView"].to_vec()),
+        ("blockintosh.pickers", ["Microsoft.Windows.Storage.Pickers.FileOpenPicker", "Microsoft.Windows.Storage.Pickers.FileSavePicker", "Windows.Storage.Pickers.FileSavePicker", "Windows.Storage.StorageFile"].to_vec())] {
+        for name in names {
+            out.push(blockintosh.steps.Key { path: "Software\\Microsoft\\WindowsRuntime\\ActivatableClassId\\$name",
+                                             values: [("DllPath", blockintosh.steps.text("C:\\windows\\system32\\$module.dll")), ("ThreadingModel", blockintosh.steps.text("Both"))] })
+        }
+    }
+    out
+}
+
+/// Put a file in system32 unless the same one is there. A link there is replaced, never followed.
+priv fn install(s: Session, source: str, name: str) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { blockintosh.json.Handoff } {
+    let folder = "${s.o.prefix}/drive_c/windows/system32"
+    let target = "$folder/$name"
+    try {
+        let content = std.sys.Fs.read(source)?
+        if !blockintosh.files.is_link(target) && blockintosh.files.is_file(target) && std.sys.Fs.read(target)? == content { return }
+        let temporary = "$folder/.bom-${std.sys.Process.pid()}-$name"
+        errdefer blockintosh.files.remove_quiet(temporary)
+        let _ = std.sys.Fs.copy_file(source, temporary)?
+        std.sys.Fs.rename(temporary, target)?
+    } catch { std.sys.IoError { .. } => fail no("$name can't be installed") }
+    say("Installed: $name")
+}
+
+/// Microsoft's GameInput from the licensed game: its files, its registration, and system32's way to it.
+priv fn gameinput(s: Session, mut env: blockintosh.environment.Environment)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio } fails { blockintosh.json.Handoff, blockintosh.steps.Stopped } {
+    let folder = "${s.o.prefix}/$GAMEINPUT"
+    let home = "C:\\Program Files\\Microsoft GameInput\\x64"
+    let there = blockintosh.renderers.all_files(folder, ["GameInputRedist.dll", "GameInputRedistService.exe"])
+    if s.o.has("--install-gameinput") && (!there || s.o.has("--repair-gameinput")) {
+        let args: Vec<str> = ["gameinput", s.o.prefix.clone(), "${s.o.game}/Installers/GameInputRedist.msi"]
+        if s.o.has("--repair-gameinput") { args.push("repair") }
+        ask(s, env, args)?
+        // Windows' installer runs these too. From C: itself, so that the service's path has no unexpanded variable
+        for (what, file, command) in [("runtime", "GameInputRedist.dll", ["regsvr32", "/s", "$home\\GameInputRedist.dll"].to_vec()),
+                                      ("service", "GameInputRedistService.exe", ["$home\\GameInputRedistService.exe", "/serviceconfig"].to_vec())] {
+            if what == "service" && !blockintosh.files.is_file("$folder/$file") { continue }
+            say("Registering the Microsoft GameInput $what (timeout: 60 seconds)...")
+            let stage = "GameInput $what registration"
+            let code = blockintosh.steps.attempt(s.wine, env, command, stage, 60, "$stage timed out. Close Blockintosh and retry Repair.", .None, s.o.prefix)?
+            if code != 0 {
+                blockintosh.steps.record_exit(env, stage, code)
+                say("Runtime setup failed during $stage (raw return code $code, exit status ${blockintosh.steps.shell_status(code)}).")
+                fail stop("GameInput files were restored, but $what registration failed (Wine exit $code). Try Repair again.")
+            }
+        }
+        if !blockintosh.files.is_file("$folder/GameInputRedist.dll") { fail stop("The licensed GameInput payload did not provide the required x64 runtime.") }
+    }
+    if !blockintosh.renderers.all_files(folder, ["GameInputRedist.dll", "GameInputRedistService.exe"]) { fail no("an incomplete GameInput") }
+    // GameInput.dll only leads to the other: as a second copy, a client that loads it started a second GameInput
+    let forward = "${s.p.root}/artifacts/dll-injector/gameinput_forward.dll"
+    install(s, if blockintosh.files.is_file(forward) { forward } else { "$folder/GameInputRedist.dll" }, "GameInput.dll")?
+    install(s, "$folder/GameInputRedist.dll", "GameInputRedist.dll")?
+    let keys: Vec<blockintosh.steps.Key> = []
+    for view in ["Software", "Software\\Wow6432Node"] { keys.push(blockintosh.steps.Key { path: "$view\\Microsoft\\GameInput", values: [("RedistDir", blockintosh.steps.text(home))] }) }
+    keys.push(blockintosh.steps.Key { path: "System\\CurrentControlSet\\Services\\GameInputRedistService",
+                                      values: [("DisplayName", blockintosh.steps.text("GameInput Redist Service")), ("Description", blockintosh.steps.text("GameInput Redist Service")),
+                                               ("ImagePath", blockintosh.steps.text("$home\\GameInputRedistService.exe")), ("ObjectName", blockintosh.steps.text("LocalSystem")),
+                                               ("ErrorControl", blockintosh.steps.number(0)), ("Start", blockintosh.steps.number(3)), ("Type", blockintosh.steps.number(16))] })
+    let changed = blockintosh.steps.configure(s.wine, env, keys, false)?
+    say("Native GameInput registration ${if changed { "repaired" } else { "verified" }} in both registry views.")
+    env.set("WINEDLLOVERRIDES", "${env.text("WINEDLLOVERRIDES")};gameinput,gameinputredist=n,b")
+}
+
+/// The environment Wine, Xodus and the game get, without the parts that later steps decide.
+priv fn environment(s: Session, m: blockintosh.settings.Machine, mut env: blockintosh.environment.Environment, scratch: str)
+    needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, std.os.Libc } fails { blockintosh.json.Handoff } {
+    let runtime = blockintosh.files.parent_of(blockintosh.files.parent_of(s.wine.program))
+    let gptk = blockintosh.stacks.is_gptk(s.o.graphics)
+    // nothing of an earlier launch's, or the parent's
+    env.unset(["BOM_GAME_HOST_CHAIN", "BOM_EDITOR_URI", "BOM_GAME_HOST_EXEC", "BOM_EXPERIMENTAL_VKD3D_RUNTIME", "BOM_METAL_COMPATIBILITY_LIBRARY", "BOM_GRAPHICS_DISABLE_D3D12",
+               "BOM_INSPECT_RVAS", "BOM_STARTUP_TRACE_TIMEOUT_SECONDS", "BOM_STARTUP_TRACE", "BOM_STARTUP_TRACE_LOG", "BOM_WINE_DEBUGGER", "BOM_WINE_DEBUG_COMMANDS", "BOM_METAL_SHADOW_HEAPS"])
+    blockintosh.controllers.environment(s.p, mut env, s.wine.program)?
+    env.set("BOM_CPU_RUNTIME", s.o.engine)
+    env.set("WINEMSYNC", if s.o.engine == FEX { "1" } else { "0" })
+    if s.o.engine == FEX { env.set("FEX_TSOENABLED", "1") }
+    env.set("GST_PLUGIN_SYSTEM_PATH_1_0", "$runtime/lib/gstreamer-1.0")
+    env.set("GST_PLUGIN_SCANNER", "$runtime/libexec/gstreamer-1.0/gst-plugin-scanner")
+    env.set("GST_PLUGIN_SCANNER_1_0", "$runtime/libexec/gstreamer-1.0/gst-plugin-scanner")
+    if s.o.has("--editor") { env.set("BOM_EDITOR_URI", "${if is_preview(s.o.game)? { "minecraft-preview" } else { "minecraft" }}://creator/?Editor=true") }
+    env.set("BOM_GAME_DIR", s.o.game)
+    env.set("BOM_WINE_EXEC", s.wine.program)
+    env.set("BOM_GDK_DLL", "${s.p.root}/artifacts/gdk-build/xgameruntime.dll")
+    if s.o.has("--game-mode") { env.set("BOM_GAME_HOST_EXEC", host(s)?) }
+    env.set("WINEPREFIX", s.o.prefix)
+    env.set("WINEDEBUG", s.o.debug)
+    env.set("BOM_GRAPHICS_BACKEND", s.o.graphics)
+    if s.o.has("--disable-d3d12") { env.set("BOM_GRAPHICS_DISABLE_D3D12", "1") }
+    if s.o.has("--metal-hud") { env.set("MTL_HUD_ENABLED", "1") }
+    env.set("BOM_TRACE_RVAS", "")
+    for name in ["BOOTSTRAP_INITIALIZE_SHOWUI", "BOOTSTRAP_INITIALIZE_FAILFAST", "DEPLOYMENT_INITIALIZE_ONERRORSHOWUI"] { env.set("MICROSOFT_WINDOWSAPPRUNTIME_$name", "0") }
+
+    let metal3: Option<bool> = match env.text("BOM_METAL3_FALLBACK") { "1" => .Some(true), "0" => .Some(false), _ => .None }
+    let choice = blockintosh.stacks.Choice { backend: s.o.graphics.clone(), directx11: s.o.has("--disable-d3d12"), metal3, ray_tracing: s.o.dxr.clone() }
+    let plan = blockintosh.stacks.plan(s.p, m.macos, choice)?
+    blockintosh.stacks.apply(mut env, choice, plan)
+    say("Graphics stack: ${plan.description}")
+    // The bundled Wine shows a game with DLSS an NVIDIA GPU, and Minecraft's ray tracing would then scale itself: without the
+    // profile's DLSS, GPTK keeps its own identity
+    if gptk && !s.o.has("--gptk-dlss") { env.set("D3DM_VENDOR_ID", "0x1002") }
+    // GPTK 4 puts acceleration structures in shared heaps, which can't hold them (native/metal_shadow_heaps.m)
+    if blockintosh.stacks.is_gptk4(s.o.graphics) && s.o.dxr == .Some(true) { env.set("BOM_METAL_SHADOW_HEAPS", "1") }
+    if gptk && env.has("BOM_METALFX_SPATIAL_FACTOR") {
+        env.set("D3DM_MTL4", "0")
+        let factor = env.text("BOM_METALFX_SPATIAL_FACTOR")
+        let asked = env.text("BOM_METALFX_SHARPNESS")
+        let amount = if asked.is_empty() { 0.0 } else { 100.0 * (std.num.parse_f64(asked) catch { _ => fail no("an unusual sharpening") }) }
+        let whole = (amount + 0.5).to_i64()
+        let off = amount - whole.to_f64()
+        if off > 0.0000001 || off < -0.0000001 { fail no("an unusual sharpening") }
+        say("MetalFX spatial upscaling: ${factor}x; automatic input resolution = output / $factor; sharpening $whole%.")
+    }
+    for component in plan.components { if !blockintosh.files.is_dir(component) { fail no("a renderer with missing files") } }
+    if plan.components.is_empty() { env.unset(["WINEDLLPATH"]) }
+    // Minecraft uses neither Wine Mono nor Gecko, and their installers can leave Wine's first start incomplete
+    let rules: Vec<str> = ["winemenubuilder.exe=d", "mscoree,mshtml=d", "xgameruntime=n,b"]
+    for rule in plan.overrides { rules.push(rule.clone()) }
+    env.set("WINEDLLOVERRIDES", std.text.join(rules, ";"))
+    if s.o.has("--gptk-dlss") {
+        blockintosh.stacks.bridge(mut env, s.o.graphics, scratch)?
+        say("Experimental NVIDIA adapter identity: 10de:2684; D3D12 and device capability queries remain enabled.")
+        say("MetalFX test backend: Metal 3 compatibility (per-launch override)")
+        say("DLSS via MetalFX enabled for GPTK; select DLSS in the game.")
+    }
+}
+
+/// Everything the prefix needs before the game can start in it.
+priv fn prepare(s: Session, mut env: blockintosh.environment.Environment)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, std.os.Libc } fails { blockintosh.json.Handoff, blockintosh.steps.Stopped } {
+    let late = blockintosh.steps.LATE
+    let probe = std.sys.Process.run_status(std.sys.Command { args: ["--version"], env: .Some(env.entries()), timeout_ns: 30_000_000_000, ..std.sys.command(s.wine.program) }) catch {
+        std.sys.IoError { .. } => fail no("a Wine that doesn't start")
+    }
+    if probe.timed_out || !(probe.status is .Code(0)) { fail no("a Wine that doesn't start") }
+    share(s, env)?
+    // before Wine's update, which can make another, empty user
+    let user = blockintosh.userpaths.user_directory(s.p.data, s.o.prefix)?
+    settle(s, env)?
+    blockintosh.controllers.apply(s.wine, env)?
+    blockintosh.stacks.settle(s.wine, env, s.o.graphics)?
+    let roaming = blockintosh.userpaths.apply(s.p.data, s.wine, mut env, user)?
+    let keys: Vec<blockintosh.steps.Key> = [blockintosh.steps.Key { path: "Software\\Microsoft\\Windows NT\\CurrentVersion\\OEM", values: [("ConsoleMode", blockintosh.steps.number(8))] }]
+    if s.o.has("--winrt") { for key in classes() { keys.push(key.clone()) } }
+    let _ = blockintosh.steps.configure(s.wine, env, keys, false)?
+    let retina = env.text("BOM_HIDPI") == "1"
+    if blockintosh.steps.configure(s.wine, env, [blockintosh.steps.Key { path: "Software\\Wine\\Mac Driver", values: [("RetinaMode", blockintosh.steps.text(if retina { "y" } else { "n" }))] }], true)? {
+        // Wine's Mac driver reads this once in each process
+        blockintosh.steps.restart(s.wine, env, "The selected Wine session could not restart for its display settings.", late)?
+    }
+    say("HiDPI rendering: ${if retina { "on" } else { "off" }} (applies to this profile).")
+    share(s, env)?
+    recover(s, env, roaming)?
+    if !blockintosh.files.is_dir("${s.o.prefix}/drive_c/windows/system32") { fail stop("Wine prefix initialization did not create system32.") }
+    let parts = "${s.p.root}/artifacts"
+    install(s, "$parts/gdk-build/xgameruntime.dll", "xgameruntime.dll")?
+    if s.o.has("--native-threading") {
+        install(s, "$parts/gdk-runtime/xgameruntime.dll.threading", "xgameruntime.dll.threading")?
+        say("Xbox threading: verified native delegate.")
+    }
+    if s.o.has("--native-gameinput") { gameinput(s, mut env)? }
+    if s.o.has("--winrt") {
+        for name in ["twinapi.appcore", "wintypes", "windows.ui.core.textinput", "windows.web", "blockintosh.pickers"] { install(s, "$parts/winrt-build/$name.dll", "$name.dll")? }
+        env.set("WINEDLLOVERRIDES", "${env.text("WINEDLLOVERRIDES")};twinapi.appcore,wintypes,windows.ui.core.textinput,windows.web,blockintosh.pickers=n,b")
+    }
+}
+
+/// Clear the caches behind some repeat-launch freezes, when the profile asks for it (launcher_treatment_cache.prepare).
+priv fn treatment(s: Session, mut env: blockintosh.environment.Environment, edition: str)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { blockintosh.json.Handoff } {
+    let asked = env.get("BOM_TREATMENT_CACHE_WORKAROUND") ?? return
+    env.unset(["BOM_TREATMENT_CACHE_WORKAROUND"])
+    let plan = blockintosh.json.parse(asked)? ?? fail no("a damaged treatment cache preference")
+    let profile = blockintosh.json.get_text(plan, "profile") ?? fail no("a damaged treatment cache preference")
+    if profile != "default" && !blockintosh.profiles.is_uuid(profile) { fail no("a damaged treatment cache preference") }
+    let editions = blockintosh.json.get(plan, "editions") ?? fail no("a damaged treatment cache preference")
+    if blockintosh.json.get(editions, edition) is .Some(.Bool { value: true }) {
+        say(blockintosh.removal.clear_treatment(s.p, blockintosh.arguments.Request { command: "launch", profile, options: [("edition", edition.clone())] }, s.o.prefix)?)
+    }
+}
+
+priv fn is_true(event: std.json.Value, key: str) -> bool { blockintosh.json.get(event, key) is .Some(.Bool { value: true }) }
+
+/// How the game itself ended, from what its handoff recorded for this attempt; none when it recorded nothing.
+priv fn game_exit(env: blockintosh.environment.Environment, attempt: str) -> Option<i64> needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text(env.text("BOM_LAUNCH_EVENTS")) catch { _ => return .None }
+    let raw: Option<i64> = .None
+    let result: Option<i64> = .None
+    for line in blockintosh.text.lines(text) {
+        let event = (blockintosh.json.parse(line) catch { blockintosh.json.Handoff { .. } => .None }) ?? continue
+        if !(blockintosh.json.get_text(event, "attempt") == .Some(attempt.clone())) { continue }
+        match blockintosh.json.get_text(event, "type") ?? "" {
+            "process-exit" => {
+                if blockintosh.json.get_text(event, "stage") == .Some("wine") && blockintosh.json.get_int(event, "returncode") is .Some(code) {
+                    raw = .Some(code)
+                    result = .Some(code)
+                }
+            }
+            // the player asked for it
+            "quit-shortcut" => result = .Some(0)
+            // Arke's known crash while it closes, after the game finished (suppressed_event)
+            "arke-shutdown" => {
+                let signature = blockintosh.json.get_text(event, "signature") ?? ""
+                if (raw == .Some(9) || raw == .Some(-9)) && blockintosh.json.get_int(event, "rawReturncode") == raw && is_true(event, "knownTeardown") && is_true(event, "cleanupComplete")
+                    && is_true(event, "suppressed") && signature is "dxcompiler-teardown" | "taskqueue-failfast-teardown" { result = .Some(0) }
+            }
+            _ => {}
+        }
+    }
+    result
+}
+
+/// Start the game through Xodus, which decrypts it for scripts/wine-handoff.py, and wait for it. From here on nothing is
+/// handed back to Python: that would start the game again.
+priv fn play(s: Session, core: str, env: blockintosh.environment.Environment, attempt: str) -> u8
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio } fails { blockintosh.steps.Stopped } {
+    let result = std.sys.Process.run_status(std.sys.Command { args: ["run", s.o.game.clone(), "${s.p.root}/scripts/wine-handoff.py"], env: .Some(env.entries()), stdout: .Inherit, stderr: .Inherit, ..std.sys.command(core) }) catch {
+        std.sys.IoError { .. } => fail stop("Could not start the runtime: $core")
+    }
+    let code = blockintosh.steps.code_of(result.status)
+    blockintosh.steps.record_exit(env, "xodus", code)
+    if game_exit(env, attempt) is .Some(own) && own != 0 { code = own }
+    if code == 0 { return 0 }
+    let status = blockintosh.steps.shell_status(code)
+    fail blockintosh.steps.Stopped { message: "Child command failed (raw return code $code, exit status $status): $core", status: (status & 255).to_u8() }
+}
+
+priv fn launch(s: Session, m: blockintosh.settings.Machine, mut env: blockintosh.environment.Environment, scratch: str) -> u8
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Random, std.sys.Stdio, std.os.Libc } fails { blockintosh.json.Handoff, blockintosh.steps.Stopped } {
+    environment(s, m, mut env, scratch)?
+    say("Runtime: ${s.wine.program} | Graphics: ${s.o.graphics} | Prefix: ${s.o.prefix}")
+    prepare(s, mut env)?
+    if s.o.has("--setup-only") {
+        say("Prefix setup verified; Minecraft was not launched.")
+        return 0
+    }
+    let edition = if is_preview(s.o.game)? { "preview" } else { "release" }
+    ask(s, env, ["global-skins", s.o.prefix.clone(), edition.clone()])?
+    treatment(s, mut env, edition)?
+    blockintosh.pacing.at_launch(s.p, mut env, s.o.prefix, edition)?
+    blockintosh.pacing.upscaling(s.p, env, s.o.prefix, edition, blockintosh.stacks.is_gptk(s.o.graphics))?
+    if env.has("BOM_GAME_HOST_EXEC") {
+        blockintosh.steps.restart(s.wine, env, "The selected Wine session could not stop before entering the Minecraft app host.", blockintosh.steps.LATE)?
+        say("Native Minecraft host: previous prefix helpers stopped; starting a fresh hosted session.")
+    }
+    say("Starting licensed Minecraft${if s.o.has("--metal-hud") { " with Metal HUD enabled." } else { "." }}")
+    let attempt = blockintosh.changes.random_hex()?
+    env.set("BOM_LAUNCH_ATTEMPT", attempt)
+    play(s, core(s.p, env), env, attempt)?
+}
+
+/// The launch, or a hand-off before the game has started. Answers the exit status.
+pub fn command(args: Vec<str>, python: str) -> u8
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Random, std.sys.Stdio, std.os.Libc } fails { blockintosh.json.Handoff } {
+    let o = read(args)?
+    let p = blockintosh.places.find()?
+    let env = blockintosh.environment.current()?
+    if env.text("BOM_HANG_TRACE") == "1" { fail no("freeze diagnostics") }
+    let m = blockintosh.settings.machine(p)?
+    o.game = blockintosh.places.expand(o.game)?
+    o.prefix = blockintosh.places.expand(o.prefix)?
+    for part in o.prefix.split("/") { if part.ends_with(".") || part.ends_with(" ") { fail no("a prefix Wine needs another name for") } }
+    let root = blockintosh.wine.runtime(p, o.engine)
+    let wine = blockintosh.steps.Wine { program: "$root/bin/wine", prefix: o.prefix.clone() }
+    if !blockintosh.settings.plays_on(p, m, o.graphics)? { fail no("a renderer for a newer macOS") }
+    if o.engine == FEX { intact(p, root)? } else {
+        let probe = blockintosh.session.output("/usr/bin/arch", ["-x86_64", "/usr/bin/true"], 10_000_000_000) ?? fail no("Rosetta can't be checked")
+        if !(probe.status is .Code(0)) { fail no("Rosetta isn't ready") }
+    }
+    // Play has just verified this build
+    if env.text("BOM_INSTALL_VERIFIED") != o.game { verify(core(p, env), o.game)? }
+    if !blockintosh.files.is_file("${o.game}/Minecraft.Windows.exe") || !blockintosh.files.is_file("${p.root}/artifacts/gdk-build/xgameruntime.dll") || !blockintosh.files.is_file(wine.program) {
+        fail no("a missing game, GDK module or Wine")
+    }
+    if o.has("--native-threading") {
+        let lock = blockintosh.files.read_json("${p.root}/sources.lock.json")? ?? fail no("an unreadable sources.lock.json")
+        let pin = blockintosh.json.get(blockintosh.json.get(lock, "runtime_downloads") ?? std.json.Value.Null, "gdk_proton_10_32") ?? std.json.Value.Null
+        let found = digest("${p.root}/artifacts/gdk-runtime/xgameruntime.dll.threading")
+        if found is .None || !(found == blockintosh.json.get_text(pin, "threading_sha256")) { fail no("a missing or changed Xbox threading module") }
+    }
+    let temporary = if blockintosh.files.is_dir(env.text("TMPDIR")) { env.text("TMPDIR") } else { "/tmp" }
+    while temporary.len() > 1 && temporary.ends_with("/") { temporary = temporary[0..temporary.len() - 1].clone() }
+    let scratch = "$temporary/blockintosh-metalfx-${blockintosh.changes.random_hex()?[0..8]}"
+    defer { if blockintosh.files.itself(scratch) is .Some(_) { std.sys.Fs.remove_tree(scratch) catch { std.sys.IoError { .. } => {} } } }
+    let s = Session { p, o, wine, python: python.clone() }
+    launch(s, m, mut env, scratch) catch {
+        blockintosh.steps.Stopped { message, status } => {
+            if !message.is_empty() { std.sys.Stdio.eprintln(message) }
+            status
+        }
+        blockintosh.json.Handoff { why } => fail no(why)
+    }
+}

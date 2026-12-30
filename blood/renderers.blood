@@ -4,7 +4,7 @@ namespace blockintosh.renderers
 /// The Wine release these folders belong to (launcher_metalsharp.VERSION); tests/test_blood_backend.py compares them.
 pub const VERSION: str = "10.0"
 
-priv fn all_files(folder: str, names: Vec<str>) -> bool needs { std.sys.Fs } {
+pub fn all_files(folder: str, names: Vec<str>) -> bool needs { std.sys.Fs } {
     for name in names { if !blockintosh.files.is_file("$folder/$name") { return false } }
     true
 }
@@ -15,7 +15,7 @@ priv fn gptk4(folder: str, architecture: str) -> bool needs { std.sys.Fs } {
 }
 
 /// GPTK 3 with everything it needs (launcher_gptk.missing_components).
-priv fn gptk3(folder: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+pub fn gptk3(folder: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let resources = "$folder/external/D3DMetal.framework/Versions/A/Resources"
     let complete = all_files("$folder/external", ["libd3dshared.dylib", "D3DMetal.framework/Versions/A/D3DMetal"])
         && all_files(resources, ["version.plist", "Info.plist", "LICENSE", "default.metallib", "libdxcompiler.dylib",
