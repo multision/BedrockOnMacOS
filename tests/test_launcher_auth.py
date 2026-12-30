@@ -526,9 +526,14 @@ class WindowsTitleTests(unittest.TestCase):
     def test_another_games_title_is_asked_for_and_checked(self):
         dungeons = dict(self.result(), titleId=0x6B9DE498, clientId='00000000497C1B94',
                         secretTitleToken={'DisplayClaims': {'xti': {'tid': str(0x6B9DE498)}}})
-        dungeons['secretXsts'] = dict(dungeons['secretXsts'], **{auth.MINECRAFT_SERVICES_RP: {
-            'Token': 'synthetic-services', 'NotAfter': '2099-01-01T00:00:00.0000000Z',
-            'DisplayClaims': {'xui': [{'uhs': 'uhs-services'}]}}})
+        dungeons['secretXsts'] = dict(dungeons['secretXsts'], **{
+            auth.MINECRAFT_SERVICES_RP: {
+                'Token': 'synthetic-services', 'NotAfter': '2099-01-01T00:00:00.0000000Z',
+                'DisplayClaims': {'xui': [{'uhs': 'uhs-services'}]}},
+            auth.PLAYFAB_RP: {
+                'Token': 'synthetic-playfab', 'NotAfter': '2099-01-01T00:00:00.0000000Z',
+                'DisplayClaims': {'xui': [{'uhs': 'uhs-playfab'}]}},
+        })
         calls = []
         def engine(arguments, store, **kwargs):
             calls.append(kwargs.get('environment'))
@@ -547,8 +552,9 @@ class WindowsTitleTests(unittest.TestCase):
         # the runtime's marker stays Minecraft's; the title it really is renews it
         self.assertTrue(auth.windows_title_session(updated))
         self.assertEqual(auth.xbox_title_for(updated['xbox_title_id']), 'dungeons2')
-        # its mp slot carries Minecraft's services for WineGDK (patches/gdk/0012)
+        # its mp slot carries Minecraft's services (patches/gdk/0012) and its sisu slot carries PlayFab (patches/gdk/0018)
         self.assertEqual((updated['mp_rp'], updated['mp_token']), (auth.MINECRAFT_SERVICES_RP, 'synthetic-services'))
+        self.assertEqual((updated['sisu_rp'], updated['sisu_token']), (auth.PLAYFAB_RP, 'synthetic-playfab'))
 
     def test_windows_title_tokens_use_profile_store_scope(self):
         calls = []

@@ -228,7 +228,8 @@
     "0016-xgameruntime-xgameinvite-registration.patch": "3be396bd8065a4c9017e58e872f61c20d6d42589f06d3aa71265c52d72ed53d5",
     "0017-xgameruntime-xstore-game-licence-from-the-launcher.patch": "2ab1bfd049a77e06efad61b4ddb54dd5ca05d76d156c87aac251cb7337d7a9f0",
     "0018-xgameruntime-playfab-relying-party-from-the-launcher.patch": "f46c1ccc56f697441515963ad2834f4d01b8e172e8d077c9ca4d390bb05c0787",
-    "0019-xgameruntime-xgamesave-earlier-interface.patch": "8c19ed9c412e0662e08f744a52ea13294bf09aabc6d19f050b6012c469d08aed"
+    "0019-xgameruntime-xgamesave-earlier-interface.patch": "8c19ed9c412e0662e08f744a52ea13294bf09aabc6d19f050b6012c469d08aed",
+    "0020-xgameruntime-allow-default-user-for-none-options.patch": "f71824428735f55be3dadda4172f6d9111fbfd32a65b1ddc9a988edabbf15495"
   },
   "launcher_python": {
     "archive": "python-3.13.16-arm64-sequoia.tar.gz",
