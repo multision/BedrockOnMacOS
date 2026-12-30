@@ -515,18 +515,15 @@ XBOX_TITLES = {
 
 
 # The relying parties each title's pre-auth file carries, by WineGDK slot (sisu, mp, realms, lic). Dungeons II has
-# no multiplayer.minecraft.net; its mp slot carries Minecraft's services, which its login there needs
-# (WINEGDK_MINECRAFT_SERVICES_RP, patches/gdk/0012).
+# no multiplayer.minecraft.net; its mp slot carries Minecraft's services (WINEGDK_MINECRAFT_SERVICES_RP,
+# patches/gdk/0012), and its sisu slot carries Xbox's default PlayFab relying party (WINEGDK_PLAYFAB_RP,
+# patches/gdk/0018), which its Steam Microsoft account link and PlayFab calls request for playfabapi.com.
 MINECRAFT_SERVICES_RP = 'rp://api.minecraftservices.com/'
+PLAYFAB_RP = 'http://playfab.xboxlive.com/'
 TITLE_RELYING_PARTIES = {
     'minecraft': WINDOWS_TITLE_RELYING_PARTIES,
-    'dungeons2': {**WINDOWS_TITLE_RELYING_PARTIES, 'mp': MINECRAFT_SERVICES_RP},
+    'dungeons2': {**WINDOWS_TITLE_RELYING_PARTIES, 'sisu': PLAYFAB_RP, 'mp': MINECRAFT_SERVICES_RP},
 }
-
-
-# Xbox's default relying party for PlayFab (title.mgt.xboxlive.com's default endpoints), which Minecraft Legends' own
-# PlayFab title logs in with; Minecraft has its own (WINDOWS_TITLE_RELYING_PARTIES['sisu'])
-PLAYFAB_RP = 'http://playfab.xboxlive.com/'
 
 
 def register_title(key, client_id, title_id, name, relying_parties=None):
