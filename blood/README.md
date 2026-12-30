@@ -8,6 +8,8 @@ An experiment: `scripts/launcher_service.py`, one command at a time, in
 | `profile-list` | `profiles.blood` |
 | `cache-status` | `caches.blood` |
 | `content-status` | `content.blood`, `shared.blood`, `session.blood` |
+| `transition-list` | `transition.blood` |
+| `status` | `status.blood`, `settings.blood`, `renderers.blood`, `games.blood`, `options.blood` |
 
 Every other command, and any case these don't cover, runs the Python service in
 this process's place with the same arguments. That includes errors, a build's
@@ -16,6 +18,11 @@ so those stay exactly as Python does them.
 
 Sign-in, tokens and HTTPS stay out of this backend: Blood's cryptography and TLS
 are unaudited. The SHA-256 used here only names files and recognizes builds.
+`status` asks `scripts/launcher_account_status.py` for its account part, so no
+saved sign-in is read here.
+
+One answer differs on purpose: `status` lists installed builds by folder name,
+where Python keeps the disk's own order.
 
 ## Build and test
 

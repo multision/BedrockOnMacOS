@@ -120,6 +120,10 @@ priv fn pairs(rows: Vec<(str, str)>, second: str) -> std.json.Value {
     blockintosh.json.list(move out)
 }
 
+pub fn removed_json(p: blockintosh.places.Places) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    pairs(removed(p)?, "name")
+}
+
 /// profile-list
 pub fn list_command(p: blockintosh.places.Places) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let all = inventory(p)?
@@ -129,7 +133,7 @@ pub fn list_command(p: blockintosh.places.Places) -> std.json.Value needs { std.
     out.push("profiles", blockintosh.json.list(move shown))
     out.push("issues", pairs(all.issues, "reason"))
     out.push("dataDirectory", blockintosh.json.text(p.data))
-    out.push("removedProfiles", pairs(removed(p)?, "name"))
+    out.push("removedProfiles", removed_json(p)?)
     out.finish()
 }
 

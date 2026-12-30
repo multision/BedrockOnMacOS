@@ -1,0 +1,66 @@
+/// The renderers this build offers and whether each is complete (available_backends in scripts/launcher_graphics.py).
+namespace blockintosh.renderers
+
+/// The Wine release these folders belong to (launcher_metalsharp.VERSION); tests/test_blood_backend.py compares them.
+pub const VERSION: str = "9.0"
+
+priv fn all_files(folder: str, names: Vec<str>) -> bool needs { std.sys.Fs } {
+    for name in names { if !blockintosh.files.is_file("$folder/$name") { return false } }
+    true
+}
+
+priv fn gptk4(folder: str, architecture: str) -> bool needs { std.sys.Fs } {
+    all_files("$folder/wine/$architecture-windows", ["d3d11.dll", "d3d12.dll", "d3d12core.dll", "dxgi.dll"])
+        && all_files("$folder/external", ["libd3dshared.dylib", "D3DMetal.framework/Versions/A/D3DMetal"])
+}
+
+/// GPTK 3 with everything it needs (launcher_gptk.missing_components).
+priv fn gptk3(folder: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let resources = "$folder/external/D3DMetal.framework/Versions/A/Resources"
+    let complete = all_files("$folder/external", ["libd3dshared.dylib", "D3DMetal.framework/Versions/A/D3DMetal"])
+        && all_files(resources, ["version.plist", "Info.plist", "LICENSE", "default.metallib", "libdxcompiler.dylib",
+                                 "libdxccontainer.dylib", "libdxilconv.dylib", "libmetalirconverter.dylib"])
+        && all_files("$folder/wine/x86_64-windows", ["d3d11.dll", "d3d12.dll", "dxgi.dll"])
+        && all_files("$folder/wine/x86_64-unix", ["d3d11.so", "d3d12.so", "dxgi.so"])
+    if !complete { return false }
+    let version = blockintosh.files.read_text("$resources/version.plist") ?? fail blockintosh.json.Handoff { why: "a binary GPTK 3 version file" }
+    if !version.contains("<plist") { fail blockintosh.json.Handoff { why: "an unusual GPTK 3 version file" } }
+    blockintosh.settings.plist_text(version, "CFBundleVersion") == .Some("3.0")
+}
+
+priv fn row(id: str, experimental: bool, description: str, available: bool) -> std.json.Value {
+    let out = std.json.object()
+    out.push("id", blockintosh.json.text(id))
+    out.push("experimental", blockintosh.json.flag(experimental))
+    out.push("description", blockintosh.json.text(description))
+    out.push("available", blockintosh.json.flag(available))
+    out.finish()
+}
+
+pub fn available(p: blockintosh.places.Places, m: blockintosh.settings.Machine) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let runtimes = if p.packaged { "${p.root}/runtime" } else { "${p.root}/artifacts/runtime/engines" }
+    let rosetta = if p.packaged { "$runtimes/wine" } else { "$runtimes/blockintosh-wine-$VERSION-x86_64" }
+    let fex = if p.packaged { "$runtimes/blockintosh-wine-$VERSION" } else { "$runtimes/blockintosh-wine-$VERSION-arm64" }
+    let share = "share/metalsharp/runtime"
+    let metal3 = if m.macos >= 27 { " · Metal 3 compatibility" } else { "" }
+    let stable = "$rosetta/$share/d3dmetal-gptk3"
+    if !blockintosh.files.is_dir(stable) { stable = "${p.data}/runtimes/gptk-3.0" }
+    let mullion = if blockintosh.files.is_dir("$rosetta/lib/dxmt") { "$rosetta/lib/dxmt" } else { "$rosetta/lib/wine" }
+    let vkd3d = all_files("$fex/lib", ["vkd3d-proton/x86_64-windows/d3d12.dll", "vkd3d-proton/x86_64-windows/d3d12core.dll",
+                                       "dxvk/x86_64-windows/dxgi.dll", "dxvk/x86_64-windows/d3d11.dll", "libvulkan.1.dylib", "libMoltenVK.dylib"])
+        && blockintosh.files.is_file("$fex/share/vulkan/icd.d/MoltenVK_icd.json")
+    blockintosh.json.list([
+        row("d3dmetal", false, "D3DMetal · GPTK 4 beta 4 · D3D11/12$metal3",
+            gptk4("$rosetta/$share/d3dmetal-gptk4-beta4", "x86_64") && blockintosh.settings.plays_on(p, m, "d3dmetal")?),
+        row("d3dmetal-gptk3", false, "D3DMetal · GPTK 3.0 stable · D3D11/12", gptk3(stable)?),
+        row("dxmt", true, "Rosetta · Mullion · DirectX 12 · AMD AGS off · Experimental",
+            all_files(mullion, ["x86_64-windows/d3d11.dll", "x86_64-windows/dxgi.dll", "x86_64-windows/d3d10core.dll", "x86_64-windows/winemetal.dll",
+                                "x86_64-windows/d3d12.dll", "x86_64-windows/d3d12core.dll", "x86_64-unix/winemetal.so"])),
+        row("fex-vkd3d", true, "FEX · VKD3D-Proton · MoltenVK · DirectX 12", vkd3d),
+        row("fex-mullion", true, "FEX · Mullion · DirectX 12 · Experimental",
+            all_files("$fex/lib/mullion", ["aarch64-windows/d3d12.dll", "aarch64-windows/dxgi.dll", "aarch64-windows/winemetal.dll", "aarch64-unix/winemetal.so"])),
+        row("fex-d3dmetal", true, "FEX · D3DMetal · GPTK 4 beta 4 · D3D11/12$metal3",
+            gptk4("$fex/$share/d3dmetal-gptk4-beta4", "aarch64") && blockintosh.files.is_file("$fex/$share/d3dmetal-gptk4-beta4/wine/aarch64-unix/d3d12.so")
+                && blockintosh.settings.plays_on(p, m, "fex-d3dmetal")?),
+    ])
+}

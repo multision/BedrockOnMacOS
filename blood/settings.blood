@@ -1,0 +1,193 @@
+/// A profile's launch settings, with the defaults a new player starts with on this Mac (scripts/launcher_graphics.py,
+/// launcher_defaults.py and the modules that read one setting each). A setting Python would refuse is left to Python.
+namespace blockintosh.settings
+
+pub struct Machine {
+    /// The first number of the macOS version, and the whole of it.
+    macos: i64
+    version: Vec<i64>
+    /// The M-series generation; 0 for another chip.
+    chip: i64
+}
+
+pub struct Settings {
+    values: std.json.Value
+    /// The profile follows this Mac's automatic defaults.
+    automatic: bool
+    machine: Machine
+}
+
+pub struct Pacing { vsync: bool, fps: i64 }
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+priv fn numbers(text: str) -> Vec<i64> fails { blockintosh.json.Handoff } {
+    let out: Vec<i64> = []
+    for part in text.split(".") { out.push(std.num.parse_i64(part) catch { _ => fail no("an unusual version number") }) }
+    out
+}
+
+/// The generation in "Apple M4 Pro"; 0 for a chip that isn't M-series.
+pub fn generation(brand: str) -> i64 {
+    if !brand.starts_with("Apple M") { return 0 }
+    let end: u64 = 7
+    while end < brand.len() && brand.byte(end) >= '0' && brand.byte(end) <= '9' { end += 1 }
+    if end == 7 || (end < brand.len() && brand.byte(end) != ' ') { return 0 }
+    std.num.parse_i64(brand[7..end]) catch { _ => 0 }
+}
+
+/// This Mac. Blockintosh Intel, and an Intel Mac, are left to Python: their renderers are others.
+pub fn machine(p: blockintosh.places.Places) -> Machine needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { blockintosh.json.Handoff } {
+    let intel = if p.packaged { blockintosh.json.get_text(p.manifest, "architecture") == .Some("x86_64") } else { std.sys.Env.var("BOM_INTEL") == .Some("1") }
+    let diagnostic = if p.packaged { blockintosh.json.get(p.manifest, "diagnosticBuild") is .Some(.Bool { value: true }) } else { std.sys.Env.var("BOM_BUILD_FLAVOR") == .Some("diagnostic") }
+    if intel || diagnostic { fail no("an Intel or diagnostic build") }
+    let said = blockintosh.session.output("/usr/sbin/sysctl", ["-n", "hw.optional.arm64", "machdep.cpu.brand_string"], 5_000_000_000) ?? fail no("this Mac's chip is unknown")
+    let lines = blockintosh.text.lines(said.stdout)
+    if lines.len() != 2 || lines[0] != "1" { fail no("an Intel Mac") }
+    let system = blockintosh.files.read_text("/System/Library/CoreServices/SystemVersion.plist") ?? fail no("the macOS version is unknown")
+    let version = numbers(plist_text(system, "ProductVersion") ?? fail no("the macOS version is unknown"))?
+    Machine { macos: version[0], version, chip: generation(lines[1]) }
+}
+
+/// The string after a key in an XML property list.
+pub fn plist_text(text: str, key: str) -> Option<str> {
+    let mark = "<key>$key</key>"
+    let at = text.find(mark) catch { NotFound { .. } => return .None }
+    let rest = blockintosh.text.strip(text[at + mark.len()..text.len()])
+    if !rest.starts_with("<string>") { return .None }
+    .Some(blockintosh.text.before(rest[8..rest.len()].clone(), "</string>"))
+}
+
+pub fn path_for(p: blockintosh.places.Places, id: str) -> str {
+    if id == "default" { "${p.data}/default/launch-settings.json" } else { "${p.data}/profiles/$id/launch-settings.json" }
+}
+
+pub fn read(p: blockintosh.places.Places, id: str, m: Machine) -> Settings needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let path = path_for(p, id)
+    if blockintosh.files.is_link(path) || blockintosh.files.is_link(blockintosh.files.parent_of(path)) { fail no("linked launch settings") }
+    let info = blockintosh.files.follow(path) ?? return Settings { values: std.json.object().finish(), automatic: true, machine: m.clone() }
+    if !(info.kind is .File) || info.len > 16_384 { fail no("launch settings that aren't a small file") }
+    let values = blockintosh.files.read_json(path)? ?? fail no("unreadable launch settings")
+    if !blockintosh.json.is_object(values) { fail no("launch settings that aren't an object") }
+    let automatic = blockintosh.json.get(values, "automaticDefaults") is .Some(.Bool { value: true })
+    Settings { values, automatic, machine: m.clone() }
+}
+
+/// A switch: the player's choice, else `otherwise`. Every automatic default for one is off.
+pub fn Settings.flag(s: Settings, key: str, otherwise: bool) -> bool fails { blockintosh.json.Handoff } {
+    match blockintosh.json.get(s.values, key) {
+        .Some(.Bool { value }) => value
+        .Some(_) => fail no("the setting $key isn't on or off")
+        .None => otherwise
+    }
+}
+
+/// `flag` for a setting whose automatic default is off, whatever it was before those.
+pub fn Settings.new_flag(s: Settings, key: str, legacy: bool) -> bool fails { blockintosh.json.Handoff } {
+    s.flag(key, legacy && !s.automatic)?
+}
+
+/// A choice saved as text; none when absent.
+priv fn choice(s: Settings, key: str) -> Option<str> fails { blockintosh.json.Handoff } {
+    match blockintosh.json.get(s.values, key) {
+        .Some(.Str { value }) => .Some(value.clone())
+        .Some(_) => fail no("the setting $key isn't text")
+        .None => .None
+    }
+}
+
+pub fn Settings.scale(s: Settings, key: str) -> str fails { blockintosh.json.Handoff } {
+    let value = choice(s, key)? ?? if s.automatic { "1.5" } else { "off" }
+    if !(value is "off" | "1.5" | "1.75" | "2") { fail no("an unknown MetalFX scale") }
+    value
+}
+
+pub fn Settings.sharpness(s: Settings, key: str) -> str fails { blockintosh.json.Handoff } {
+    let value = choice(s, key)? ?? "auto"
+    if value is "auto" | "0" | "10" | "15" | "25" { value } else { "auto" }
+}
+
+pub fn Settings.quality(s: Settings, key: str, legacy: str) -> str fails { blockintosh.json.Handoff } {
+    let automatic = if s.machine.chip >= 5 { "performance" } else { "ultra_performance" }
+    let value = choice(s, key)? ?? if s.automatic { automatic } else { legacy.clone() }
+    if value is "ultra_performance" | "performance" | "balanced" | "quality" { value } else { legacy.clone() }
+}
+
+/// Release's and Preview's own switches, as saved (launcher_treatment_cache.preferences).
+pub fn Settings.treatment(s: Settings) -> std.json.Value fails { blockintosh.json.Handoff } {
+    let value = blockintosh.json.get(s.values, "treatmentCacheWorkaround") ?? return std.json.object().finish()
+    let out = std.json.object()
+    match value {
+        .Object { keys, values } => {
+            for i in 0..keys.len() {
+                if !(keys[i] is "release" | "preview") || !(values[i] is .Bool { .. }) { fail no("an unknown treatment cache setting") }
+                out.push(keys[i], values[i].clone())
+            }
+        }
+        _ => fail no("an unknown treatment cache setting")
+    }
+    out.finish()
+}
+
+/// The saved frame pacing of an edition (launcher_video.saved). Any damage in the settings is Python's to report.
+pub fn Settings.pacing(s: Settings, edition: str) -> Option<Pacing> fails { blockintosh.json.Handoff } {
+    let all = blockintosh.json.get(s.values, "videoSettings") ?? return .None
+    let found: Option<Pacing> = .None
+    match all {
+        .Object { keys, values } => {
+            for i in 0..keys.len() {
+                let fields: u64 = match values[i] { .Object { keys: names, .. } => names.len(), _ => 0 }
+                let fps = blockintosh.json.get_int(values[i], "fps") ?? -1
+                if !(keys[i] is "release" | "preview") || fields != 2 || fps < 0 || fps > 1000 { fail no("damaged frame pacing settings") }
+                let vsync = match blockintosh.json.get(values[i], "vsync") {
+                    .Some(.Bool { value }) => value
+                    _ => fail no("damaged frame pacing settings")
+                }
+                if keys[i] == edition { found = .Some(Pacing { vsync, fps }) }
+            }
+        }
+        _ => fail no("damaged frame pacing settings")
+    }
+    found
+}
+
+/// Whether this macOS is at least the one release.json asks for with a renderer.
+pub fn plays_on(p: blockintosh.places.Places, m: Machine, backend: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let release = blockintosh.files.read_json("${p.root}/release.json")? ?? fail no("release.json is unreadable")
+    let own = blockintosh.json.get(release, "minimumGameMacOSByBackend") ?? std.json.Value.Null
+    let asked = blockintosh.json.get_text(own, backend) ?? blockintosh.json.get_text(release, "minimumGameMacOS") ?? fail no("release.json names no macOS version")
+    let minimum = numbers(asked)?
+    for i in 0..std.num.min(minimum.len(), m.version.len()) { if m.version[i] != minimum[i] { return m.version[i] > minimum[i] } }
+    m.version.len() >= minimum.len()
+}
+
+/// The renderer a launch on this engine uses (effective_backend in launcher_service.py).
+pub fn backend(p: blockintosh.places.Places, s: Settings, engine: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let saved = choice(s, "graphicsBackend")?
+    let usual = if s.machine.macos >= 27 { "d3dmetal" } else { "d3dmetal-gptk3" }
+    let rosetta = match saved {
+        .Some(name) => match name {
+            "dxvk" | "d3dmetal-gptk4b3" | "d3dmetal" | "fex-vkd3d" | "fex-mullion" | "fex-d3dmetal" => "d3dmetal"
+            "d3dmetal-gptk3" | "dxmt" => name.clone()
+            "intel-dxvk" | "intel-vkd3d" => usual.clone()
+            _ => fail no("an unknown renderer")
+        }
+        .None => if s.automatic { "dxmt" } else { usual.clone() }
+    }
+    if rosetta == "d3dmetal" && !plays_on(p, s.machine, "d3dmetal")? { rosetta = usual.clone() }
+    if engine != "metalsharp-fex" { return rosetta }
+    let old = saved ?? ""
+    let fex = choice(s, "fexGraphicsBackend")? ?? if old.starts_with("fex-") { old } else if s.automatic { "fex-mullion" } else { "fex-vkd3d" }
+    if !(fex is "fex-vkd3d" | "fex-mullion" | "fex-d3dmetal") { fail no("an unknown FEX renderer") }
+    fex
+}
+
+test "only an M-series brand has a generation" {
+    assert generation("Apple M4 Pro") == 4 && generation("Apple M10") == 10
+    assert generation("Apple M") == 0 && generation("Intel(R) Core(TM) i9") == 0 && generation("Apple M4x") == 0
+}
+
+test "a property list's string" {
+    assert plist_text("<dict>\n<key>A</key>\n\t<string>15.4</string>", "A") == .Some("15.4")
+    assert plist_text("<key>A</key><integer>1</integer>", "A") is .None
+}

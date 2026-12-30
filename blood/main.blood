@@ -36,14 +36,20 @@ pub fn read_arguments(args: Vec<str>) -> Option<Request> {
     .None
 }
 
-/// content-status
-fn content_status(p: blockintosh.places.Places, r: Request) -> std.json.Value
-    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Unix, blockintosh.session.User } fails { blockintosh.json.Handoff } {
+/// The Wine prefix a command works on.
+fn prefix_of(p: blockintosh.places.Places, r: Request) -> str needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
     let prefix = blockintosh.profiles.prefix_for(p, r.profile, r.engine)?
     if r.prefix is .Some(chosen) {
         if r.profile != "default" { fail blockintosh.json.Handoff { why: "a prefix for a managed profile" } }
         prefix = blockintosh.places.expand(chosen)?
     }
+    prefix
+}
+
+/// content-status
+fn content_status(p: blockintosh.places.Places, r: Request) -> std.json.Value
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Unix, blockintosh.session.User } fails { blockintosh.json.Handoff } {
+    let prefix = prefix_of(p, r)?
     let (worlds, packs) = blockintosh.content.while_playing(p.data, prefix)?
     let out = std.json.object()
     out.push("worlds", worlds)
@@ -58,16 +64,17 @@ fn content_status(p: blockintosh.places.Places, r: Request) -> std.json.Value
 fn answer(args: Vec<str>) -> std.json.Value
     needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Unix, std.os.Libc, blockintosh.session.User } fails { blockintosh.json.Handoff } {
     let request = read_arguments(args) ?? fail blockintosh.json.Handoff { why: "arguments for Python" }
-    if !(request.command is "profile-list" | "content-status" | "cache-status") { fail blockintosh.json.Handoff { why: "not written in Blood yet" } }
+    if !(request.command is "profile-list" | "transition-list" | "status" | "content-status" | "cache-status") { fail blockintosh.json.Handoff { why: "not written in Blood yet" } }
     let p = blockintosh.places.find()?
     if !blockintosh.places.settled(p)? { fail blockintosh.json.Handoff { why: "this build's first run with this data" } }
     match request.command {
         "profile-list" => blockintosh.profiles.list_command(p)?
+        "transition-list" => blockintosh.transition.list_command(p)?
+        "status" => blockintosh.status.command(p, request.profile, request.engine, prefix_of(p, request)?, python())?
         "content-status" => content_status(p, request)?
         _ => {
             // argparse is followed by a profile lookup for every command that isn't about the profiles themselves
-            let _ = blockintosh.profiles.prefix_for(p, request.profile, request.engine)?
-            if request.prefix is .Some(_) && request.profile != "default" { fail blockintosh.json.Handoff { why: "a prefix for a managed profile" } }
+            let _ = prefix_of(p, request)?
             blockintosh.caches.status_command(p)?
         }
     }

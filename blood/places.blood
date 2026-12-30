@@ -18,6 +18,8 @@ pub struct Places {
     /// Data is kept outside the checkout: a packaged app, or BOM_DATA_DIR.
     user_storage: bool
     packaged: bool
+    /// bundle.json of a packaged app, else null.
+    manifest: std.json.Value
 }
 
 priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
@@ -40,8 +42,9 @@ pub fn find() -> Places needs { std.sys.Fs, std.sys.Env } fails { blockintosh.js
     let packaged = blockintosh.files.is_file(bundle)
     if !packaged && root.ends_with("/Resources/backend") { fail no("bundle.json is missing") }
     let isolated = std.sys.Env.var("BOM_UNIFIED_AUTH") == .Some("1") && !(std.sys.Env.var("BOM_UNIFIED_AUTH_DATA") == .Some("shared"))
+    let manifest = std.json.Value.Null
     if packaged {
-        let manifest = blockintosh.files.read_json(bundle)? ?? fail no("bundle.json is unreadable")
+        manifest = blockintosh.files.read_json(bundle)? ?? fail no("bundle.json is unreadable")
         isolated = match blockintosh.json.get(manifest, "unifiedAuthTest") {
             .Some(.Bool { value }) => value
             _ => false
@@ -52,7 +55,7 @@ pub fn find() -> Places needs { std.sys.Fs, std.sys.Env } fails { blockintosh.js
     let user_storage = packaged || chosen.is_some()
     let data = expand(chosen ?? "~/Library/Application Support/$name")?
     let artifacts = if user_storage { data.clone() } else { "$root/artifacts" }
-    Places { root, data, artifacts, user_storage, packaged }
+    Places { root, data, artifacts, user_storage, packaged, manifest }
 }
 
 /// Whether the work every command starts with is already done for this build and data folder: the snapshot kept when a

@@ -7,7 +7,7 @@ priv const INSPECTION_SECONDS: f64 = 30.0
 priv const MAX_LEVEL_BYTES: u64 = 2_097_152
 
 /// A process's output; none when it can't run or takes too long.
-priv fn output(program: str, move args: Vec<str>, timeout_ns: u64) -> Option<std.sys.Output> needs { std.sys.Process } {
+pub fn output(program: str, move args: Vec<str>, timeout_ns: u64) -> Option<std.sys.Output> needs { std.sys.Process } {
     let result = std.sys.Process.run_status(std.sys.Command { args, timeout_ns, ..std.sys.command(program) }) catch {
         std.sys.IoError { .. } => return .None
     }

@@ -51,7 +51,7 @@ priv fn context(data: str, prefix: str) -> Option<(str, str)> needs { std.sys.Fs
 }
 
 /// Whether a data folder is this launcher's own link into the profile's shared library. Any other link is refused.
-fn managed(data: str, path: str, prefix: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+pub fn managed(data: str, path: str, prefix: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let (root, id) = context(data, prefix)? ?? return false
     if !blockintosh.files.is_under(path, prefix) { return false }
     let parts = parts_below(path, prefix)
@@ -111,7 +111,7 @@ priv fn is_local(data: str, path: str, prefix: str) -> bool needs { std.sys.Fs }
 }
 
 /// Folders below `users` that match a pattern of names, `*`, and names ending in `*`.
-priv fn matching(base: str, pattern: str) -> Vec<str> needs { std.sys.Fs } {
+pub fn matching(base: str, pattern: str) -> Vec<str> needs { std.sys.Fs } {
     let found: Vec<str> = [base.clone()]
     for part in pattern.split("/") {
         let next: Vec<str> = []
@@ -130,7 +130,7 @@ priv fn matching(base: str, pattern: str) -> Vec<str> needs { std.sys.Fs } {
 }
 
 /// Data folders whose content the launcher already moved to the runtime's current user folder.
-priv fn migrated_sources(data: str, prefix: str) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+pub fn migrated_sources(data: str, prefix: str) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let out: Vec<str> = []
     for edition in [RELEASE, PREVIEW] {
         let best: Option<(i64, str, std.json.Value)> = .None
@@ -170,14 +170,15 @@ priv fn migrated_sources(data: str, prefix: str) -> Vec<str> needs { std.sys.Fs 
     out
 }
 
-/// All of a prefix's Minecraft data folders: Release and Preview, GDK and the older UWP layout.
-pub fn content_roots(data: str, prefix: str) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+/// All of a prefix's Minecraft data folders, GDK and the older UWP layout: one edition's, or Release's and Preview's.
+pub fn content_roots(data: str, prefix: str, edition: Option<str>) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let migrated = migrated_sources(data, prefix)?
     let seen: Vec<str> = []
     let out: Vec<str> = []
-    for pattern in ["*/AppData/Roaming/$RELEASE/Users/*/games/com.mojang", "*/AppData/Roaming/$PREVIEW/Users/*/games/com.mojang",
-                    "*/AppData/Local/Packages/Microsoft.MinecraftUWP_*/LocalState/games/com.mojang",
-                    "*/AppData/Local/Packages/Microsoft.MinecraftWindowsBeta_*/LocalState/games/com.mojang"] {
+    for (of, pattern) in [("release", "*/AppData/Roaming/$RELEASE/Users/*/games/com.mojang"), ("preview", "*/AppData/Roaming/$PREVIEW/Users/*/games/com.mojang"),
+                          ("release", "*/AppData/Local/Packages/Microsoft.MinecraftUWP_*/LocalState/games/com.mojang"),
+                          ("preview", "*/AppData/Local/Packages/Microsoft.MinecraftWindowsBeta_*/LocalState/games/com.mojang")] {
+        if edition is .Some(wanted) && wanted != of { continue }
         for path in matching("$prefix/drive_c/users", pattern) {
             let resolved = blockintosh.files.resolve(path) catch { std.sys.IoError { .. } => continue }
             let is_shared = managed(data, path, prefix)?

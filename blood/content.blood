@@ -222,7 +222,7 @@ priv fn signature(roots: Vec<str>) -> std.json.Value needs { std.sys.Fs } {
 pub fn while_playing(data: str, prefix: str) -> (std.json.Value, std.json.Value) needs { std.sys.Fs, std.sys.Clock } fails { blockintosh.json.Handoff } {
     let at = now()
     let path = "$data/content-status/${blockintosh.places.scope(prefix)}.json"
-    let roots = blockintosh.shared.content_roots(data, prefix)?
+    let roots = blockintosh.shared.content_roots(data, prefix, .None)?
     let current = signature(roots)
     if blockintosh.files.read_json(path)? is .Some(cached) {
         let same = match blockintosh.json.get(cached, "signature") {

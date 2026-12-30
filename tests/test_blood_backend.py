@@ -42,6 +42,7 @@ class BloodBackendTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.top = Path(temporary.name).resolve()
         self.data = self.top / 'data'
+        self.root = ROOT
         self.data.mkdir()
         self.prefix = self.data / 'default/prefixes/mcsoda-x64'
         self.games = self.prefix / 'drive_c/users/player' / RELEASE / '123/games/com.mojang'
@@ -50,11 +51,22 @@ class BloodBackendTests(unittest.TestCase):
             self.env.pop(name, None)
         self.python('profile-list')   # the first run's snapshot and defaults, which stay Python's
 
+    def use_backend(self, packaged=False):
+        """Work from a copy of the backend whose runtimes and components this test can choose."""
+        self.root = self.top / 'backend'
+        shutil.copytree(ROOT / 'scripts', self.root / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
+        for name in ('release.json', 'sources.lock.json'):
+            shutil.copy2(ROOT / name, self.root / name)
+        if packaged:
+            write(self.root / 'bundle.json', json.dumps({'version': '1', 'build': 1, 'channel': 'test', 'architecture': 'arm64'}))
+        self.env['BOM_BACKEND_ROOT'] = str(self.root)
+        self.python('status')   # settles the new build's first run
+
     def run_with(self, program, arguments, **env):
         return subprocess.run([*program, *arguments], env={**self.env, **env}, capture_output=True, timeout=60)
 
     def python(self, *arguments):
-        return self.run_with([sys.executable, '-B', ROOT / 'scripts/launcher_service.py'], arguments)
+        return self.run_with([sys.executable, '-B', self.root / 'scripts/launcher_service.py'], arguments)
 
     def blood(self, *arguments, only='1'):
         return self.run_with([BINARY], arguments, BOM_BLOOD_ONLY=only)
@@ -88,6 +100,10 @@ class BloodBackendTests(unittest.TestCase):
         self.assertEqual(expected.returncode, 0, expected.stderr.decode())
         self.assertEqual((actual.returncode, actual.stderr.decode()), (0, ''))
         answer = json.loads(expected.stdout)
+        if isinstance(answer, dict) and 'installed' in answer:
+            # Python lists builds in the disk's own order, Blood by name
+            answer['installed'].sort(key=lambda build: (True, []) if build['edition'] == 'ios' else (False, build['path'].split('/')))
+            expected.stdout = json.dumps(answer).encode() + b'\n'
         if without_clocks(answer) == answer:
             self.assertEqual(actual.stdout, expected.stdout)
         else:
@@ -234,6 +250,127 @@ class BloodBackendTests(unittest.TestCase):
             {'version': 2, 'target': target.relative_to(self.prefix).as_posix(), 'sources': [old, '../x', 5, '/abs']}))
         self.assertEqual([world['name'] for world in self.same('content-status')['worlds']], ['Current'])
 
+    def settings(self, **values):
+        write(self.data / 'default/launch-settings.json', json.dumps(values))
+
+    def build(self, name, version, identity='Microsoft.MinecraftUWP', edition='release', complete=True):
+        folder = self.data / 'games' / edition / name
+        write(folder / 'appxmanifest.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<Package xmlns="http://a/b" xmlns:u="http://c">'
+              f'<!-- <Identity/> --><Identity Name="{identity}" Publisher="CN=A &amp; B" Version="{version}"/>'
+              '<Applications><Application Id="App" Executable="Minecraft.Windows.exe"><u:X>a</u:X></Application></Applications></Package>')
+        write(folder / 'Minecraft.Windows.exe')
+        if complete:
+            write(folder / '.xodus-streaming.msixvc')
+        return folder
+
+    def test_status_of_a_new_player(self):
+        self.python('status')
+        answer = self.same('status')
+        self.assertEqual((answer['graphicsBackend'], answer['installed']), ('dxmt', []))
+        self.same('--runtime', 'metalsharp-fex', 'status')
+
+    def test_status(self):
+        self.python('status')
+        self.fill()
+        self.build('build-b', '1.26.7003.0')
+        self.build('build-a', '1.21.95.0')
+        self.build('incomplete', '1.0.0.0', complete=False)
+        beta = self.build('p', '1.26.8025.0', 'Microsoft.MinecraftWindowsBeta', 'preview')
+        write(self.data / 'games/release/notes.txt')
+        (self.data / 'logs/launches').mkdir(parents=True)
+        (self.data / 'backups/treatment-cache/default').mkdir(parents=True)
+        self.metadata(self.data / 'profiles' / PROFILE, {'id': PROFILE, 'name': 'Second'})
+        self.settings(videoSettings={'preview': {'vsync': False, 'fps': 144}}, graphicsBackend='d3dmetal')
+        write(self.games / 'minecraftpe/options.txt', 'gfx_vsync:1\ngfx_max_framerate:60\nother\ngfx_max_framerate_advanced:75\n')
+        answer = self.same('status')
+        self.assertEqual([build['version'] for build in answer['installed']], ['1.26.80.25', '1.21.95.0', '1.26.70.3'])
+        self.assertEqual(answer['graphics']['fps'], 60)
+        self.assertEqual(answer['graphicsByEdition']['preview']['fps'], 144)
+        self.assertEqual(answer['contentPath'], str(self.games))
+        self.same('--profile', PROFILE, 'status')
+        # what a damaged manifest means is Python's to say
+        write(beta / 'appxmanifest.xml', '<Package>')
+        self.assertEqual(self.blood('status').returncode, 3)
+        self.assertEqual(len(json.loads(self.blood('status', only='').stdout)['installed']), 2)
+
+    def test_status_settings(self):
+        self.python('status')
+        keys = ('fexRayTracing', 'fexDLSS', 'mullionRayTracing', 'mullionDLSS', 'gptkDLSS', 'gptk3RayTracing', 'gptk4RayTracing', 'highDPI')
+        cases = [{}, {'automaticDefaults': True}, {'automaticDefaults': False}, {key: True for key in keys}, {key: False for key in keys},
+                 {'fexMetalFXScale': '2', 'mullionMetalFXScale': '1.75', 'gptkMetalFXScale': 'off', 'fexMetalFXSharpness': '25',
+                  'gptkMetalFXSharpness': '50', 'mullionMetalFXSharpness': '0', 'fexDLSSQuality': 'balanced', 'gptkDLSSQuality': 'unknown',
+                  'metal3Fallback': False, 'xboxPresence': False, 'xboxAchievements': True, 'treatmentCacheWorkaround': {'preview': True, 'release': False}},
+                 *({'graphicsBackend': name, 'automaticDefaults': True} for name in
+                   ('d3dmetal', 'd3dmetal-gptk3', 'dxmt', 'dxvk', 'fex-mullion', 'fex-vkd3d', 'intel-dxvk')),
+                 {'graphicsBackend': 'dxmt', 'fexGraphicsBackend': 'fex-d3dmetal'}]
+        for case in cases:
+            for engine in ('mcsoda-x64', 'metalsharp-fex'):
+                with self.subTest(case=case, engine=engine):
+                    self.settings(**case)
+                    self.same('--runtime', engine, 'status')
+        for case in ({'highDPI': 1}, {'graphicsBackend': 'other'}, {'fexMetalFXScale': '3'}, {'videoSettings': {'release': {'vsync': 1, 'fps': 0}}}):
+            with self.subTest(refused=case):
+                self.settings(**case)
+                expected, actual = self.python('status'), self.blood('status', only='')
+                self.assertEqual((actual.returncode, actual.stderr), (1, expected.stderr))
+
+    def test_status_renderers(self):
+        for packaged in (False, True):
+            with self.subTest(packaged=packaged):
+                shutil.rmtree(self.top / 'backend', ignore_errors=True)
+                shutil.rmtree(self.data / 'runtimes', ignore_errors=True)
+                self.use_backend(packaged)
+                self.assertFalse(any(row['available'] for row in self.same('status')['graphicsBackends']))
+                code = ('import sys; sys.path.insert(0, sys.argv[1])\nimport launcher_graphics as g\n'
+                        'for b in g.SELECTABLE_BACKENDS:\n    print("\\n".join(g.runtime_plan(b)["missing"]))')
+                for _ in range(3):   # some components are only looked for once others are there
+                    for path in self.run_with([sys.executable, '-B', '-c', code, self.root / 'scripts'], []).stdout.decode().splitlines():
+                        if path.startswith('/'):
+                            write(Path(path), '<plist><dict><key>CFBundleVersion</key><string>3.0</string></dict></plist>')
+                rows = {row['id']: row['available'] for row in self.same('status')['graphicsBackends']}
+                self.assertTrue(rows['dxmt'] and rows['fex-vkd3d'] and rows['fex-mullion'] and rows['d3dmetal-gptk3'])
+                next((self.root if packaged else self.root / 'artifacts').rglob('winemetal.so')).unlink()
+                self.same('status')
+
+    def test_status_other_editions(self):
+        self.use_backend()
+        write(self.root / 'artifacts/uwp-build/x86_64-windows/twinapi.appcore.dll')
+        write(self.data / 'launcher-settings.json', json.dumps({'runtimeCompatibilityRetry': True, 'uwpExperimental': True, 'iosExperimental': True}))
+        build = self.build('build-1', '1.20.1.0', edition='uwp')
+        write(build / '.blockintosh-uwp.json', json.dumps({'version': '1.20.1', 'packageVersion': '1.20.1.0'}))
+        for version in ('1.21.9', '1.21.10', '.hidden', '1.0'):
+            write(self.data / 'ios/ipas' / version / 'Minecraft.ipa')
+            write(self.data / 'ios/ipas' / version / 'receipt.json', json.dumps({'version': '1.1' if version == '1.0' else version}))
+        write(self.data / 'ios/homes/poc/game.pid', '99999999')
+        answer = self.same('status')
+        self.assertEqual([build['version'] for build in answer['installed']], ['1.20.1', '1.21.10', '1.21.9'])
+
+    def test_status_accounts_and_skin(self):
+        self.python('status')
+        helper = write(self.top / 'helper', '#!/bin/sh\necho \'{"saved": true, "available": true}\'\n')
+        helper.chmod(0o755)
+        self.env['BOM_CREDENTIAL_HELPER'] = str(helper)
+        write(self.data / 'accounts' / PROFILE / 'account.json', json.dumps({'linked': True, 'prepared': True, 'gamertag': 'Tést', 'xuid': '2533'}))
+        write(self.data / 'account-selection.json', json.dumps({'version': 1, 'accounts': [{'id': PROFILE, 'storeScope': PROFILE}],
+                                                               'selected': PROFILE, 'profiles': {}, 'removed': []}))
+        options = write(self.games / 'minecraftpe/options.txt', f'last_xuid:2533\ngame_skintypefull:{PROFILE.upper()}_steve\n')
+        pack = self.games / 'skin_packs/mine'
+        write(pack / 'manifest.json', json.dumps({'header': {'uuid': PROFILE, 'name': 'Skins'}}))
+        write(pack / 'skins.json', json.dumps({'skins': [{'localization_name': 'alex', 'texture': 'a.png'}, {'localization_name': 'steve', 'texture': './s.png'}]}))
+        write(pack / 's.png')
+        answer = self.same('status')
+        self.assertEqual((answer['skinPath'], answer['xbox']['gamertag'], answer['store']['saved']), (str(pack / 's.png'), 'Tést', True))
+        write(options, f'last_xuid:1\ngame_skintypefull:{PROFILE}_steve\n')
+        self.assertIsNone(self.same('status')['skinPath'])
+        write(self.data / 'account-selection.json', '{broken')
+        self.assertEqual(self.blood('status').returncode, 3)
+
+    def test_transition_list(self):
+        self.same('transition-list')
+        for name, value in (('a', {'reason': 'x', 'created': 5.25, 'files': {'f': '1'}}), ('b', {'created': 7}), ('c', {'reason': None}), ('d', '{')):
+            write(self.data / 'transition-backups' / name / 'manifest.json', value if isinstance(value, str) else json.dumps(value))
+        self.assertEqual([row['name'] for row in self.same('transition-list')], ['b', 'a', 'c'])
+
     def level(self, multiplayer, lan):
         flags = b'\x01\x0f\x00MultiplayerGame' + bytes([multiplayer]) + b'\x01\x0c\x00LANBroadcast' + bytes([lan])
         nested = b'\x0a\x01\x00n\x01\x0f\x00MultiplayerGame\x05\x00' + b'\x09\x01\x00l\x03\x02\x00\x00\x00' + bytes(8)
@@ -289,7 +426,7 @@ class BloodBackendTests(unittest.TestCase):
         self.assertEqual(self.same('content-status')['dungeonsRunning'], ['legends'])
 
     def test_other_commands_and_errors_are_pythons(self):
-        for arguments in (['transition-list'], ['cache-status', '--nonsense'], ['--profile', PROFILE, 'content-status'], []):
+        for arguments in (['dungeons-status'], ['cache-status', '--nonsense'], ['--profile', PROFILE, 'content-status'], []):
             with self.subTest(arguments=arguments):
                 expected, actual = self.python(*arguments), self.blood(*arguments, only='')
                 self.assertEqual((actual.returncode, actual.stdout, actual.stderr), (expected.returncode, expected.stdout, expected.stderr))

@@ -1,0 +1,118 @@
+/// status: everything the launcher shows when it refreshes. The account part is Python's answer
+/// (scripts/launcher_account_status.py): this backend never reads a saved sign-in or asks the Keychain.
+namespace blockintosh.status
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+priv fn optional(value: Option<str>) -> std.json.Value {
+    match value { .Some(found) => blockintosh.json.text(found), .None => std.json.Value.Null }
+}
+
+/// The folder of treatment cache backups when there is one (launcher_treatment_cache.backup_root).
+priv fn treatment_backups(p: blockintosh.places.Places, id: str) -> Option<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let path = "${p.data}/backups/treatment-cache/$id"
+    let at = path.clone()
+    while at != p.data {
+        if blockintosh.files.is_link(at) || (blockintosh.files.exists(at) && !blockintosh.files.is_dir(at)) { fail no("unusual treatment cache storage") }
+        at = blockintosh.files.parent_of(at)
+    }
+    if blockintosh.files.is_dir(path) { .Some(path) } else { .None }
+}
+
+/// Everything but the account part and the skin, which depends on it. Second, the installed builds.
+priv fn gather(p: blockintosh.places.Places, id: str, engine: str, prefix: str) -> (std.json.ObjectBuilder, Vec<std.json.Value>)
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Unix, blockintosh.session.User } fails { blockintosh.json.Handoff } {
+    let m = blockintosh.settings.machine(p)?
+    let s = blockintosh.settings.read(p, id, m)?
+    // Python moves this choice out of the profiles once per data folder (launcher_runtime_compat.enabled)
+    let app = "${p.data}/launcher-settings.json"
+    if blockintosh.files.is_link(app) { fail no("linked launcher settings") }
+    let shared = blockintosh.files.read_json(app)? ?? fail no("no launcher settings yet")
+    let retry = match blockintosh.json.get(shared, "runtimeCompatibilityRetry") {
+        .Some(.Bool { value }) => value
+        _ => fail no("the compatibility setting isn't saved yet")
+    }
+    let e = blockintosh.games.editions(p)?
+    let games = blockintosh.games.installed(p, e)?
+    let roots = blockintosh.shared.content_roots(p.data, prefix, .None)?
+    let saves = blockintosh.json.list(blockintosh.content.worlds(prefix, roots))
+    let session = blockintosh.session.snapshot(p.data, prefix, saves)?
+    let ios = e.ios && blockintosh.games.ios_running(p)
+    let release = blockintosh.options.graphics(p.data, prefix, "release", s)?
+    let editions = std.json.object()
+    editions.push("release", release)
+    editions.push("preview", blockintosh.options.graphics(p.data, prefix, "preview", s)?)
+    let logs = "${p.data}/logs/launches"
+    let unified = std.sys.Env.var("BOM_UNIFIED_AUTH") == .Some("1") || blockintosh.json.get(p.manifest, "unifiedAuth") is .Some(.Bool { value: true })
+    let xodus = if unified { "${p.root}/artifacts/unified-auth/blockintosh-core" } else { "${p.root}/upstream/xodus/target/release/xodus-cli" }
+    let profiles: Vec<std.json.Value> = []
+    for profile in blockintosh.profiles.inventory(p)?.profiles { profiles.push(blockintosh.profiles.as_json(profile)) }
+
+    let out = std.json.object()
+    out.push("installed", blockintosh.json.list([game.clone() for game in games]))
+    out.push("running", blockintosh.json.flag(ios || blockintosh.json.get(session, "running") is .Some(.Bool { value: true })))
+    out.push("iosRunning", blockintosh.json.flag(ios))
+    out.push("dungeonsRunning", blockintosh.session.dungeons_running(p.data)?)
+    out.push("gameSession", session)
+    out.push("graphics", release)
+    out.push("graphicsByEdition", editions.finish())
+    out.push("graphicsBackend", blockintosh.json.text(blockintosh.settings.backend(p, s, engine)?))
+    out.push("intelBuild", blockintosh.json.flag(false))
+    out.push("launchLogsPath", if blockintosh.files.is_dir(logs) { blockintosh.json.text(logs) } else { std.json.Value.Null })
+    out.push("highDPI", blockintosh.json.flag(s.flag("highDPI", false)?))
+    out.push("metal3Fallback", blockintosh.json.flag(s.flag("metal3Fallback", m.macos >= 27)?))
+    out.push("fexMetalFXScale", blockintosh.json.text(s.scale("fexMetalFXScale")?))
+    out.push("fexRayTracing", blockintosh.json.flag(s.new_flag("fexRayTracing", false)?))
+    out.push("uwpAvailable", blockintosh.json.flag(e.uwp_available))
+    out.push("uwpExperimental", blockintosh.json.flag(e.uwp))
+    out.push("uwpFEXAvailable", blockintosh.json.flag(e.uwp_fex))
+    out.push("fexDLSS", blockintosh.json.flag(s.new_flag("fexDLSS", false)?))
+    out.push("fexDLSSQuality", blockintosh.json.text(s.quality("fexDLSSQuality", "performance")?))
+    out.push("fexMetalFXSharpness", blockintosh.json.text(s.sharpness("fexMetalFXSharpness")?))
+    out.push("mullionMetalFXScale", blockintosh.json.text(s.scale("mullionMetalFXScale")?))
+    out.push("mullionRayTracing", blockintosh.json.flag(s.new_flag("mullionRayTracing", false)?))
+    out.push("mullionDLSS", blockintosh.json.flag(s.new_flag("mullionDLSS", false)?))
+    out.push("mullionDLSSQuality", blockintosh.json.text(s.quality("mullionDLSSQuality", "performance")?))
+    out.push("mullionMetalFXSharpness", blockintosh.json.text(s.sharpness("mullionMetalFXSharpness")?))
+    out.push("gptkDLSS", blockintosh.json.flag(s.new_flag("gptkDLSS", false)?))
+    out.push("gptkDLSSQuality", blockintosh.json.text(s.quality("gptkDLSSQuality", "quality")?))
+    out.push("gptkMetalFXScale", blockintosh.json.text(s.scale("gptkMetalFXScale")?))
+    out.push("gptkMetalFXSharpness", blockintosh.json.text(s.sharpness("gptkMetalFXSharpness")?))
+    out.push("gptk4RayTracing", blockintosh.json.flag(s.new_flag("gptk4RayTracing", false)?))
+    out.push("gptk3RayTracing", blockintosh.json.flag(s.new_flag("gptk3RayTracing", true)?))
+    out.push("treatmentCacheWorkaround", s.treatment()?)
+    out.push("treatmentCacheBackupsPath", optional(treatment_backups(p, id)?))
+    out.push("graphicsBackends", blockintosh.renderers.available(p, m)?)
+    out.push("runtimeCompatibilityRetry", blockintosh.json.flag(retry))
+    out.push("xboxPresence", blockintosh.json.flag(!(blockintosh.json.get(s.values, "xboxPresence") is .Some(.Bool { value: false }))))
+    out.push("xboxAchievements", blockintosh.json.flag(blockintosh.json.get(s.values, "xboxAchievements") is .Some(.Bool { value: true })))
+    out.push("prefix", blockintosh.json.text(prefix))
+    out.push("xodusAvailable", blockintosh.json.flag(blockintosh.files.is_file(xodus)))
+    out.push("profiles", blockintosh.json.list(move profiles))
+    out.push("removedProfiles", blockintosh.profiles.removed_json(p)?)
+    out.push("selectedProfile", blockintosh.json.text(id))
+    out.push("contentPath", optional(blockintosh.options.active_content(p.data, prefix)?))
+    out.push("worlds", saves)
+    out.push("worldActivity", blockintosh.content.activity(p.data, prefix, saves)?)
+    out.push("packs", blockintosh.json.list(blockintosh.content.packs(roots)?))
+    (out, games)
+}
+
+pub fn command(p: blockintosh.places.Places, id: str, engine: str, prefix: str, python: str) -> std.json.Value
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Unix, blockintosh.session.User } fails { blockintosh.json.Handoff } {
+    // Python starts first and answers while everything else is gathered here.
+    let asked = std.sys.spawn_io(std.sys.Command { args: ["-B", "${p.root}/scripts/launcher_account_status.py", id.clone()], timeout_ns: 120_000_000_000, ..std.sys.command(python) },
+        std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Capture, own_group: false, reset_sigpipe: false }) catch {
+        std.sys.IoError { .. } => fail no("the account helper can't start")
+    }
+    let gathered = try gather(p, id, engine, prefix)
+    let said = asked.close() catch { std.sys.IoError { .. } => fail no("the account helper failed") }
+    let (out, games) = gathered?
+    if !(said.status is .Code(0)) { fail no("the account helper failed") }
+    let account = blockintosh.json.parse(said.stdout)? ?? fail no("the account helper gave no answer")
+    let xbox = blockintosh.json.get(account, "xbox") ?? std.json.Value.Null
+    out.push("skinPath", optional(blockintosh.options.selected_skin(p.data, prefix, blockintosh.json.get_text(xbox, "xuid"), games)?))
+    let .Object { keys, values } = account else { fail no("the account helper gave no answer") }
+    for i in 0..keys.len() { out.push(keys[i], values[i].clone()) }
+    out.finish()
+}
