@@ -15,6 +15,7 @@ use xodus::models::live::ExchangeUserTokenOutcome;
 use xodus::models::secrets::Token;
 use xodus::models::soap;
 use xodus::tokens::TokenManager;
+use xodus::tokens::device::DeviceSessionError;
 
 fn valid_product(id: &str) -> bool {
     id.len() == 12 && id.chars().all(|c| c.is_ascii_alphanumeric())
@@ -27,22 +28,23 @@ async fn token(
     products: Vec<String>,
     custom: String,
 ) -> Result<String, String> {
-    let Token::Legacy(device) = tokens.get_device_sts_token().map_err(|_| "not logged in: no device session")? else {
-        return Err("unsupported device token".into());
-    };
     let user = tokens.get_user().map_err(|_| "not logged in: no Microsoft account")?;
     let Token::Legacy(legacy) = tokens.get_user_sts_token().map_err(|_| "not logged in: no account session")? else {
         return Err("unsupported user token".into());
     };
-    let device_token = xodus::api::live::exchange_device_token(
+    let (device, device_token) = xodus::tokens::device::exchange_device_token(
         client,
-        device.clone(),
-        "{d6d5a677-0872-4ab0-9442-bb792fce85c5}".to_string(),
-        "www.microsoft.com".to_owned(),
+        tokens,
+        "{d6d5a677-0872-4ab0-9442-bb792fce85c5}",
+        "www.microsoft.com",
         Some(soap::PolicyReference::mbi_ssl()),
     )
     .await
-    .map_err(|_| "the Microsoft device ticket was refused")?;
+    .map_err(|err| match err {
+        DeviceSessionError::Missing(_) => "not logged in: no device session",
+        DeviceSessionError::Unsupported => "unsupported device token",
+        DeviceSessionError::Exchange(_) | DeviceSessionError::Renewal(_) => "the Microsoft device ticket was refused",
+    })?;
     let user_token = xodus::api::live::exchange_user_token(
         client,
         legacy,
