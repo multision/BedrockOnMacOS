@@ -194,7 +194,10 @@ def runtime_plan_apple_silicon(backend, root=None, *, d3d11_only=False, metal4=F
                      gptk / 'external/D3DMetal.framework/Versions/A/D3DMetal']
         missing = [str(path) for path in required if not path.is_file()]
         metal3 = not metal4 and (default_metal3_fallback() if metal3_fallback is None else metal3_fallback)
+        # The game's x86_64 code runs in Apple's CrossArchitecture, which comes with this D3DMetal, in place of FEX.
+        # Wine goes back to FEX by itself where it can't be loaded.
         environment = {'GRAPHICS_BACKEND': 'd3dmetal', 'D3DMETAL_RUNTIME_DIR': str(gptk), 'WINEDEBUG': '-all',
+                       'METALSHARP_CROSSARCHITECTURE': '1',
                        **gptk4_environment(metal3, metal4, metal3_fallback, dxr)}
         return {'id': backend, 'available': not missing, 'experimental': True,
                 'description': 'FEX · D3DMetal · GPTK 4 beta 4 · D3D11/12' + (' · Metal 3 compatibility' if metal3 else ''),
@@ -389,7 +392,8 @@ def apply_environment(backend, env, root=None, *, d3d11_only=False, metal4=False
                 'BOM_VKD3D_ALLOW_NO_TRANSFORM_FEEDBACK', 'BOM_EXPERIMENTAL_VKD3D_RUNTIME',
                 'BOM_METAL_COMPATIBILITY_LIBRARY', 'BOM_EXPERIMENTAL_GPTK2_RUNTIME', 'BOM_METALFX_TRACE', 'BOM_METALFX_PRIVATE_OUTPUT',
                 'D3DM_MTL4', 'D3DM_ENABLE_METALFX', 'D3DM_SUPPORT_DXR', 'D3DM_VENDOR_ID', 'D3DM_DEVICE_ID',
-                'BOM_PROBE_METALFX', 'BOM_PROBE_NVIDIA_IDENTITY', 'BLOCKINTOSH_MOLTENVK'):
+                'BOM_PROBE_METALFX', 'BOM_PROBE_NVIDIA_IDENTITY', 'BLOCKINTOSH_MOLTENVK',
+                'METALSHARP_CROSSARCHITECTURE'):
         env.pop(key, None)
     env.update(plan['environment'])
     env['WINEDLLPATH'] = ':'.join(plan['components'])

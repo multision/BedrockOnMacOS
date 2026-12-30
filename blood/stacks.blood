@@ -53,7 +53,9 @@ pub fn plan(p: blockintosh.places.Places, macos: i64, c: Choice) -> Plan needs {
             let gptk = "$fex/$share/d3dmetal-gptk4-beta4"
             require(blockintosh.renderers.all_files("$gptk/wine", ["aarch64-windows/d3d11.dll", "aarch64-windows/d3d12.dll", "aarch64-windows/d3d12core.dll", "aarch64-windows/dxgi.dll", "aarch64-unix/d3d12.so"])
                 && blockintosh.renderers.all_files("$gptk/external", ["libd3dshared.dylib", "D3DMetal.framework/Versions/A/D3DMetal"]))?
-            let environment: Vec<(str, str)> = [("GRAPHICS_BACKEND", "d3dmetal"), ("D3DMETAL_RUNTIME_DIR", gptk.clone()), ("WINEDEBUG", "-all")]
+            let environment: Vec<(str, str)> = [("GRAPHICS_BACKEND", "d3dmetal"), ("D3DMETAL_RUNTIME_DIR", gptk.clone()), ("WINEDEBUG", "-all"),
+                // Apple's x86_64 emulator, which comes with this D3DMetal, in place of FEX
+                ("METALSHARP_CROSSARCHITECTURE", "1")]
             for rule in gptk4_rules(c, newest, metal3) { environment.push(rule.clone()) }
             Plan { description: "FEX · D3DMetal · GPTK 4 beta 4 · D3D11/12$suffix", components: [], environment, overrides: ["d3d11,d3d12,d3d12core,dxgi=b"] }
         }
@@ -113,7 +115,7 @@ priv fn inherited() -> Vec<str> {
      "MVK_ENABLE_EXPERIMENTAL_RAY_TRACING", "MVK_CONFIG_ENABLE_EXPERIMENTAL_RAY_TRACING", "MVK_CONFIG_DEFERRED_PIPELINES", "MVK_CONFIG_PARALLEL_STAGE_COMPILE",
      "BOM_VKD3D_ALLOW_NO_TRANSFORM_FEEDBACK", "BOM_EXPERIMENTAL_VKD3D_RUNTIME", "BOM_METAL_COMPATIBILITY_LIBRARY", "BOM_EXPERIMENTAL_GPTK2_RUNTIME", "BOM_METALFX_TRACE",
      "BOM_METALFX_PRIVATE_OUTPUT", "D3DM_MTL4", "D3DM_ENABLE_METALFX", "D3DM_SUPPORT_DXR", "D3DM_VENDOR_ID", "D3DM_DEVICE_ID", "BOM_PROBE_METALFX", "BOM_PROBE_NVIDIA_IDENTITY",
-     "BLOCKINTOSH_MOLTENVK", "MULLION_D3D12_METAL4", "METALSHARP_METAL_VERSION"]
+     "BLOCKINTOSH_MOLTENVK", "MULLION_D3D12_METAL4", "METALSHARP_METAL_VERSION", "METALSHARP_CROSSARCHITECTURE"]
 }
 
 /// Put the renderer's environment in place of any other's. The caller joins its DLL rules with its own.
