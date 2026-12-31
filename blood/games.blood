@@ -1,0 +1,165 @@
+/// Installed Minecraft builds (installed_games in scripts/launcher_service.py): the GDK builds, the Windows 10 Edition
+/// ones (launcher_uwp.py) and the iOS edition's kept copies (launcher_ios.py).
+namespace blockintosh.games
+
+/// What the launcher-wide settings and this build turn on.
+pub struct Editions {
+    uwp_available: bool
+    uwp: bool
+    uwp_fex: bool
+    ios: bool
+}
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+pub fn editions(p: blockintosh.places.Places) -> Editions needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
+    let settings = blockintosh.files.read_json("${p.data}/launcher-settings.json")? ?? std.json.Value.Null
+    let overlay = "${p.root}/artifacts/uwp-build"
+    let uwp_fex = blockintosh.files.is_file("$overlay/aarch64-windows/twinapi.appcore.dll") && blockintosh.files.is_file("$overlay/overlay-aarch64.json")
+    let uwp_available = uwp_fex || blockintosh.files.is_file("$overlay/x86_64-windows/twinapi.appcore.dll")
+    let uwp = std.sys.Env.var("BOM_UWP_PROTOTYPE") == .Some("1")
+    if !uwp && uwp_available {
+        uwp = match blockintosh.json.get(settings, "uwpExperimental") {
+            .Some(.Bool { value }) => value
+            _ => p.packaged && blockintosh.json.get(p.manifest, "uwpPrototype") is .Some(.Bool { value: true })
+        }
+    }
+    let ios = std.sys.Env.var("BOM_IOS_EDITION") == .Some("1") || blockintosh.json.get(settings, "iosExperimental") is .Some(.Bool { value: true })
+    Editions { uwp_available, uwp, uwp_fex, ios }
+}
+
+priv fn digits(s: str) -> Option<u64> {
+    if s.is_empty() || s.len() > 18 { return .None }
+    for i in 0..s.len() { if s.byte(i) < '0' || s.byte(i) > '9' { return .None } }
+    .Some(std.num.parse_u64(s) catch { _ => return .None })
+}
+
+/// The game's version from its Windows package version (launcher_versions.game_version).
+pub fn version_of(package: str) -> str {
+    let parts = package.split(".")
+    if parts.len() != 4 { return package.clone() }
+    let major = digits(parts[0]) ?? return package.clone()
+    let minor = digits(parts[1]) ?? return package.clone()
+    let packed = digits(parts[2]) ?? return package.clone()
+    let trailing = digits(parts[3]) ?? return package.clone()
+    if trailing != 0 || packed < 100 { return package.clone() }
+    "$major.$minor.${packed / 100}.${packed % 100}"
+}
+
+priv fn manifest(folder: str, first: str, second: str) -> Option<Vec<blockintosh.xml.Element>> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let path = "$folder/$first"
+    if !blockintosh.files.is_file(path) { path = "$folder/$second" }
+    if !blockintosh.files.is_file(path) { return .None }
+    .Some(blockintosh.xml.elements(blockintosh.files.read_text(path) ?? fail no("an unreadable package manifest"))?)
+}
+
+priv fn uwp_record(folder: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let marker = blockintosh.files.read_json("$folder/.blockintosh-uwp.json")? ?? return .None
+    if !blockintosh.json.is_object(marker) { fail no("an unusual Windows 10 Edition marker") }
+    let names: Vec<str> = []
+    if manifest(folder, "AppxManifest.xml", "appxmanifest.xml")? is .Some(found) {
+        for element in found {
+            if element.name == "Application" && element.depth > 0 { names.push(element.attribute("Executable") ?? "") }
+        }
+    }
+    names.push("Minecraft.Windows.exe")
+    for name in names {
+        if name.is_empty() || name.contains("/") || name.starts_with(".") || !std.text.ascii_lower_str(name).ends_with(".exe") { continue }
+        if !blockintosh.files.is_file("$folder/$name") { continue }
+        let version = blockintosh.json.get(marker, "version") ?? return .None
+        let package = blockintosh.json.get(marker, "packageVersion") ?? return .None
+        let out = std.json.object()
+        out.push("path", blockintosh.json.text(folder))
+        out.push("version", version)
+        out.push("packageVersion", package)
+        out.push("edition", blockintosh.json.text("uwp"))
+        out.push("executable", blockintosh.json.text(name))
+        return .Some(out.finish())
+    }
+    .None
+}
+
+priv fn ios_record(p: blockintosh.places.Places, path: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let folder = blockintosh.files.resolve(path) catch { std.sys.IoError { .. } => return .None }
+    let kept = blockintosh.files.resolve("${p.data}/ios/ipas") catch { std.sys.IoError { .. } => return .None }
+    let name = blockintosh.files.name_of(folder)
+    if blockintosh.files.parent_of(folder) != kept || name.starts_with(".") { return .None }
+    if !blockintosh.files.is_file("$folder/Minecraft.ipa") || !blockintosh.files.is_file("$folder/receipt.json") { return .None }
+    let receipt = blockintosh.files.read_json("$folder/receipt.json")? ?? return .None
+    if !(blockintosh.json.get_text(receipt, "version") == .Some(name.clone())) { return .None }
+    let out = std.json.object()
+    out.push("path", blockintosh.json.text(folder))
+    out.push("version", blockintosh.json.text(name))
+    out.push("edition", blockintosh.json.text("ios"))
+    .Some(out.finish())
+}
+
+/// The build in a folder, or none.
+pub fn record(p: blockintosh.places.Places, e: Editions, folder: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if e.uwp { if uwp_record(folder)? is .Some(found) { return .Some(found) } }
+    if e.ios { if ios_record(p, folder)? is .Some(found) { return .Some(found) } }
+    let found = manifest(folder, "appxmanifest.xml", "AppxManifest.xml")? ?? return .None
+    for element in found {
+        if element.name != "Identity" || element.depth != 1 { continue }
+        if !blockintosh.files.is_file("$folder/Minecraft.Windows.exe") || !blockintosh.files.is_file("$folder/.xodus-streaming.msixvc") { return .None }
+        let package = element.attribute("Version") ?? return .None
+        let name = std.text.ascii_lower_str(element.attribute("Name") ?? "")
+        let out = std.json.object()
+        out.push("path", blockintosh.json.text(folder))
+        out.push("version", blockintosh.json.text(version_of(package)))
+        out.push("packageVersion", blockintosh.json.text(package))
+        out.push("edition", blockintosh.json.text(if name.contains("beta") { "preview" } else { "release" }))
+        return .Some(out.finish())
+    }
+    .None
+}
+
+priv fn version_numbers(v: std.json.Value) -> Vec<u64> fails { blockintosh.json.Handoff } {
+    let out: Vec<u64> = []
+    for part in (blockintosh.json.get_text(v, "version") ?? "").split(".") { out.push(digits(part) ?? fail no("an unusual iOS edition version")) }
+    out
+}
+
+priv fn newer(a: Vec<u64>, b: Vec<u64>) -> bool {
+    for i in 0..std.num.min(a.len(), b.len()) { if a[i] != b[i] { return a[i] > b[i] } }
+    a.len() > b.len()
+}
+
+/// Every installed build. Python lists the shared folders in the disk's own order; here they are sorted by name.
+pub fn installed(p: blockintosh.places.Places, e: Editions) -> Vec<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let out: Vec<std.json.Value> = []
+    if record(p, e, "${p.artifacts}/Minecraft")? is .Some(found) { out.push(found) }
+    let library = "${p.artifacts}/games"
+    for edition in blockintosh.files.names(library) {
+        for name in blockintosh.files.names("$library/$edition") {
+            if record(p, e, "$library/$edition/$name")? is .Some(found) { out.push(found) }
+        }
+    }
+    if e.ios {
+        let kept: Vec<(Vec<u64>, std.json.Value)> = []
+        for name in blockintosh.files.names("${p.data}/ios/ipas") {
+            let found = ios_record(p, "${p.data}/ios/ipas/$name")? ?? continue
+            let numbers = version_numbers(found)?
+            let at: u64 = 0
+            while at < kept.len() && !newer(numbers, kept[at].0) { at += 1 }
+            kept.insert(at, (numbers, found)) catch { NotFound { .. } => {} }
+        }
+        for (_, found) in kept { out.push(found.clone()) }
+    }
+    out
+}
+
+/// Whether the iOS edition's game runs (launcher_ios.game_pid).
+pub fn ios_running(p: blockintosh.places.Places) -> bool needs { std.sys.Fs, std.sys.Process } {
+    let raw = blockintosh.files.read_text("${p.data}/ios/homes/poc/game.pid") ?? return false
+    let pid = digits(blockintosh.text.strip(raw)) ?? return false
+    let result = blockintosh.session.output("/bin/ps", ["-o", "comm=", "-p", "$pid"], 5_000_000_000) ?? return false
+    result.stdout.contains("${p.data}/ios/apps")
+}
+
+test "a package version names the game's version" {
+    assert version_of("1.26.6005.0") == "1.26.60.5"
+    assert version_of("1.26.7003.0") == "1.26.70.3"
+    assert version_of("1.21.95.0") == "1.21.95.0"
+    assert version_of("1.21.9501.2") == "1.21.9501.2" && version_of("1.2") == "1.2"
+}

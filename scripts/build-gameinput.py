@@ -11,6 +11,10 @@ parser.add_argument("--engine", type=Path, default=engine_root(ENGINE_ID))
 args = parser.parse_args()
 engine = args.engine.expanduser().resolve()
 subprocess.run([sys.executable, str(ROOT / "scripts/prepare-sources.py"), "--gdk"], check=True)
+for tool in ("widl", "winebuild"):
+    path = engine / "bin" / tool
+    if not path.is_file():
+        raise SystemExit(f"Wine build tool is missing: {path}. Run scripts/prepare_source.sh to stage it.")
 source = ROOT / "upstream/WineGDK"
 work = ROOT / "artifacts/gameinput-build"
 work.mkdir(parents=True, exist_ok=True)

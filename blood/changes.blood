@@ -1,0 +1,328 @@
+/// The commands that change a setting or a profile. Each checks everything first and then writes once, so a case left
+/// to Python has changed nothing: Python then does the work, or says why it can't.
+namespace blockintosh.changes
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+pub struct Change { key: str, value: std.json.Value }
+
+pub fn flag(key: str, on: bool) -> Change { Change { key: key.clone(), value: blockintosh.json.flag(on) } }
+priv fn word(key: str, value: str) -> Change { Change { key: key.clone(), value: blockintosh.json.text(value) } }
+
+/// A saved value as Python writes it back: numbers in Python's form.
+pub fn normal(v: std.json.Value) -> std.json.Value fails { blockintosh.json.Handoff } {
+    match v {
+        .Number { .. } => std.json.Value.Number { value: std.json.Number { text: blockintosh.json.python_str(v)? } }
+        .List { items } => {
+            let out: Vec<std.json.Value> = []
+            for i in 0..items.len() { out.push(normal(items[i])?) }
+            blockintosh.json.list(move out)
+        }
+        .Object { .. } => merged(v, [])?
+        _ => v.clone()
+    }
+}
+
+/// `{**value, **changes}`: a changed key keeps its place, a new one goes last.
+pub fn merged(value: std.json.Value, changes: Vec<Change>) -> std.json.Value fails { blockintosh.json.Handoff } {
+    let names: Vec<str> = []
+    if value is .Object { keys, .. } { for i in 0..keys.len() { if !names.contains(keys[i]) { names.push(keys[i].clone()) } } }
+    for change in changes { if !names.contains(change.key) { names.push(change.key.clone()) } }
+    let out = std.json.object()
+    for name in names {
+        let chosen: Option<std.json.Value> = .None
+        for change in changes { if change.key == name { chosen = .Some(change.value.clone()) } }
+        out.push(name, chosen ?? normal(blockintosh.json.get(value, name) ?? std.json.Value.Null)?)
+    }
+    out.finish()
+}
+
+priv fn write(path: str, value: std.json.Value) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    blockintosh.files.write_json(path, value) catch { std.sys.IoError { .. } => fail no("a file that can't be written") }
+}
+
+/// launcher_graphics.save_settings: a profile's first settings file goes on following this Mac's automatic defaults.
+pub fn save(p: blockintosh.places.Places, id: str, s: blockintosh.settings.Settings, changes: Vec<Change>) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let path = blockintosh.settings.path_for(p, id)
+    let before = s.values.clone()
+    if !blockintosh.files.exists(path) { before = merged(before, [flag("automaticDefaults", true)])? }
+    write(path, merged(before, changes)?)?
+}
+
+/// Settings Arke's own defaults leave alone once the player has chosen one (launcher_arke_settings.customize).
+priv fn is_customization(command: str) -> bool {
+    command is "metal3-setting" | "fex-metalfx-setting" | "fex-dlss-quality" | "fex-feature-setting" | "gptk-metalfx-setting"
+        | "gptk-rtx-setting" | "gptk-dlss-setting"
+}
+
+priv fn lane_key(lane: str, setting: str) -> str { if lane == "mullion" { "mullion$setting" } else { "fex$setting" } }
+
+priv fn turned(on: bool) -> str { if on { "enabled" } else { "disabled" } }
+
+priv fn percent(amount: str) -> str { if amount == "auto" { "automatic" } else { "$amount%" } }
+
+/// The settings a command changes and what it says about them.
+priv fn plan(r: blockintosh.arguments.Request) -> (Vec<Change>, Vec<str>) fails { blockintosh.json.Handoff } {
+    let changes: Vec<Change> = []
+    let said: Vec<str> = []
+    let on = r.on("enabled")
+    let lane = r.option("lane") ?? "fex"
+    match r.command {
+        "display-setting" => {
+            changes.push(flag("highDPI", r.on("hidpi")))
+            said.push("HiDPI ${turned(r.on("hidpi"))} for this profile’s next launch.")
+        }
+        "metal3-setting" => {
+            changes.push(flag("metal3Fallback", on))
+            said.push("Metal 3 fallback ${turned(on)} for this profile’s next launch.")
+        }
+        "fex-metalfx-setting" => {
+            let runtime = if lane == "fex" { "FEX" } else { "Rosetta Mullion" }
+            if r.option("scale") is .Some(scale) {
+                changes.push(word(lane_key(lane, "MetalFXScale"), scale))
+                if scale != "off" { changes.push(flag(lane_key(lane, "DLSS"), false)) }
+                said.push("MetalFX scale saved for this profile: $scale. Applies on the next $runtime launch.")
+            }
+            if r.option("sharpness") is .Some(amount) {
+                changes.push(word(lane_key(lane, "MetalFXSharpness"), amount))
+                said.push("MetalFX sharpening saved for this profile: ${percent(amount)}. Applies on the next $runtime launch.")
+            }
+        }
+        "fex-dlss-quality" => {
+            let quality = r.option("quality") ?? ""
+            changes.push(word(if lane == "gptk" { "gptkDLSSQuality" } else { lane_key(lane, "DLSSQuality") }, quality))
+            let runtime = match lane { "fex" => "FEX", "mullion" => "Rosetta Mullion", _ => "GPTK" }
+            said.push("DLSS quality saved for this profile: $quality. Applies on the next $runtime launch.")
+        }
+        "fex-feature-setting" => {
+            let dlss = r.option("feature") == .Some("dlss")
+            changes.push(flag(lane_key(lane, if dlss { "DLSS" } else { "RayTracing" }), on))
+            if dlss && on { changes.push(word(lane_key(lane, "MetalFXScale"), "off")) }
+            said.push("${if lane == "fex" { "FEX" } else { "Mullion" }} ${if dlss { "DLSS" } else { "RTX" }} saved for this profile. Applies on the next launch.")
+        }
+        "gptk-metalfx-setting" => {
+            if r.option("scale") is .Some(scale) {
+                changes.push(word("gptkMetalFXScale", scale))
+                if scale != "off" { changes.push(flag("gptkDLSS", false)) }
+                said.push("GPTK MetalFX scale saved for this profile: $scale. Applies on the next launch.")
+            }
+            if r.option("sharpness") is .Some(amount) {
+                changes.push(word("gptkMetalFXSharpness", amount))
+                said.push("GPTK MetalFX sharpening saved for this profile: ${percent(amount)}. Applies on the next launch.")
+            }
+        }
+        "gptk-rtx-setting" => {
+            let third = r.option("backend") == .Some("d3dmetal-gptk3")
+            changes.push(flag(if third { "gptk3RayTracing" } else { "gptk4RayTracing" }, on))
+            said.push("${if third { "GPTK 3" } else { "GPTK 4" }} ray tracing ${turned(on)} for this profile’s next launch.")
+        }
+        "gptk-dlss-setting" => {
+            changes.push(flag("gptkDLSS", on))
+            if on { changes.push(word("gptkMetalFXScale", "off")) }
+            said.push("GPTK DLSS via MetalFX ${turned(on)} for this profile’s next launch.")
+        }
+        _ => fail no("not a setting")
+    }
+    if changes.is_empty() { fail no("no setting was named") }
+    if is_customization(r.command) { changes.push(flag("arkeSettingsCustomized", true)) }
+    (changes, said)
+}
+
+priv fn treatment(p: blockintosh.places.Places, r: blockintosh.arguments.Request, s: blockintosh.settings.Settings) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let edition = r.option("edition") ?? ""
+    let value = merged(s.treatment()?, [flag(edition, r.on("enabled"))])?
+    save(p, r.profile, s, [Change { key: "treatmentCacheWorkaround", value }])?
+    "Treatment cache workaround ${turned(r.on("enabled"))} for this profile’s $edition launches."
+}
+
+/// presence-setting and achievements-setting, which also give an older settings file its renderer.
+priv fn online(p: blockintosh.places.Places, r: blockintosh.arguments.Request, s: blockintosh.settings.Settings) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let changes: Vec<Change> = []
+    if blockintosh.json.get(s.values, "graphicsBackend") is .None { changes.push(word("graphicsBackend", "d3dmetal")) }
+    let on = r.on("enabled")
+    let presence = r.command == "presence-setting"
+    changes.push(flag(if presence { "xboxPresence" } else { "xboxAchievements" }, on))
+    write(blockintosh.settings.path_for(p, r.profile), merged(s.values, changes)?)?
+    if presence { "Xbox presence ${turned(on)} for this profile." } else { "Xbox achievements ${if on { "turned on" } else { "turned off" }} for this profile." }
+}
+
+priv fn compatibility_locked(p: blockintosh.places.Places, on: bool) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let path = "${p.data}/launcher-settings.json"
+    if blockintosh.files.is_link(path) { fail no("linked launcher settings") }
+    let before = std.json.object().finish()
+    if blockintosh.files.follow(path) is .Some(info) {
+        if info.len > 16_384 { fail no("launcher settings that aren't a small file") }
+        before = blockintosh.files.read_json(path)? ?? fail no("unreadable launcher settings")
+    }
+    let known = blockintosh.json.get(before, "runtimeCompatibilityRetry")
+    if !blockintosh.json.is_object(before) || (known is .Some(_) && !(known is .Some(.Bool { .. }))) { fail no("damaged launcher settings") }
+    write(path, merged(before, [flag("runtimeCompatibilityRetry", on)])?)?
+}
+
+/// Gaming Services compatibility, one choice for every profile (launcher_runtime_compat.save).
+priv fn compatibility(p: blockintosh.places.Places, on: bool) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let lock = std.sys.Fs.open_mode_os(std.path.OsPath.from_str("${p.data}/.runtime-compatibility.lock"), .ReadWriteCreateNoFollow, 0x180) catch {
+        std.sys.IoError { .. } => fail no("the settings lock can't be opened")
+    }
+    defer blockintosh.files.close_quiet(move lock)
+    std.sys.Fs.lock(lock, .Exclusive) catch { std.sys.IoError { .. } => fail no("the settings lock can't be taken") }
+    compatibility_locked(p, on)?
+    "Gaming Services compatibility retry ${turned(on)} for all profiles and both editions."
+}
+
+priv fn uwp(p: blockintosh.places.Places, on: bool) -> str needs { std.sys.Fs, std.sys.Env } fails { blockintosh.json.Handoff } {
+    if on && !blockintosh.games.editions(p)?.uwp_available { fail no("this build has no Windows 10 Edition components") }
+    let path = "${p.data}/launcher-settings.json"
+    let before = blockintosh.files.read_json(path)? ?? std.json.object().finish()
+    if !blockintosh.json.is_object(before) { before = std.json.object().finish() }
+    write(path, merged(before, [flag("uwpExperimental", on)])?)?
+    if on { "Windows 10 Edition (UWP) builds are on: choose WIN 10 under Install a build." }
+    else { "Windows 10 Edition (UWP) builds are off. Installed Windows 10 Edition builds and their saves are kept." }
+}
+
+priv fn renderer(p: blockintosh.places.Places, r: blockintosh.arguments.Request, s: blockintosh.settings.Settings) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let backend = r.option("backend") ?? ""
+    // The FEX renderers need the runtime itself verified, which is Python's.
+    if r.engine == "metalsharp-fex" { fail no("a FEX renderer") }
+    let ready = false
+    if blockintosh.renderers.available(p, s.machine)? is .List { items } {
+        for i in 0..items.len() {
+            if blockintosh.json.get_text(items[i], "id") == .Some(backend.clone()) && blockintosh.json.get(items[i], "available") is .Some(.Bool { value: true }) { ready = true }
+        }
+    }
+    if !ready || !blockintosh.settings.plays_on(p, s.machine, backend)? { fail no("a renderer that isn't ready") }
+    let changes: Vec<Change> = [word("graphicsBackend", backend)]
+    if blockintosh.json.get_text(s.values, "graphicsBackend") is .Some(old) {
+        if old is "fex-vkd3d" | "fex-mullion" | "fex-d3dmetal" && blockintosh.json.get(s.values, "fexGraphicsBackend") is .None { changes.push(word("fexGraphicsBackend", old)) }
+    }
+    save(p, r.profile, s, changes)?
+    "Graphics backend saved for this profile: $backend"
+}
+
+/// An object without one of its keys.
+pub fn without(value: std.json.Value, key: str) -> std.json.Value fails { blockintosh.json.Handoff } {
+    let out = std.json.object()
+    if merged(value, [])? is .Object { keys, .. } {
+        for i in 0..keys.len() { if keys[i] != key { out.push(keys[i], normal(blockintosh.json.get(value, keys[i]) ?? std.json.Value.Null)?) } }
+    }
+    out.finish()
+}
+
+/// `uuid.uuid4().hex`
+pub fn random_hex() -> str needs { std.sys.Random } fails { blockintosh.json.Handoff } { new_id()?.replace("-", "") }
+
+/// A random (version 4) UUID.
+pub fn new_id() -> str needs { std.sys.Random } fails { blockintosh.json.Handoff } {
+    let bytes = std.sys.Random.bytes(16) catch { std.os.Errno { .. } => fail no("no random numbers") }
+    bytes[6] = (bytes[6] & 15) | 64
+    bytes[8] = (bytes[8] & 63) | 128
+    let hex = std.enc.hex_str(bytes)
+    "${hex[0..8]}-${hex[8..12]}-${hex[12..16]}-${hex[16..20]}-${hex[20..32]}"
+}
+
+priv fn write_identity(folder: str, id: str, name: str) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let out = std.json.object()
+    out.push("id", blockintosh.json.text(id))
+    out.push("name", blockintosh.json.text(name))
+    write("$folder/profile.json", out.finish())?
+}
+
+priv fn create(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs, std.sys.Random } fails { blockintosh.json.Handoff } {
+    let name = blockintosh.profiles.clean_name(r.option("name") ?? "") ?? fail no("an invalid profile name")
+    let id = new_id()?
+    let folder = "${p.data}/profiles/$id"
+    blockintosh.files.make_private_dir(folder) catch { std.sys.IoError { .. } => fail no("the profile folder can't be made") }
+    write_identity(folder, id, name)?
+    blockintosh.json.dumps(blockintosh.profiles.as_json(blockintosh.profiles.record(p, id, name)), false)
+}
+
+priv fn rename(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if r.profile == "default" { fail no("Default can't be renamed") }
+    let name = blockintosh.profiles.clean_name(r.option("name") ?? "") ?? fail no("an invalid profile name")
+    write_identity("${p.data}/profiles/${r.profile}", r.profile, name)?
+    blockintosh.json.dumps(blockintosh.profiles.as_json(blockintosh.profiles.record(p, r.profile, name)), false)
+}
+
+/// Put a removed profile back.
+priv fn recover(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let id = r.option("id") ?? ""
+    let name = ""
+    for (known, called) in blockintosh.profiles.removed(p)? { if known == id { name = called.clone() } }
+    let parent = "${p.data}/profiles"
+    if name.is_empty() || blockintosh.files.is_link(parent) || blockintosh.files.itself("$parent/$id") is .Some(_) { fail no("a profile that can't be recovered") }
+    for engine in blockintosh.places.engines() {
+        // a prefix under the former engine name is moved when the profile is next read, which is Python's
+        if engine.0 == blockintosh.places.LEGACY_ENGINE && blockintosh.files.is_dir("${p.data}/removed-profiles/$id/prefixes/${engine.0}") { fail no("a prefix under the former engine name") }
+    }
+    blockintosh.files.make_private_dir(parent) catch { std.sys.IoError { .. } => fail no("the profiles folder can't be made") }
+    std.sys.Fs.rename("${p.data}/removed-profiles/$id", "$parent/$id") catch { std.sys.IoError { .. } => fail no("the profile can't be moved") }
+    blockintosh.json.dumps(blockintosh.profiles.as_json(blockintosh.profiles.record(p, id, name)), false)
+}
+
+priv fn change(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> str
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Random, std.os.Libc } fails { blockintosh.json.Handoff } {
+    if r.command == "profile-create" { return create(p, r)? }
+    if r.command == "profile-recover" { return recover(p, r)? }
+    if r.command == "profile-delete" { return blockintosh.lifecycle.delete(p, r)? }
+    let prefix = blockintosh.profiles.prefix_of(p, r)?
+    match r.command {
+        "profile-rename" => return rename(p, r)?
+        "profile-remove" => return blockintosh.lifecycle.remove(p, r.profile)?
+        "delete-build" => return blockintosh.lifecycle.delete_build(p, r)?
+        "dungeons-mods-remove" => return blockintosh.dungeonmods.remove(p, r)?
+        "runtime-compatibility" | "preview-compatibility" => return compatibility(p, r.on("enabled"))?
+        "uwp-setting" => return uwp(p, r.on("enabled"))?
+        "enhancement-enable" | "enhancement-mod-remove" | "enhancement-dll-remove" | "enhancement-dll-setting" | "enhancement-dll-add" | "enhancement-remove" => return blockintosh.enhancements.change(p, r, prefix)?
+        "arke-prepare" | "arke-detected" | "arke-settings-ack" | "arke-settings-warning" => return blockintosh.arke.command(p, r, prefix)?
+        "remove-pack" => return blockintosh.removal.remove_pack(p, r, prefix)?
+        "clear-treatment-cache" => return blockintosh.removal.clear_treatment(p, r, prefix)?
+        "cache-clear" => {
+            if !blockintosh.session.dungeons_playing()?.is_empty() { fail no("another Minecraft game is running") }
+            return blockintosh.removal.clear_cache(p, r.option("kind") ?? "")?
+        }
+        _ => {}
+    }
+    let s = blockintosh.settings.read(p, r.profile, blockintosh.settings.machine(p)?)?
+    match r.command {
+        "treatment-cache-setting" => treatment(p, r, s)?
+        "presence-setting" | "achievements-setting" => online(p, r, s)?
+        "graphics-backend" => renderer(p, r, s)?
+        "graphics" => blockintosh.pacing.command(p, r, s, prefix)?
+        _ => {
+            let (changes, said) = plan(r)?
+            save(p, r.profile, s, changes)?
+            std.text.join(said, "\n")
+        }
+    }
+}
+
+/// Save a profile's frame pacing beside its other settings (launcher_video.save).
+pub fn save_pacing(p: blockintosh.places.Places, id: str, s: blockintosh.settings.Settings, edition: str, vsync: bool, fps: i64) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let chosen = std.json.object()
+    chosen.push("vsync", blockintosh.json.flag(vsync))
+    chosen.push("fps", blockintosh.json.int(fps))
+    let all = merged(blockintosh.json.get(s.values, "videoSettings") ?? std.json.object().finish(), [Change { key: edition.clone(), value: chosen.finish() }])?
+    save(p, id, s, [Change { key: "videoSettings", value: all }])?
+}
+
+/// Whether Minecraft runs. When that can't be told, Python says so.
+pub fn game_running() -> bool needs { std.sys.Process } fails { blockintosh.json.Handoff } {
+    let result = blockintosh.session.output("/usr/bin/pgrep", ["-f", "/BedrockOnMacOS/Minecraft\\.Windows\\.exe"], 10_000_000_000) ?? fail no("the game's processes can't be listed")
+    match result.status { .Code(0) => true, .Code(1) => false, _ => fail no("the game's processes can't be listed") }
+}
+
+/// Run a command that changes something, under the lock every such command of either backend takes.
+pub fn command(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> str
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Random, std.os.Libc } fails { blockintosh.json.Handoff } {
+    blockintosh.files.make_private_dir(p.data) catch { std.sys.IoError { .. } => fail no("the data folder can't be made") }
+    let lock = std.sys.Fs.open("${p.data}/operation.lock", .Append) catch { std.sys.IoError { .. } => fail no("the operation lock can't be opened") }
+    defer blockintosh.files.close_quiet(move lock)
+    std.sys.Fs.lock(lock, .ExclusiveNonBlocking) catch { std.sys.IoError { .. } => fail no("another operation is running") }
+    if game_running()? { fail no("Minecraft is running") }
+    change(p, r)?
+}
+
+test "a changed key keeps its place and a new one goes last" {
+    let before = blockintosh.json.parse("{\"a\": 1.50, \"b\": true, \"a\": 2.50}")? ?? std.json.Value.Null
+    assert blockintosh.json.dumps(merged(before, [flag("b", false), flag("c", true)])?, false) == "{\"a\": 2.5, \"b\": false, \"c\": true}"
+}

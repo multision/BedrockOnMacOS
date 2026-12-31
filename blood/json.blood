@@ -1,0 +1,224 @@
+/// JSON as Python's `json` module reads and writes it, so both backends can share files and output.
+namespace blockintosh.json
+
+/// This backend can't give the answer Python would: the Python service runs the command instead.
+pub struct Handoff { why: str }
+
+/// Python's `json.loads`, `.None` where it raises ValueError.
+pub fn parse(text: str) -> Option<std.json.Value> fails { Handoff } {
+    let value = std.json.decode<std.json.Value>(text) catch {
+        std.json.Bad { .. } => {
+            // Python accepts these and Blood doesn't
+            if text.contains("NaN") || text.contains("Infinity") { fail Handoff { why: "JSON has a non-finite number" } }
+            return .None
+        }
+    }
+    // Python writes an emoji as a pair of escaped surrogates. It can also keep half a pair, which a `str` here can't.
+    if text.contains("\\ud") || text.contains("\\uD") {
+        let _ = std.json.Doc.parse_with(text, std.json.ParseOptions { surrogates: .Reject }) catch {
+            std.json.Bad { .. } => fail Handoff { why: "JSON has half a surrogate pair" }
+        }
+    }
+    .Some(value)
+}
+
+/// `parse` for a file's bytes; text that isn't UTF-8 is invalid.
+pub fn parse_bytes(raw: Vec<u8>) -> Option<std.json.Value> fails { Handoff } {
+    let text = std.text.from_utf8_slice(raw) catch { std.Malformed { .. } => return .None }
+    parse(text)?
+}
+
+/// The value of `key` in an object. Python keeps the last of a repeated key.
+pub fn get(v: std.json.Value, key: str) -> Option<std.json.Value> {
+    match v {
+        .Object { keys, values } => {
+            let i = keys.len()
+            while i > 0 {
+                i -= 1
+                if keys[i] == key { return .Some(values[i].clone()) }
+            }
+            .None
+        }
+        _ => .None
+    }
+}
+
+pub fn text_of(v: std.json.Value) -> Option<str> {
+    match v {
+        .Str { value } => .Some(value.clone())
+        _ => .None
+    }
+}
+
+/// The string at `key`, if there is one.
+pub fn get_text(v: std.json.Value, key: str) -> Option<str> {
+    match get(v, key) {
+        .Some(found) => text_of(found)
+        .None => .None
+    }
+}
+
+/// The number at `key`, whether it was written as an integer or a float.
+pub fn get_number(v: std.json.Value, key: str) -> Option<f64> {
+    match get(v, key) {
+        .Some(.Number { value }) => .Some(std.num.parse_f64(value.text) catch { _ => return .None })
+        _ => .None
+    }
+}
+
+pub fn is_object(v: std.json.Value) -> bool { v is .Object { .. } }
+
+/// Whether a number's text is one Python reads as an int.
+pub fn is_int(text: str) -> bool { !text.contains(".") && !text.contains("e") && !text.contains("E") }
+
+/// The int at `key`; a float is not one.
+pub fn get_int(v: std.json.Value, key: str) -> Option<i64> {
+    match get(v, key) {
+        .Some(.Number { value }) => {
+            if !is_int(value.text) { return .None }
+            .Some(std.num.parse_i64(value.text) catch { _ => return .None })
+        }
+        _ => .None
+    }
+}
+
+pub fn text(s: str) -> std.json.Value { std.json.Value.Str { value: s.clone() } }
+pub fn int(n: i64) -> std.json.Value { std.json.Value.Number { value: std.json.Number { text: "$n" } } }
+pub fn float(x: f64) -> std.json.Value { std.json.Value.Number { value: std.json.Number { text: "$x" } } }
+pub fn flag(b: bool) -> std.json.Value { std.json.Value.Bool { value: b } }
+
+pub fn list(move items: Vec<std.json.Value>) -> std.json.Value {
+    let out = std.buf.new<std.json.Value>()
+    for item in move items { out.push(item) }
+    std.json.Value.List { items: out }
+}
+
+pub fn texts(items: Vec<str>) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for item in items { out.push(text(item)) }
+    list(move out)
+}
+
+/// Python's `str()` of a decoded value.
+pub fn python_str(v: std.json.Value) -> str fails { Handoff } {
+    match v {
+        .Null => "None"
+        .Bool { value } => if value { "True" } else { "False" }
+        .Str { value } => value.clone()
+        .Number { value } => {
+            if is_int(value.text) { return if value.text == "-0" { "0" } else { value.text.clone() } }
+            if value.text.contains("e") || value.text.contains("E") { fail Handoff { why: "a number in exponent form" } }
+            let x = std.num.parse_f64(value.text) catch { _ => fail Handoff { why: "an unreadable number" } }
+            "$x"
+        }
+        .List { .. } => fail Handoff { why: "a list shown as text" }
+        .Object { .. } => fail Handoff { why: "an object shown as text" }
+    }
+}
+
+priv const HEX: str = "0123456789abcdef"
+
+priv fn push_escape(mut out: std.bytes.Bytes, unit: u32) {
+    out.push_str("\\u")
+    for shift in [12u32, 8, 4, 0] {
+        out.push_byte(HEX.byte(((unit >> shift) & 15).to_u64()))
+    }
+}
+
+priv fn push_text(mut out: std.bytes.Bytes, s: str) {
+    out.push_byte('"')
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        let c: u32 = d.c
+        if c == 34 { out.push_str("\\\"") }
+        else if c == 92 { out.push_str("\\\\") }
+        else if c == 10 { out.push_str("\\n") }
+        else if c == 13 { out.push_str("\\r") }
+        else if c == 9 { out.push_str("\\t") }
+        else if c == 12 { out.push_str("\\f") }
+        else if c == 8 { out.push_str("\\b") }
+        else if c >= 32 && c < 127 { out.push_byte(s.byte(at)) }
+        else if c < 0x10000 { push_escape(mut out, c) }
+        else {
+            push_escape(mut out, 0xD800 + ((c - 0x10000) >> 10))
+            push_escape(mut out, 0xDC00 + ((c - 0x10000) & 0x3FF))
+        }
+        at += d.len
+    }
+    out.push_byte('"')
+}
+
+/// A new line at `depth` when indenting, else what Python puts between items.
+priv fn push_gap(mut out: std.bytes.Bytes, indent: bool, depth: u64, first: bool) {
+    if !first { out.push_byte(',') }
+    if indent {
+        out.push_byte('\n')
+        for _ in 0..depth { out.push_str("  ") }
+    } else if !first {
+        out.push_byte(' ')
+    }
+}
+
+priv fn push_value(mut out: std.bytes.Bytes, v: std.json.Value, indent: bool, depth: u64) {
+    match v {
+        .Null => out.push_str("null")
+        .Bool { value } => out.push_str(if value { "true" } else { "false" })
+        .Number { value } => out.push_str(value.text)
+        .Str { value } => push_text(mut out, value)
+        .List { items } => {
+            out.push_byte('[')
+            for i in 0..items.len() {
+                push_gap(mut out, indent, depth + 1, i == 0)
+                push_value(mut out, items[i], indent, depth + 1)
+            }
+            if indent && items.len() > 0 { push_gap(mut out, true, depth, true) }
+            out.push_byte(']')
+        }
+        .Object { keys, values } => {
+            out.push_byte('{')
+            for i in 0..keys.len() {
+                push_gap(mut out, indent, depth + 1, i == 0)
+                push_text(mut out, keys[i])
+                out.push_str(": ")
+                push_value(mut out, values[i], indent, depth + 1)
+            }
+            if indent && keys.len() > 0 { push_gap(mut out, true, depth, true) }
+            out.push_byte('}')
+        }
+    }
+}
+
+/// `json.dumps(v)`, or `json.dumps(v, indent=2)`.
+pub fn dumps(v: std.json.Value, indent: bool) -> str {
+    let out = std.bytes.Bytes.new()
+    push_value(mut out, v, indent, 0)
+    out.to_str() catch { std.Malformed { .. } => "" }
+}
+
+test "dumps writes Python's separators and escapes" {
+    let o = std.json.object()
+    o.push("a", list([int(1), float(2.0), flag(true)]))
+    o.push("é", text("\"\n😀\u{7f}"))
+    o.push("n", std.json.Value.Null)
+    let v = o.finish()
+    assert dumps(v, false) == "{\"a\": [1, 2.0, true], \"\\u00e9\": \"\\\"\\n\\ud83d\\ude00\\u007f\", \"n\": null}"
+    assert dumps(list([int(1), list([])]), true) == "[\n  1,\n  []\n]"
+}
+
+test "a repeated key gives its last value" {
+    let v = parse("{\"a\": 1, \"a\": 2}")? ?? std.json.Value.Null
+    assert get_int(v, "a") == .Some(2)
+}
+
+test "a surrogate pair is one character and half of one is handed off" {
+    assert get_text(parse("{\"a\": \"\\ud83c\\udfae\"}")? ?? std.json.Value.Null, "a") == .Some("🎮")
+    let handed = try { parse("[\"\\ud83c\"]")?; false } catch { Handoff { .. } => true }
+    assert handed
+}
+
+test "invalid JSON is none and Python-only JSON is handed off" {
+    assert parse("{partial")? is .None
+    let handed = try { parse("[NaN]")?; false } catch { Handoff { .. } => true }
+    assert handed
+}

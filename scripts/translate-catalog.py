@@ -19,7 +19,7 @@ and a merged table replaces the .lproj only when it covers the catalog 100%.
     python3 scripts/translate-catalog.py --argos lang...   # force the Argos engine only
     python3 scripts/translate-catalog.py --local all       # every direct language, locally
     python3 scripts/translate-catalog.py --derive          # build the copy languages
-    python3 scripts/translate-catalog.py --export-en       # re-export the English identity table
+    python3 scripts/translate-catalog.py --export-en       # re-export the English identity table (every UI string)
     python3 scripts/translate-catalog.py --verify          # coverage report
 """
 import json
@@ -27,15 +27,31 @@ import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCALES = ROOT / 'native' / 'BedrockOnMacOS' / 'Sources' / 'BedrockOnMacOS' / 'Resources' / 'localizations'
-CATALOG = json.loads((ROOT / 'scripts' / 'string-catalog.json').read_text(encoding='utf-8'))
 CACHE = Path(os.environ.get('MT_CACHE', str(ROOT / '.mt-cache')))
 APPLE_BIN = os.environ.get('APPLE_TRANSLATE_BIN', str(ROOT / 'scripts' / 'apple-translate'))
-APPLE_CHUNK = 40
-PAIR = re.compile(r'^"((?:[^"\\]|\\.)+)" = "((?:[^"\\]|\\.)*)";$', re.M)
+# Keep each target language in one native process/session; Swift internally submits safe batches of 100.
+APPLE_CHUNK = 4000
+APPLE_LANGUAGE_WORKERS = 2
+ARGOS_DOWNLOAD_WORKERS = 4
+ARGOS_TRANSLATION_WORKERS = min(2, max(1, (os.cpu_count() or 1) // 2))
+ARGOS_TRANSLATION_BATCH = 256
+PAIR = re.compile(r'^"((?:[^"\\]|\\.)*)" = "((?:[^"\\]|\\.)*)";$', re.M)
+
+
+def load_catalog():
+    keys = set(json.loads((ROOT / 'scripts' / 'string-catalog.json').read_text(encoding='utf-8')))
+    extra_path = ROOT / 'scripts' / 'english-catalog.json'
+    if extra_path.exists():
+        keys.update(json.loads(extra_path.read_text(encoding='utf-8')))
+    return sorted(keys)
+
+
+CATALOG = load_catalog()
 
 # the direct languages (copy languages are in DERIVED)
 PLAN = {'zh-Hans', 'zh-Hant', 'ar', 'fr', 'es', 'de', 'pt-BR', 'ja', 'ko', 'it', 'nl', 'pl',
@@ -53,12 +69,45 @@ NOTES = {
 }
 
 
+def strings_unescape(value):
+    """Decode the escaped string bodies used by Apple's .strings property-list format."""
+    escapes = {'n': '\n', 'r': '\r', 't': '\t', 'b': '\b', 'f': '\f', 'v': '\v',
+               '"': '"', "'": "'", '\\': '\\'}
+    out = []
+    i = 0
+    while i < len(value):
+        if value[i] != '\\' or i + 1 == len(value):
+            out.append(value[i])
+            i += 1
+            continue
+        code = value[i + 1]
+        if code in escapes:
+            out.append(escapes[code])
+            i += 2
+        elif code in ('u', 'U') and re.fullmatch(r'[0-9a-fA-F]{4}', value[i + 2:i + 6]):
+            out.append(chr(int(value[i + 2:i + 6], 16)))
+            i += 6
+        elif code in '01234567':
+            match = re.match(r'[0-7]{1,3}', value[i + 1:])
+            out.append(chr(int(match.group(), 8)))
+            i += 1 + len(match.group())
+        else:
+            # Match Apple's legacy treatment of an escaped unknown character.
+            out.append(code)
+            i += 2
+    return ''.join(out)
+
+
+def parse_strings(text):
+    return {strings_unescape(key): strings_unescape(value) for key, value in PAIR.findall(text)}
+
+
 def human(lang):
     # the shipped table: localizations/<lang>.lproj — the .lproj extension is part of the path
     path = LOCALES / (lang + '.lproj') / 'Localizable.strings'
     if not path.exists():
         return {}
-    return dict(PAIR.findall(path.read_text(encoding='utf-8')))
+    return parse_strings(path.read_text(encoding='utf-8'))
 
 
 def strings_path(lang):
@@ -70,7 +119,7 @@ def write_table(lang, table):
     # are legitimate extras — the catalog is a subset, never exactly equal
     missing = [k for k in CATALOG if k not in table]
     assert not missing, f'{lang}: {len(missing)} catalog keys missing, e.g. {missing[:3]}'
-    lines = [f'"{k}" = "{table[k].replace(chr(92), chr(92) * 2).replace(chr(34), chr(92) + chr(34)).replace(chr(10), chr(32))}";'
+    lines = [f'"{strings_escape(k)}" = "{strings_escape(table[k])}";'
              for k in sorted(table)]
     note = NOTES.get(lang, 'Complete table — every UI string, translated at build time.')
     header = (f'/* {lang} — LauncherLanguage. Keys are the launcher\'s English literals. {note} '
@@ -138,7 +187,7 @@ def translate_apple(lang, refresh=False):
         for k, v, spots in zip(keys, values, spots_by_key):
             for i, spot in enumerate(spots):
                 v = re.sub(rf'\[\[\s*{i}\s*\]\]', spot.replace('\\', '\\\\'), v)
-            table[k] = v.replace('\n', ' ')
+            table[k] = v
         done += len(keys)
         _checkpoint(table, lang)
         print(f'  {done}/{len(missing)}', flush=True)
@@ -148,50 +197,268 @@ def translate_apple(lang, refresh=False):
     return True
 
 
-def translate_argos(lang):
+def translate_apple_batch(langs, refresh=False):
+    langs = list(dict.fromkeys(langs))
+    if len(langs) < 2:
+        return {lang: translate_apple(lang, refresh=refresh) for lang in langs}
+    results = {}
+    with ThreadPoolExecutor(max_workers=min(APPLE_LANGUAGE_WORKERS, len(langs))) as pool:
+        futures = {pool.submit(translate_apple, lang, refresh): lang for lang in langs}
+        for future in as_completed(futures):
+            lang = futures[future]
+            try:
+                results[lang] = future.result()
+            except Exception as exc:
+                print(f'{lang}: Apple translation failed ({type(exc).__name__}: {exc})', flush=True)
+                results[lang] = False
+    return results
+
+
+def configure_argos_torch(torch):
+    # Stanza's packaged sentence detector can hit oneDNN's "could not create a primitive"
+    # failure for CPU LSTMs on macOS; the portable PyTorch implementation works instead.
+    if sys.platform == 'darwin' and hasattr(torch.backends, 'mkldnn'):
+        torch.backends.mkldnn.enabled = False
+    if not getattr(torch.load, '_argos_weights_compat', False):
+        original_load = torch.load
+
+        def load_legacy_weights(*args, **kwargs):
+            kwargs['weights_only'] = False
+            return original_load(*args, **kwargs)
+
+        load_legacy_weights._argos_weights_compat = True
+        torch.load = load_legacy_weights
+
+
+def configure_argos_paths():
+    translation_artifacts = ROOT / 'artifacts' / 'translation'
+    os.environ['XDG_CONFIG_HOME'] = str(translation_artifacts / 'config')
+    os.environ['XDG_DATA_HOME'] = str(translation_artifacts / 'data')
+    os.environ['XDG_CACHE_HOME'] = str(translation_artifacts / 'cache')
+    os.environ['ARGOS_PACKAGES_DIR'] = str(translation_artifacts / 'data' / 'argos-translate' / 'packages')
+
+
+def load_argos_runtime(lang):
+    configure_argos_paths()
+    try:
+        import torch  # noqa: F401  (import first so the shim applies to stanza's legacy checkpoints)
+        configure_argos_torch(torch)
+        import argostranslate.settings as settings
+        threads = min(8, max(1, (os.cpu_count() or ARGOS_TRANSLATION_WORKERS) // ARGOS_TRANSLATION_WORKERS))
+        settings.intra_threads = threads
+        if hasattr(torch, 'set_num_threads'):
+            try:
+                torch.set_num_threads(threads)
+            except RuntimeError:
+                pass
+        if hasattr(torch, 'set_num_interop_threads'):
+            try:
+                torch.set_num_interop_threads(1)
+            except RuntimeError:
+                pass
+        import argostranslate.package as package
+        import argostranslate.translate as translate
+        return package, translate
+    except (ImportError, OSError) as exc:
+        print(f'{lang}: Argos dependencies are unavailable ({exc}). Install them with: '
+              f'{sys.executable} -m pip install argostranslate torch', flush=True)
+        return None
+
+
+def languages_needing_translation(langs):
+    needed = []
+    for lang in langs:
+        table = _load_progress(lang, human(lang))
+        if any(key not in table for key in CATALOG):
+            needed.append(lang)
+    return needed
+
+
+def prepare_argos_models(langs, package, translate):
+    needed_codes = {lang.split('-')[0] for lang in languages_needing_translation(langs)}
+    if not needed_codes:
+        return True
+
+    installed = {language.code for language in translate.get_installed_languages()}
+    missing_codes = sorted(code for code in needed_codes if not {'en', code} <= installed)
+    if not missing_codes:
+        return True
+
+    available = package.get_available_packages()
+    selected = {}
+    for code in missing_codes:
+        model = next((item for item in available if item.from_code == 'en' and item.to_code == code), None)
+        if model is None:
+            print(f'Argos: no model is available for en -> {code}', flush=True)
+            return False
+        selected[code] = model
+
+    workers = min(ARGOS_DOWNLOAD_WORKERS, len(selected))
+    print(f'Argos: downloading {len(selected)} language models ({workers} at a time)...', flush=True)
+    downloads = {}
+    failed = False
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(model.download): code for code, model in selected.items()}
+        for future in as_completed(futures):
+            code = futures[future]
+            try:
+                downloads[code] = future.result()
+                print(f'  {code}: model downloaded', flush=True)
+            except Exception as exc:
+                failed = True
+                print(f'  {code}: model download failed ({type(exc).__name__}: {exc})', flush=True)
+    if failed:
+        return False
+
+    # Argos serializes package installation itself; only the network downloads run concurrently.
+    for code in sorted(downloads):
+        try:
+            package.install_from_path(downloads[code])
+            print(f'  {code}: model installed', flush=True)
+        except Exception as exc:
+            print(f'  {code}: model install failed ({type(exc).__name__}: {exc})', flush=True)
+            return False
+    return True
+
+
+def translate_argos_batch(engine, texts):
+    # Argos's public translate() handles one input at a time. Its packaged CTranslate2 model
+    # can batch independent catalog entries, keeping sentence boundaries intact while reducing
+    # Python/native call overhead substantially.
+    underlying = getattr(engine, 'underlying', engine)
+    pkg = getattr(underlying, 'pkg', None)
+    sentencizer = getattr(underlying, 'sentencizer', None)
+    if pkg is None or sentencizer is None:
+        return None
+    try:
+        from argostranslate.translate import ITranslation
+        import argostranslate.settings as settings
+        if underlying.translator is None:
+            import ctranslate2
+            underlying.translator = ctranslate2.Translator(
+                str(pkg.package_path / 'model'),
+                device=settings.device,
+                inter_threads=settings.inter_threads,
+                intra_threads=settings.intra_threads,
+                compute_type=settings.compute_type,
+            )
+    except (ImportError, AttributeError):
+        return None
+
+    tokenized = []
+    groups = []
+    for text in texts:
+        paragraph_groups = []
+        for paragraph in ITranslation.split_into_paragraphs(text):
+            sentence_ids = []
+            for sentence in sentencizer.split_sentences(paragraph):
+                sentence_ids.append(len(tokenized))
+                tokenized.append(pkg.tokenizer.encode(sentence))
+            paragraph_groups.append(sentence_ids)
+        groups.append(paragraph_groups)
+
+    if not tokenized:
+        return ['' for _ in texts]
+    target_prefix = [[pkg.target_prefix]] * len(tokenized) if pkg.target_prefix else None
+    translated = underlying.translator.translate_batch(
+        tokenized,
+        target_prefix=target_prefix,
+        replace_unknowns=True,
+        max_batch_size=settings.batch_size,
+        batch_type='tokens',
+        beam_size=max(1, settings.beam_size),
+        num_hypotheses=1,
+        length_penalty=0.2,
+        return_scores=True,
+    )
+    if len(translated) != len(tokenized):
+        raise RuntimeError('Argos returned an incomplete batched translation')
+
+    values = []
+    for paragraph_groups in groups:
+        paragraphs = []
+        for sentence_ids in paragraph_groups:
+            translated_tokens = []
+            for index in sentence_ids:
+                translated_tokens.extend(translated[index].hypotheses[0])
+            value = pkg.tokenizer.decode(translated_tokens)
+            if pkg.target_prefix and value.startswith(pkg.target_prefix):
+                value = value[len(pkg.target_prefix):]
+            if value.startswith(' '):
+                value = value[1:]
+            paragraphs.append(value)
+        # CachedTranslation strips leading blank lines after joining paragraphs.
+        values.append(ITranslation.combine_paragraphs(paragraphs).lstrip('\n'))
+    return values
+
+
+def translate_argos(lang, model_ready=False, runtime=None):
     # Fully local, no quota: the Argos engine (ctranslate2) with models from Argos's own index.
     # The fallback engine: languages Apple does not carry, and Macs below macOS 26. A later
     # Apple re-render overwrites these tables wholesale.
     code = lang.split('-')[0]
-    os.environ.setdefault('XDG_CONFIG_HOME', '/tmp/xdg-config')
-    os.environ.setdefault('XDG_DATA_HOME', '/tmp/argos-data')
-    os.makedirs(os.environ['XDG_CONFIG_HOME'], exist_ok=True)
-    os.makedirs(os.environ['XDG_DATA_HOME'], exist_ok=True)
-    import torch  # noqa: F401  (import first so the shim applies to stanza's legacy checkpoints)
-    _torch_load = torch.load
-    torch.load = lambda f, *a, **k: _torch_load(f, *a, **{**k, 'weights_only': False})
-    import argostranslate.package, argostranslate.translate
-    installed = {l.code for l in argostranslate.translate.get_installed_languages()}
-    if not ({'en', code} <= installed):
-        pkg = next((p for p in argostranslate.package.get_available_packages()
-                    if p.from_code == 'en' and p.to_code == code), None)
-        assert pkg, f'{lang}: no Argos model en -> {code}'
-        print(f'{lang}: downloading Argos model en -> {code}', flush=True)
-        argostranslate.package.install_from_path(pkg.download())
-    langs = argostranslate.translate.get_installed_languages()
-    engine = langs[langs.index(next(l for l in langs if l.code == 'en'))].get_translation(
-        next(l for l in langs if l.code == code))
+    runtime = runtime or load_argos_runtime(lang)
+    if runtime is None:
+        return False
+    package, translate = runtime
+    if not model_ready and not prepare_argos_models([lang], package, translate):
+        return False
+    installed = translate.get_installed_languages()
+    engine = installed[installed.index(next(item for item in installed if item.code == 'en'))].get_translation(
+        next(item for item in installed if item.code == code))
     table = _load_progress(lang, human(lang))
     limit = int(os.environ.get('MT_ARGOS_LIMIT', '0'))
-    missing = [k for k in CATALOG if k not in table][:limit or None]
+    missing = [key for key in CATALOG if key not in table]
+    if limit:
+        missing = missing[:limit]
+    if not missing and not limit:
+        print(f'{lang}: already complete ({len(table)} strings) — nothing to translate.', flush=True)
+        return True
     print(f'{lang} (Argos en->{code}): {len(table)} in table, {len(missing)} to translate', flush=True)
     done = 0
-    for k in missing:
-        if not re.search(r'[A-Za-z]', k):
-            table[k] = k          # hex colors and symbol-only keys pass through verbatim
+    pending = []
+    for key in missing:
+        if not re.search(r'[A-Za-z]', key):
+            table[key] = key          # hex colors and symbol-only keys pass through verbatim
+            done += 1
         else:
-            spots = re.findall(r'%[a-zA-Z0-9@]{1,5}', k)
-            masked = k
+            spots = re.findall(r'%[a-zA-Z0-9@]{1,5}', key)
+            masked = key
             for i, spot in enumerate(spots):
                 masked = masked.replace(spot, f'[[{i}]]', 1)
-            value = engine.translate(masked).replace('\n', ' ')
+            pending.append((key, masked, spots))
+
+    batch_supported = True
+    for start in range(0, len(pending), ARGOS_TRANSLATION_BATCH):
+        chunk = pending[start:start + ARGOS_TRANSLATION_BATCH]
+        try:
+            values = translate_argos_batch(engine, [masked for _, masked, _ in chunk]) if batch_supported else None
+        except Exception as exc:
+            print(f'{lang}: Argos batch failed at catalog entry {done + 1}/{len(missing)} '
+                  f'({type(exc).__name__}: {exc})', flush=True)
+            return False
+        if values is None:
+            if batch_supported:
+                print(f'{lang}: this Argos model lacks batch support; using single-string translation', flush=True)
+            batch_supported = False
+            values = []
+            for index, (_, masked, _) in enumerate(chunk):
+                try:
+                    values.append(engine.translate(masked))
+                except Exception as exc:
+                    print(f'{lang}: Argos failed at catalog entry {done + index + 1}/{len(missing)} '
+                          f'({type(exc).__name__}: {exc})', flush=True)
+                    return False
+        if len(values) != len(chunk):
+            print(f'{lang}: Argos returned an incomplete batch', flush=True)
+            return False
+        for (key, _, spots), value in zip(chunk, values):
             for i, spot in enumerate(spots):
                 value = re.sub(rf'\[\[\s*{i}\s*\]\]', spot.replace('\\', '\\\\'), value)
-            table[k] = value
-        done += 1
-        if done % 25 == 0:
-            _checkpoint(table, lang)
-            print(f'  {done}/{len(missing)}', flush=True)
+            table[key] = value
+        done += len(chunk)
+        _checkpoint(table, lang)
+        print(f'  {done}/{len(missing)}', flush=True)
     if limit:
         print(f'{lang}: smoke limit reached — no table write', flush=True)
         return True
@@ -199,6 +466,25 @@ def translate_argos(lang):
     (CACHE / (lang + '.json')).unlink(missing_ok=True)
     print(f'{lang}: COMPLETE ({len(table)} strings shipped)', flush=True)
     return True
+
+
+def translate_argos_languages(langs, runtime):
+    langs = list(dict.fromkeys(langs))
+    if len(langs) < 2:
+        return {lang: translate_argos(lang, model_ready=True, runtime=runtime) for lang in langs}
+    results = {}
+    workers = min(ARGOS_TRANSLATION_WORKERS, len(langs))
+    print(f'Argos: translating languages {workers} at a time...', flush=True)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(translate_argos, lang, True, runtime): lang for lang in langs}
+        for future in as_completed(futures):
+            lang = futures[future]
+            try:
+                results[lang] = future.result()
+            except Exception as exc:
+                print(f'{lang}: Argos translation failed ({type(exc).__name__}: {exc})', flush=True)
+                results[lang] = False
+    return results
 
 
 def translate_local(lang):
@@ -213,17 +499,48 @@ def translate_local(lang):
     return translate_argos(lang)
 
 
+def translate_local_batch(langs):
+    has_apple = Path(APPLE_BIN).exists()
+    if has_apple:
+        results = translate_apple_batch(langs)
+    else:
+        results = {}
+    fallback = [lang for lang in langs if not results.get(lang, False)]
+    for lang in fallback:
+        if has_apple:
+            print(f'{lang}: falling back to the local Argos engine', flush=True)
+        else:
+            print(f'{lang}: Apple harness not compiled yet — using the local Argos engine', flush=True)
+
+    if fallback:
+        runtime = load_argos_runtime(fallback[0])
+        if runtime is None or not prepare_argos_models(fallback, *runtime):
+            results.update({lang: False for lang in fallback})
+        else:
+            results.update(translate_argos_languages(fallback, runtime))
+    return results
+
+
+def strings_escape(text):
+    # .strings quoted-string escapes (the en table carries descriptions with real newlines)
+    return (text.replace('\\', '\\\\').replace('"', '\\"')
+            .replace('\n', '\\n').replace('\r', '\\r').replace('\t', '\\t'))
+
+
 def export_english():
     # English IS the catalog: the en table is the identity export — every English word the UI
-    # uses (the catalog) plus the hand-maintained menu keys (the human core), key = value.
-    # Written fresh on every run, so entries that differ from the current catalog are
-    # overridden and keys that no longer exist drop out.
+    # uses (the shared catalog), every other string and description scripts/generate-english-catalog.py
+    # finds in the app (scripts/english-catalog.json), plus the hand-maintained menu keys (the human
+    # core), key = value. Written fresh on every run, so stale keys drop out.
     core_path = ROOT / 'tests' / 'human-core.json'
     core = json.loads(core_path.read_text(encoding='utf-8')) if core_path.exists() else {}
-    keys = sorted(set(CATALOG) | set(core))
+    extra_path = ROOT / 'scripts' / 'english-catalog.json'
+    extra = json.loads(extra_path.read_text(encoding='utf-8')) if extra_path.exists() else []
+    keys = sorted(set(CATALOG) | set(core) | set(extra))
     header = ("/* English: the launcher's own language, shipped as a real localization so macOS never "
-              'has to guess which table "en" means. Identity export: every UI string, key = value. */')
-    lines = [f'"{k}" = "{k}";' for k in keys]
+              'has to guess which table "en" means. Identity export: every UI string and description, '
+              'key = value. */')
+    lines = [f'"{strings_escape(k)}" = "{strings_escape(k)}";' for k in keys]
     strings_path('en').write_text(header + '\n' + '\n'.join(lines) + '\n', encoding='utf-8')
     print(f'en: exported {len(keys)} identity strings (English key = English value)', flush=True)
     return True
@@ -243,6 +560,13 @@ def derive():
         print(f'{lang}: derived from {base} ({len(table)} strings)', flush=True)
 
 
+def requested_languages(argv):
+    langs = [arg for arg in argv if not arg.startswith('--')]
+    if ('--local' in argv or '--argos' in argv) and 'all' in langs:
+        return sorted(PLAN)
+    return langs
+
+
 def verify():
     ok = True
     for lang in sorted(PLAN | set(DERIVED)):
@@ -260,24 +584,35 @@ if __name__ == '__main__':
         derive()
     elif '--export-en' in sys.argv:
         export_english()
+    elif '--needs-translation' in sys.argv:
+        missing = languages_needing_translation(sorted(PLAN))
+        if missing:
+            print('translation needed for: ' + ', '.join(missing), flush=True)
+            sys.exit(1)
+        print('all direct language tables already cover the catalog', flush=True)
+        sys.exit(0)
     elif '--verify' in sys.argv:
         sys.exit(0 if verify() else 1)
     else:
         argv = sys.argv[1:]
-        langs = [a for a in argv if not a.startswith('--')]
-        if '--local' in argv and 'all' in langs:
-            langs = sorted(PLAN)
-        engine = translate_argos if '--argos' in argv else translate_local
+        langs = requested_languages(argv)
+        if not langs:
+            print('usage: python3 scripts/translate-catalog.py [--apple|--argos|--local] <lang...|all>')
+            sys.exit(2)
         if '--apple' in argv:
             if not Path(APPLE_BIN).exists():
                 print(f'--apple needs the compiled harness at {APPLE_BIN}')
                 print('compile it first:  swiftc -O scripts/apple-translate.swift -o scripts/apple-translate')
                 sys.exit(2)
-            engine = lambda lang: translate_apple(lang, refresh='--refresh' in argv)
-        if not langs:
-            print('usage: python3 scripts/translate-catalog.py [--apple|--argos|--local] <lang...|all>')
-            sys.exit(2)
-        results = {lang: engine(lang) for lang in langs}
+            results = translate_apple_batch(langs, refresh='--refresh' in argv)
+        elif '--argos' in argv:
+            runtime = load_argos_runtime(langs[0])
+            if runtime is None or not prepare_argos_models(langs, *runtime):
+                results = {lang: False for lang in langs}
+            else:
+                results = translate_argos_languages(langs, runtime)
+        else:
+            results = translate_local_batch(langs)
         failed = [lang for lang, ok in results.items() if not ok]
         print('FAILED:' + ','.join(failed) if failed else 'ALL REQUESTED LANGUAGES COMPLETE')
         sys.exit(1 if failed else 0)

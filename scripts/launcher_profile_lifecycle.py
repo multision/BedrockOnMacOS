@@ -34,7 +34,7 @@ EXTENSION = '.bomprofile'
 RESET_KEEP = ('profiles', 'default', 'removed-profiles', 'backups', 'runtimes',
               'operation.lock', '.runtime-compatibility.lock', 'global-skin-packs',
               # after a reset every profile starts on the automatic defaults, as a new player's do
-              'automatic-defaults-settled.json')
+              'automatic-defaults-settled.json', 'automatic-renderer-settled.json')
 PROFILE_KEEP = ('profile.json', 'prefixes', shared_content.LIBRARY, shared_content.BACKUPS,
                 shared_content.JOURNAL, shared_content.LOCK)
 

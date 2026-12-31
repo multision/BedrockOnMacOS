@@ -38,3 +38,12 @@ upstream/
 DerivedData/
 __pycache__/
 *.pyc
+
+.DS_Store
+artifacts/
+.build/
+upstream/
+.mt-cache/
+DerivedData/
+__pycache__/
+*.pyc

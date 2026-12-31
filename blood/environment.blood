@@ -1,0 +1,51 @@
+/// The environment a launch puts together for Wine and the game. Entries are passed on, never shown: a launch carries
+/// the account's own from the Python service.
+namespace blockintosh.environment
+
+pub struct Environment { priv values: Map<str, str> }
+
+/// This process's environment. One that isn't text is left to Python, which keeps such entries as they are.
+pub fn current() -> Environment needs { std.sys.Env } fails { blockintosh.json.Handoff } {
+    let values: Map<str, str> = Map.new()
+    for entry in std.sys.Env.vars_bytes() {
+        let key = entry.key.to_str() catch { _ => fail blockintosh.json.Handoff { why: "an environment that isn't text" } }
+        let value = entry.value.to_str() catch { _ => fail blockintosh.json.Handoff { why: "an environment that isn't text" } }
+        values.insert(key, value)
+    }
+    Environment { values }
+}
+
+pub fn Environment.get(e: Environment, key: str) -> Option<str> { e.values.lookup_str(key) }
+
+/// The value, or "" when unset.
+pub fn Environment.text(e: Environment, key: str) -> str { e.values.lookup_str(key) ?? "" }
+
+pub fn Environment.has(e: Environment, key: str) -> bool { !e.text(key).is_empty() }
+
+pub fn Environment.set(mut e: Environment, key: str, value: str) { e.values.insert(key.clone(), value.clone()) }
+
+pub fn Environment.set_default(mut e: Environment, key: str, value: str) {
+    if !e.values.contains_str(key) { e.values.insert(key.clone(), value.clone()) }
+}
+
+pub fn Environment.unset(mut e: Environment, keys: Vec<str>) {
+    for key in keys { let _ = e.values.remove(key) }
+}
+
+/// `KEY=VALUE`, as a child process takes them.
+pub fn Environment.entries(e: Environment) -> Vec<str> {
+    let out: Vec<str> = []
+    for key in e.values.keys() { out.push("$key=${e.text(key)}") }
+    out
+}
+
+test "defaults keep what is set and unset removes" {
+    let e = Environment { values: Map.new() }
+    e.set("A", "1")
+    e.set_default("A", "2")
+    e.set_default("B", "3")
+    e.set("C", "4")
+    e.unset(["C", "D"])
+    assert e.entries() == ["A=1", "B=3"]
+    assert !e.has("C") && e.text("C") == ""
+}

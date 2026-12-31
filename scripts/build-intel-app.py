@@ -242,6 +242,9 @@ def main():
         for asset in resources.iterdir():
             if asset.is_file() and asset.name != '.DS_Store':
                 shutil.copy2(asset, contents / 'Resources' / asset.name)
+        # macOS resolves the launcher's translated strings from <lang>.lproj in Contents/Resources.
+        for localization in sorted((resources / 'localizations').glob('*.lproj')):
+            shutil.copytree(localization, contents / 'Resources' / localization.name, dirs_exist_ok=True)
         compile_icon(resources / 'blockintosh.icon', contents / 'Resources', 'blockintosh', work / 'icon.plist', env=env)
         shutil.copy2(contents / 'Resources/blockintosh.icns', contents / 'Resources/BedrockOnMacOS.icns')
         shutil.copy2(ROOT / 'news/launcher.json', contents / 'Resources/launcher-news.json')

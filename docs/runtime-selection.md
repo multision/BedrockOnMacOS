@@ -1,6 +1,6 @@
 # Runtime selection
 
-Current builds use **Blockintosh Wine 9.0 / MetalSharp Wine 15.0** for both
+Current builds use **Blockintosh Wine 10.0 / MetalSharp Wine 18.0** for both
 Rosetta and FEX (Wine 12.0-rc1 on both). Storage/CLI IDs stay `mcsoda-x64`
 and `metalsharp-fex`, so existing profile prefixes and shortcuts retain their
 identity. Wine prefix preparation detects the changed core and updates it
@@ -13,9 +13,9 @@ python3 scripts/install-metalsharp.py
 ```
 
 Automatic development downloads require the GitHub CLI and access to
-https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v9.0. Offline, use
-`--archive Blockintosh-Wine-9.0-arm64.zip` and then
-`--archive Blockintosh-Wine-9.0-x86_64.zip`. `--arch arm64` or `--arch x86_64`
+https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v10.0. Offline, use
+`--archive Blockintosh-Wine-10.0-arm64.zip` and then
+`--archive Blockintosh-Wine-10.0-x86_64.zip`. `--arch arm64` or `--arch x86_64`
 selects a single lane. Each install checks its pinned archive SHA-256 and bundle
 signatures, validates the sealed runtime record, and replaces the matching
 runtime and hosts together, rolling back on failure. The archives, their
@@ -24,14 +24,15 @@ from are in `sources.lock.json` (`blockintosh_wine_release`,
 `blockintosh_wine_release_x86_64`, `metalsharp_blockintosh`,
 `metalsharp_blockintosh_x86_64`).
 
-Development locations are `artifacts/runtime/engines/blockintosh-wine-9.0-arm64`
+Development locations are `artifacts/runtime/engines/blockintosh-wine-10.0-arm64`
 and `-x86_64`. Packaged apps contain read-only, complete signed bundles, retain
 FEX’s entitled hosts and provisioning profiles, and build Rosetta hosts against
 the x86_64 core. Update packaged runtimes by updating the complete launcher.
 
 Rosetta uses the bundled GPTK 4 beta 4 on macOS 27+ and defaults to bundled GPTK 3
 on earlier supported systems (macOS 15+). Explicit saved renderer choices remain
-supported within their OS requirements. The Metal 3 fallback preference is kept.
+supported within their OS requirements. New players start on Rosetta with that default, or with Mullion on
+macOS 15.0 to 15.3, which GPTK 3 doesn't support (`launcher_defaults.py`). The Metal 3 fallback preference is kept.
 The DirectX 11 compatibility lane uses the runtime’s matched Mullion libraries.
 On FEX, profiles that follow automatic defaults (new ones) start on Mullion and
 older profiles keep VKD3D-Proton (`launcher_defaults.py`). Each runtime
@@ -112,7 +113,7 @@ HiDPI rendering when MetalFX is Off.
 ## Blockintosh Wine
 
 Both runtimes are Blockintosh Wine, released on its own
-([aaf2tbz/blockintosh-wine v9.0](https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v9.0)).
+([aaf2tbz/blockintosh-wine v10.0](https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v10.0)).
 The FEX release is the signed `Blockintosh Wine.app` and the two arm64 FEX game hosts signed for it, pinned in
 `sources.lock.json` (`blockintosh_wine_release`, with its SHA-256; `metalsharp_blockintosh` is its record).
 Install it into a checkout with
@@ -123,7 +124,7 @@ python3 scripts/install-metalsharp.py --archive <release zip>  # or a downloaded
 ```
 
 (the launcher's Install button runs the same). It puts the runtime in
-`artifacts/runtime/engines/blockintosh-wine-9.0-arm64`: the app, with `bin`, `lib`, `share`, `libexec` and
+`artifacts/runtime/engines/blockintosh-wine-10.0-arm64`: the app, with `bin`, `lib`, `share`, `libexec` and
 `.blockintosh-runtime.json` linked relative to it. The hosts go in `artifacts/`; they find the runtime by a relative
 path and check its `ntdll.so`. A host must be signed like the runtime (Developer ID with the provisioning profile for
 FEX's cross-architecture entitlement, `BOM_FEX_HOST_SIGN_IDENTITY`, `BOM_FEX_HOST_PROFILE`, `BOM_FEX_HOST_BUNDLE_ID`

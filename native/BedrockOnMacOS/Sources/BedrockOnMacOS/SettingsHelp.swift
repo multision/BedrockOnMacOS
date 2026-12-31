@@ -11,7 +11,7 @@ enum SettingsHelp {
 
     FEX is an open-source translator that comes inside Blockintosh Wine. Wine runs natively on Apple silicon and FEX translates only the game, with Mullion, VKD3D-Proton or GPTK 4 for graphics. It needs macOS 27 or later and nothing else to install.
 
-    The runtime applies to every profile, from the next launch. Each runtime keeps its own renderer and graphics settings; worlds and add-ons are shared between them. New players start on FEX on macOS 28 and later, and on Rosetta before that.
+    The runtime applies to every profile, from the next launch. Each runtime keeps its own renderer and graphics settings; worlds and add-ons are shared between them. New players start on Rosetta.
 
     If Minecraft won’t start, try the other runtime, and look at the launch log (Launcher activity → OPEN LAUNCH LOGS) for the reason.
     """
@@ -19,11 +19,11 @@ enum SettingsHelp {
     static let rosettaRenderers = """
     A renderer turns Minecraft’s DirectX graphics into Metal, the Mac’s graphics system. Each profile keeps its own, from the next launch.
 
-    GPTK 4 is Apple’s Game Porting Toolkit 4. It needs macOS 27 or later. Ray tracing on it is experimental. If menus look purple or see-through, keep Use Metal 3 fallback on.
+    GPTK 4 is Apple’s Game Porting Toolkit 4. It needs macOS 27 or later, and new profiles start on it there. Ray tracing on it is experimental. If menus look purple or see-through, keep Use Metal 3 fallback on.
 
-    GPTK 3 is Apple’s Game Porting Toolkit 3. It needs macOS 15.4 or later. Ray-traced worlds have rendered on it longest.
+    GPTK 3 is Apple’s Game Porting Toolkit 3. It needs macOS 15.4 or later, and new profiles start on it before macOS 27. Ray-traced worlds have rendered on it longest.
 
-    Mullion is Blockintosh’s own DirectX 12 and 11 renderer on Metal, for macOS 15 or later, with ray tracing, DLSS and MetalFX upscaling. New profiles start on it. It’s experimental: if Minecraft won’t start, try a GPTK.
+    Mullion is Blockintosh’s own DirectX 12 and 11 renderer on Metal, for macOS 15 or later, with ray tracing, DLSS and MetalFX upscaling. It’s experimental: if Minecraft won’t start, try a GPTK.
 
     A greyed-out button means this Mac doesn’t meet that renderer’s macOS requirement, or its files are missing.
     """

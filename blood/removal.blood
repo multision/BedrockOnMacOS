@@ -1,0 +1,244 @@
+/// Taking things out of the player's data: caches (launcher_caches.py), Minecraft's treatment caches
+/// (launcher_treatment_cache.py) and packs (remove_pack in launcher_content.py). The last two are moved, never deleted.
+namespace blockintosh.removal
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+/// The path with its folder resolved but not itself, when it is strictly inside `root` (already resolved).
+priv fn contained(path: str, root: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let folder = blockintosh.files.resolve(blockintosh.files.parent_of(path)) catch { std.sys.IoError { .. } => fail no("a cache folder that can't be resolved") }
+    let name = blockintosh.files.name_of(path)
+    if !blockintosh.files.is_under(folder, root) || name is "" | "." | ".." { fail no("a path outside the caches") }
+    "$folder/$name"
+}
+
+/// `launcher_caches.format_size`
+priv fn format_size(bytes: i64) -> str {
+    if bytes < 1000 { return "$bytes bytes" }
+    let value = bytes.to_f64() / 1000.0
+    for unit in ["KB", "MB"] {
+        if value < 1000.0 { return "${std.text.fmt_f64_fixed(value, 1)} $unit" }
+        value /= 1000.0
+    }
+    "${std.text.fmt_f64_fixed(value, 1)} GB"
+}
+
+/// Remove an old launch log's session, unless its capture still holds it.
+priv fn remove_log(log: str) -> bool needs { std.sys.Fs } {
+    let stem = log[0..log.len() - 4].clone()
+    let lock = std.sys.Fs.open("$stem.lock", .Append) catch { std.sys.IoError { .. } => return false }
+    defer blockintosh.files.close_quiet(move lock)
+    std.sys.Fs.lock(lock, .ExclusiveNonBlocking) catch { std.sys.IoError { .. } => return false }
+    for path in [log.clone(), "$stem.events.jsonl", "$stem.lock"] {
+        if blockintosh.files.itself(path) is .Some(_) { std.sys.Fs.remove(path) catch { std.sys.IoError { .. } => return false } }
+    }
+    true
+}
+
+/// cache-clear. macOS says where shader caches are, whatever the data folder, so a test can't be kept away from the
+/// player's own: that kind stays Python's.
+pub fn clear_cache(p: blockintosh.places.Places, kind: str) -> str needs { std.sys.Fs, std.os.Libc } fails { blockintosh.json.Handoff } {
+    if kind == "shaders" { fail no("shader caches") }
+    let artifacts = blockintosh.files.resolve(p.artifacts) catch { std.sys.IoError { .. } => fail no("the artifacts folder can't be resolved") }
+    let here = blockintosh.places.Places { artifacts, ..p.clone() }
+    let paths: Vec<str> = []
+    for path in blockintosh.caches.entries(here, .None, kind)? {
+        let root = if blockintosh.files.is_under(path, here.data) { here.data.clone() } else { here.artifacts.clone() }
+        paths.push(contained(path, root)?)
+    }
+    let freed: i64 = 0
+    let removed: i64 = 0
+    for path in paths {
+        if kind == "logs" {
+            if path.ends_with(".jsonl") { continue }
+            let amount = blockintosh.caches.size(path) + blockintosh.caches.size("${path[0..path.len() - 4]}.events.jsonl")
+            if !remove_log(path) { continue }
+            freed += amount
+        } else {
+            let amount = blockintosh.caches.size(path)
+            std.sys.Fs.remove_tree(path) catch { std.sys.IoError { .. } => fail no("a cache that can't be removed") }
+            freed += amount
+        }
+        removed += 1
+    }
+    "Cleared $kind: $removed item${if removed == 1 { "" } else { "s" }}, ${format_size(freed)} freed."
+}
+
+/// A number with zeros before it.
+pub fn pad(n: i64, width: u64) -> str {
+    let text = "$n"
+    while text.len() < width { text = "0$text" }
+    text
+}
+
+pub fn date_text(d: std.time.DateTime, dash: str, colon: str) -> str {
+    "${pad(d.date.year.to_i64(), 4)}$dash${pad(d.date.month.to_i64(), 2)}$dash${pad(d.date.day.to_i64(), 2)}T${pad(d.time.hour.to_i64(), 2)}$colon${pad(d.time.minute.to_i64(), 2)}$colon${pad(d.time.second.to_i64(), 2)}"
+}
+
+/// Every folder from a path up to `boundary` is a real folder, or the path is reached through the launcher's own link.
+priv fn require_local(data: str, path: str, boundary: str) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if blockintosh.shared.managed(data, path, boundary)? { return }
+    let current = path.clone()
+    while true {
+        if blockintosh.files.itself(current) is .Some(st) { if !(st.kind is .Dir) { fail no("a treatment cache that isn't a plain folder") } }
+        if current == boundary { return }
+        current = blockintosh.files.parent_of(current)
+    }
+}
+
+priv struct Move { from: str, to: str }
+
+priv fn move_all(moves: Vec<Move>, mut done: Vec<u64>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for i in 0..moves.len() {
+        blockintosh.files.make_private_dir(blockintosh.files.parent_of(moves[i].to))?
+        std.sys.Fs.rename(moves[i].from, moves[i].to)?
+        done.push(i)
+    }
+}
+
+/// clear-treatment-cache
+pub fn clear_treatment(p: blockintosh.places.Places, r: blockintosh.arguments.Request, prefix: str) -> str
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { blockintosh.json.Handoff } {
+    let edition = r.option("edition") ?? ""
+    let root = "${p.data}/backups/treatment-cache/${r.profile}/$edition"
+    require_local(p.data, root, p.data)?
+    let users = "$prefix/drive_c/users"
+    require_local(p.data, users, prefix)?
+    let sources: Vec<str> = []
+    let seen: Vec<str> = []
+    for user in blockintosh.files.names(users) {
+        if std.text.ascii_lower_str(user) is "public" | "default" | "default user" { continue }
+        for name in ["Flighting", "treatments"] {
+            let source = "$users/$user/AppData/Roaming/${if edition == "preview" { "Minecraft Bedrock Preview" } else { "Minecraft Bedrock" }}/$name"
+            require_local(p.data, source, prefix)?
+            if !blockintosh.files.is_dir(source) { continue }
+            let real = blockintosh.files.resolve(source) catch { std.sys.IoError { .. } => fail no("a treatment cache that can't be resolved") }
+            if !seen.contains(real) {
+                seen.push(real)
+                sources.push(source)
+            }
+        }
+    }
+    if sources.is_empty() { return "No Flighting or treatments caches found for this profile’s $edition edition." }
+    let now = std.sys.Clock.wall()
+    let stamp = "${date_text(std.time.utc(now), "", "")}.${pad(now.ns % 1_000_000_000 / 1000, 6)}Z-${blockintosh.changes.random_hex()?[0..8]}"
+    let destination = "$root/$stamp"
+    let moves: Vec<Move> = []
+    let folders: Vec<str> = []
+    for source in sources {
+        let below = source[prefix.len() + 1..source.len()].clone()
+        moves.push(Move { from: source.clone(), to: "$destination/$below" })
+        folders.push(below)
+    }
+    let manifest = std.json.object()
+    manifest.push("version", blockintosh.json.int(1))
+    manifest.push("profile", blockintosh.json.text(r.profile))
+    manifest.push("edition", blockintosh.json.text(edition))
+    manifest.push("prefix", blockintosh.json.text(prefix))
+    manifest.push("createdAt", blockintosh.json.text(stamp))
+    manifest.push("state", blockintosh.json.text("moving"))
+    manifest.push("folders", blockintosh.json.texts(folders))
+    let map = manifest.finish()
+    // the complete recovery map is there before the first folder moves
+    blockintosh.files.write_json("$destination/manifest.json", map) catch { std.sys.IoError { .. } => fail no("the backup can't be made") }
+    let done: Vec<u64> = []
+    move_all(moves, mut done) catch {
+        std.sys.IoError { .. } => {
+            let back = true
+            for i in done { std.sys.Fs.rename(moves[i].to, moves[i].from) catch { std.sys.IoError { .. } => back = false } }
+            // with every folder back, only the map and empty folders are left here
+            if back { std.sys.Fs.remove_tree(destination) catch { std.sys.IoError { .. } => {} } }
+            fail no("the treatment caches can't be moved")
+        }
+    }
+    let finished = blockintosh.changes.merged(map, [blockintosh.changes.Change { key: "state", value: blockintosh.json.text("backed-up") }])?
+    blockintosh.files.write_json("$destination/manifest.json", finished) catch {
+        std.sys.IoError { .. } => fail no("the backup can't be finished")
+    }
+    let said: Vec<str> = []
+    if drop_older(p.data, root) catch { blockintosh.json.Handoff { .. } => false } {} else { said.push("Older treatment cache backups could not be removed: they stay in $root") }
+    said.push("Backed up and cleared ${moves.len()} treatment cache folders for $edition. Backup: $destination")
+    std.text.join(said, "\n")
+}
+
+/// Keep the newest three finished backups of a profile and edition.
+priv fn drop_older(data: str, root: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let finished: Vec<str> = []
+    for backup in blockintosh.caches.treatment_backups(data)? { if blockintosh.files.parent_of(backup) == root { finished.push(backup.clone()) } }
+    finished.sort()
+    let extra = if finished.len() > 3 { finished.len() - 3 } else { 0 }
+    for i in 0..extra {
+        let old = contained(finished[i], data)?
+        std.sys.Fs.remove_tree(old) catch { std.sys.IoError { .. } => return false }
+    }
+    true
+}
+
+/// Refuse links and special files anywhere in a folder.
+priv fn require_regular(folder: str) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    for name in blockintosh.files.names(folder) {
+        let st = blockintosh.files.itself("$folder/$name") ?? fail no("a pack that is changing")
+        if st.kind is .Dir { require_regular("$folder/$name")? } else if !(st.kind is .File) { fail no("a link in the pack") }
+    }
+}
+
+/// `datetime.now().isoformat()`
+pub fn local_now() -> str needs { std.sys.Clock } fails { blockintosh.json.Handoff } {
+    let now = std.sys.Clock.wall()
+    let local = std.time.local(now) catch { std.sys.IoError { .. } => fail no("no time zone") }
+    let micros = now.ns % 1_000_000_000 / 1000
+    "${date_text(local, "-", ":")}${if micros == 0 { "" } else { ".${pad(micros, 6)}" }}"
+}
+
+/// Move a folder into a new recovery folder, with a note of what it was. A failed move leaves everything as it was.
+pub fn set_aside(folder: str, destination: str, note: std.json.Value) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    std.sys.Fs.make_dir_all(destination) catch { std.sys.IoError { .. } => fail no("the recovery folder can't be made") }
+    try {
+        blockintosh.files.replace_text("$destination/removal.json", "${blockintosh.json.dumps(note, true)}\n", "$destination/.removal.tmp")?
+        std.sys.Fs.rename(folder, "$destination/${blockintosh.files.name_of(folder)}")?
+    } catch {
+        std.sys.IoError { .. } => {
+            blockintosh.files.remove_quiet("$destination/removal.json")
+            blockintosh.files.remove_quiet(destination)
+            fail no("the files can't be moved")
+        }
+    }
+}
+
+/// remove-pack
+pub fn remove_pack(p: blockintosh.places.Places, r: blockintosh.arguments.Request, prefix: str) -> str
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { blockintosh.json.Handoff } {
+    let edition = r.option("edition") ?? ""
+    let folder = ""
+    let name = ""
+    for pack in blockintosh.content.packs(blockintosh.shared.content_roots(p.data, prefix, .None)?)? {
+        if blockintosh.json.get_text(pack, "id") == r.option("pack") && blockintosh.json.get_text(pack, "edition") == .Some(edition.clone()) && folder.is_empty() {
+            folder = blockintosh.json.get_text(pack, "path") ?? ""
+            name = blockintosh.json.get_text(pack, "name") ?? fail no("a pack without a name")
+        }
+    }
+    if folder.is_empty() || !blockintosh.files.is_under(folder, prefix) || folder == prefix { fail no("a pack that isn't installed") }
+    if blockintosh.files.is_link(folder) { fail no("a linked pack") }
+    let current = blockintosh.files.parent_of(folder)
+    while current != prefix {
+        if blockintosh.files.is_link(current) && !blockintosh.shared.managed(p.data, folder, prefix)? { fail no("a link on the way to the pack") }
+        current = blockintosh.files.parent_of(current)
+    }
+    require_regular(folder)?
+    let removed = "$prefix/.removed-packs"
+    if blockintosh.files.is_link(removed) { fail no("the removed-pack folder is a link") }
+    let destination = "$removed/${blockintosh.changes.new_id()?}"
+    let below = folder[prefix.len() + 1..folder.len()].clone()
+    let note = std.json.object()
+    note.push("name", blockintosh.json.text(name))
+    note.push("originalPath", blockintosh.json.text(below))
+    note.push("edition", blockintosh.json.text(edition))
+    note.push("removedAt", blockintosh.json.text(local_now()?))
+    set_aside(folder, destination, note.finish())?
+    "Pack removed. Recovery files: $destination"
+}
+
+test "sizes read as Python writes them" {
+    assert format_size(0) == "0 bytes" && format_size(999) == "999 bytes" && format_size(4096) == "4.1 KB"
+    assert format_size(1_500_000) == "1.5 MB" && format_size(2_000_000_000_000) == "2000.0 GB"
+}

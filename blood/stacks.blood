@@ -1,0 +1,195 @@
+/// The renderer of one launch: its files, environment and DLL rules (runtime_plan and apply_environment in
+/// scripts/launcher_graphics.py), and Apple's DLSS bridge for GPTK (launch_environment in launcher_metalfx.py).
+namespace blockintosh.stacks
+
+pub struct Choice {
+    backend: str
+    /// Direct3D 11 only, for client DLLs that hook it.
+    directx11: bool
+    metal3: Option<bool>
+    ray_tracing: Option<bool>
+}
+
+pub struct Plan {
+    description: str
+    components: Vec<str>
+    environment: Vec<(str, str)>
+    overrides: Vec<str>
+}
+
+priv const MULLION_SHADERS: str = "mullion.shaderMetalVersion=320"
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+pub fn is_gptk(backend: str) -> bool { backend is "d3dmetal" | "fex-d3dmetal" | "d3dmetal-gptk3" }
+pub fn is_gptk4(backend: str) -> bool { backend is "d3dmetal" | "fex-d3dmetal" }
+
+priv fn require(there: bool) fails { blockintosh.json.Handoff } { if !there { fail no("a renderer with missing files") } }
+
+/// GPTK 4's ray tracing and Metal version. It can't build acceleration structures, so it offers ray tracing only when
+/// asked; and its Metal 4 output is damaged on macOS 27, so Metal 3 is the default there.
+priv fn gptk4_rules(c: Choice, newest: bool, metal3: bool) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    if !(c.ray_tracing == .Some(true)) { out.push(("D3DM_SUPPORT_DXR", "0")) }
+    if metal3 { out.push(("D3DM_MTL4", "0")) } else if c.metal3 == .Some(false) && newest { out.push(("D3DM_MTL4", "1")) }
+    out
+}
+
+pub fn plan(p: blockintosh.places.Places, macos: i64, c: Choice) -> Plan needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let rosetta = blockintosh.wine.runtime(p, blockintosh.places.ENGINE)
+    let fex = blockintosh.wine.runtime(p, "metalsharp-fex")
+    let newest = macos >= 27
+    let metal3 = c.metal3 ?? newest
+    let suffix = if metal3 { " · Metal 3 compatibility" } else { "" }
+    let share = "share/metalsharp/runtime"
+    if c.directx11 && c.backend.starts_with("fex-") { fail no("DirectX 11 on FEX") }
+    match c.backend {
+        "fex-mullion" => {
+            require(blockintosh.renderers.all_files("$fex/lib/mullion", ["aarch64-windows/d3d12.dll", "aarch64-windows/dxgi.dll", "aarch64-windows/winemetal.dll", "aarch64-unix/winemetal.so"]))?
+            Plan { description: "FEX · Mullion · DirectX 12 · Experimental", components: [], environment: [("GRAPHICS_BACKEND", "dxmt"), ("WINEDEBUG", "-all")],
+                   overrides: ["d3d11,d3d10core=d"] }
+        }
+        "fex-d3dmetal" => {
+            let gptk = "$fex/$share/d3dmetal-gptk4-beta4"
+            require(blockintosh.renderers.all_files("$gptk/wine", ["aarch64-windows/d3d11.dll", "aarch64-windows/d3d12.dll", "aarch64-windows/d3d12core.dll", "aarch64-windows/dxgi.dll", "aarch64-unix/d3d12.so"])
+                && blockintosh.renderers.all_files("$gptk/external", ["libd3dshared.dylib", "D3DMetal.framework/Versions/A/D3DMetal"]))?
+            let environment: Vec<(str, str)> = [("GRAPHICS_BACKEND", "d3dmetal"), ("D3DMETAL_RUNTIME_DIR", gptk.clone()), ("WINEDEBUG", "-all")]
+            for rule in gptk4_rules(c, newest, metal3) { environment.push(rule.clone()) }
+            Plan { description: "FEX · D3DMetal · GPTK 4 beta 4 · D3D11/12$suffix", components: [], environment, overrides: ["d3d11,d3d12,d3d12core,dxgi=b"] }
+        }
+        "fex-vkd3d" => {
+            if c.ray_tracing == .Some(true) { fail no("ray tracing on VKD3D") }
+            require(blockintosh.renderers.all_files("$fex/lib", ["vkd3d-proton/x86_64-windows/d3d12.dll", "vkd3d-proton/x86_64-windows/d3d12core.dll", "dxvk/x86_64-windows/dxgi.dll",
+                                                                "dxvk/x86_64-windows/d3d11.dll", "libvulkan.1.dylib", "libMoltenVK.dylib"])
+                && blockintosh.files.is_file("$fex/share/vulkan/icd.d/MoltenVK_icd.json"))?
+            let icd = "$fex/share/vulkan/icd.d/MoltenVK_icd.json"
+            Plan { description: "FEX · VKD3D-Proton · MoltenVK · DirectX 12", components: [],
+                   environment: [("GRAPHICS_BACKEND", "vkd3d"), ("WINE_SONAME_LIBVULKAN", "$fex/lib/libvulkan.1.dylib"), ("VK_DRIVER_FILES", icd.clone()), ("VK_ICD_FILENAMES", icd.clone()),
+                                 ("MVK_CONFIG_ENABLE_EXPERIMENTAL_RAY_TRACING", "0"), ("MVK_CONFIG_DEFERRED_PIPELINES", "0"), ("MVK_CONFIG_PARALLEL_STAGE_COMPILE", "0"),
+                                 ("VKD3D_CONFIG", "force_raw_va_cbv"), ("VKD3D_DEBUG", "warn"), ("DXVK_LOG_LEVEL", "warn"), ("WINEDEBUG", "-all")],
+                   overrides: ["d3d12,d3d12core,dxgi=b", "d3d11,d3d10core=d"] }
+        }
+        "dxmt" => {
+            let lane = if blockintosh.files.is_dir("$rosetta/lib/dxmt") { "$rosetta/lib/dxmt" } else { "$rosetta/lib/wine" }
+            require(blockintosh.renderers.all_files(lane, ["x86_64-windows/d3d11.dll", "x86_64-windows/dxgi.dll", "x86_64-windows/d3d10core.dll", "x86_64-windows/winemetal.dll", "x86_64-unix/winemetal.so"])
+                && (c.directx11 || blockintosh.renderers.all_files(lane, ["x86_64-windows/d3d12.dll", "x86_64-windows/d3d12core.dll"])))?
+            Plan { description: "Rosetta · Mullion · ${if c.directx11 { "DirectX 11" } else { "DirectX 12" }} · AMD AGS off · Experimental", components: [lane.clone()],
+                   environment: [("CX_ACTIVE_GRAPHICS_BACKEND", "dxmt"), ("DXMT_RUNTIME_DIR", lane.clone()), ("WINEDLLPATH_PREPEND", lane.clone())],
+                   overrides: if c.directx11 { ["d3d11,dxgi,d3d10core,winemetal=b", "d3d12,d3d12core=d", "amd_ags_x64=d"] } else { ["d3d12,d3d12core,d3d11,dxgi,d3d10core,winemetal=b", "amd_ags_x64=d"] } }
+        }
+        "d3dmetal" | "d3dmetal-gptk3" => {
+            let stable = c.backend == "d3dmetal-gptk3"
+            let gptk = if stable { "$rosetta/$share/d3dmetal-gptk3" } else { "$rosetta/$share/d3dmetal-gptk4-beta4" }
+            if stable && !blockintosh.files.is_dir(gptk) { gptk = "${p.data}/runtimes/gptk-3.0" }
+            let there = if stable { blockintosh.renderers.gptk3(gptk)? } else {
+                blockintosh.renderers.all_files("$gptk/wine/x86_64-windows", ["d3d11.dll", "d3d12.dll", "d3d12core.dll", "dxgi.dll"])
+                    && blockintosh.renderers.all_files("$gptk/external", ["libd3dshared.dylib", "D3DMetal.framework/Versions/A/D3DMetal"]) }
+            require(there)?
+            let environment: Vec<(str, str)> = [("CX_ACTIVE_GRAPHICS_BACKEND", "d3dmetal"), ("D3DMETAL_RUNTIME_DIR", gptk.clone()), ("WINEDLLPATH_PREPEND", "$gptk/wine"),
+                               ("WINE_GPTK_LIBD3DSHARED_PATH", "$gptk/external/libd3dshared.dylib")]
+            // GPTK 3 renders ray-traced worlds, so it offers ray tracing unless it is turned off
+            if stable { if c.ray_tracing == .Some(false) { environment.push(("D3DM_SUPPORT_DXR", "0")) } }
+            else { for rule in gptk4_rules(c, newest, metal3) { environment.push(rule.clone()) } }
+            let overrides: Vec<str> = ["d3d11,d3d12,d3d12core,dxgi=b"]
+            if c.directx11 {
+                // a d3d12.dll that makes no device stands in for the renderer's (native/directx11_compat)
+                require(blockintosh.files.is_file("${p.root}/artifacts/dll-injector/directx11_d3d12.dll"))?
+                overrides = ["d3d11,dxgi=b", "d3d12=n", "d3d12core=d"]
+            } else if stable && !blockintosh.files.is_file("$gptk/wine/x86_64-windows/d3d12core.dll") {
+                overrides = ["d3d11,d3d12,dxgi=b", "d3d12core=d"]
+            }
+            Plan { description: "D3DMetal · GPTK ${if stable { "3.0 stable" } else { "4 beta 4" }} · ${if c.directx11 { "DirectX 11" } else { "D3D11/12" }}${if stable { "" } else { suffix }}",
+                   components: ["$gptk/wine"], environment, overrides }
+        }
+        _ => fail no("another renderer")
+    }
+}
+
+/// What an earlier renderer, or the parent process, may have left in the environment.
+priv fn inherited() -> Vec<str> {
+    ["GRAPHICS_BACKEND", "ACTIVE_GRAPHICS_BACKEND", "VKD3D_DEBUG", "VKD3D_CONFIG", "DXVK_LOG_LEVEL", "CX_ACTIVE_GRAPHICS_BACKEND", "CX_APPLEGPTK_LIBD3DSHARED_PATH",
+     "WINEDLLPATH_PREPEND", "WINE_GPTK_LIBD3DSHARED_PATH", "WINE_SONAME_LIBVULKAN", "WINEDLLPATH", "D3DMETAL_RUNTIME_DIR", "DXMT_RUNTIME_DIR",
+     "DXVK_CONFIG_FILE", "DXMT_CONFIG_FILE", "VKD3D_CONFIG_FILE", "VKD3D_METALFX_SPATIAL", "VK_ICD_FILENAMES", "VK_DRIVER_FILES",
+     "MVK_ENABLE_EXPERIMENTAL_RAY_TRACING", "MVK_CONFIG_ENABLE_EXPERIMENTAL_RAY_TRACING", "MVK_CONFIG_DEFERRED_PIPELINES", "MVK_CONFIG_PARALLEL_STAGE_COMPILE",
+     "BOM_VKD3D_ALLOW_NO_TRANSFORM_FEEDBACK", "BOM_EXPERIMENTAL_VKD3D_RUNTIME", "BOM_METAL_COMPATIBILITY_LIBRARY", "BOM_EXPERIMENTAL_GPTK2_RUNTIME", "BOM_METALFX_TRACE",
+     "BOM_METALFX_PRIVATE_OUTPUT", "D3DM_MTL4", "D3DM_ENABLE_METALFX", "D3DM_SUPPORT_DXR", "D3DM_VENDOR_ID", "D3DM_DEVICE_ID", "BOM_PROBE_METALFX", "BOM_PROBE_NVIDIA_IDENTITY",
+     "BLOCKINTOSH_MOLTENVK", "MULLION_D3D12_METAL4", "METALSHARP_METAL_VERSION"]
+}
+
+/// Put the renderer's environment in place of any other's. The caller joins its DLL rules with its own.
+pub fn apply(mut env: blockintosh.environment.Environment, c: Choice, plan: Plan) {
+    env.unset(inherited())
+    for (key, value) in plan.environment { env.set(key, value) }
+    env.set("WINEDLLPATH", std.text.join(plan.components, ":"))
+    if c.backend is "dxmt" | "fex-mullion" {
+        let config = env.text("MULLION_CONFIG")
+        if !config.contains("shaderMetalVersion") { env.set("MULLION_CONFIG", if config.is_empty() { MULLION_SHADERS } else { "$config;$MULLION_SHADERS" }) }
+        env.set("MULLION_D3D12_METAL4", "0")
+    }
+    if c.backend == "fex-vkd3d" { env.set("METALSHARP_METAL_VERSION", "3") }
+    if c.backend == "fex-d3dmetal" {
+        // FEX's Wine divides the display for MetalFX by Mullion's setting, and only when D3DMetal is named this way
+        let config = env.text("D3DMETAL_METALFX_CONFIG")
+        env.unset(["D3DMETAL_METALFX_CONFIG", "GRAPHICS_BACKEND", "ACTIVE_GRAPHICS_BACKEND", "MULLION_CONFIG", "MULLION_CONFIG_FILE", "MULLION_METALFX_SPATIAL_SWAPCHAIN"])
+        if !config.is_empty() && env.has("BOM_METALFX_SPATIAL_FACTOR") {
+            env.set("ACTIVE_GRAPHICS_BACKEND", "d3dmetal")
+            env.set("MULLION_CONFIG", config)
+            env.set("D3DMETAL_METALFX_CONFIG", config)
+        } else { env.set("GRAPHICS_BACKEND", "d3dmetal") }
+    }
+}
+
+/// Apple's DLSS-to-MetalFX bridge under the names games look for, in a folder of links that lives as long as the launch.
+pub fn bridge(mut env: blockintosh.environment.Environment, backend: str, folder: str) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let wine = if backend == "fex-d3dmetal" { "${env.text("D3DMETAL_RUNTIME_DIR")}/wine" } else { env.text("WINEDLLPATH_PREPEND") }
+    let lanes = if backend == "fex-d3dmetal" { [("aarch64-windows", ".dll"), ("aarch64-unix", ".so")] } else { [("x86_64-windows", ".dll"), ("x86_64-unix", ".so")] }
+    for (lane, suffix) in lanes { require(blockintosh.renderers.all_files("$wine/$lane", ["nvngx-on-metalfx$suffix", "nvapi64$suffix"]))? }
+    try {
+        for (lane, suffix) in lanes {
+            std.sys.Fs.make_dir_all("$folder/$lane")?
+            for name in blockintosh.files.names("$wine/$lane") {
+                if name == "nvngx$suffix" || name == "_nvngx$suffix" { continue }
+                std.sys.Fs.symlink(blockintosh.files.resolve("$wine/$lane/$name")?, "$folder/$lane/$name")?
+            }
+            for name in ["nvngx", "_nvngx"] { std.sys.Fs.symlink(blockintosh.files.resolve("$wine/$lane/nvngx-on-metalfx$suffix")?, "$folder/$lane/$name$suffix")? }
+        }
+    } catch { std.sys.IoError { .. } => fail no("the MetalFX bridge can't be laid out") }
+    env.set("D3DM_VENDOR_ID", "0x10de")
+    env.set("D3DM_DEVICE_ID", "0x2684")
+    env.set("WINEDLLPATH_PREPEND", folder)
+    env.set("WINEDLLPATH", if env.has("WINEDLLPATH") { "$folder:${env.text("WINEDLLPATH")}" } else { folder.clone() })
+    env.set("WINEDLLOVERRIDES", "${env.text("WINEDLLOVERRIDES")};nvngx,_nvngx,nvapi64=b")
+    env.set("D3DM_ENABLE_METALFX", "1")
+    env.unset(["BOM_METALFX_TRACE"])
+    env.set("D3DM_MTL4", "0")
+}
+
+/// Restart the prefix's session when this launch draws in another way than its last one (prepare_session).
+pub fn settle(wine: blockintosh.steps.Wine, env: blockintosh.environment.Environment, backend: str)
+    needs { std.sys.Fs, std.sys.Process } fails { blockintosh.json.Handoff, blockintosh.steps.Stopped } {
+    let marker = "${wine.prefix}/.blockintosh-graphics.json"
+    let previous = std.json.object().finish()
+    if blockintosh.files.is_file(marker) { previous = blockintosh.files.read_json(marker)? ?? fail no("an unreadable renderer record") }
+    let current: Vec<(str, str)> = [("backend", backend.clone()), ("metalMode", env.get("D3DM_MTL4") ?? "default")]
+    if is_gptk(backend) { current.push(("inputScale", env.get("BOM_GPTK_METALFX_SCALE") ?? "off")) } else {
+        current.push(("inputScale", env.get("BOM_FEX_METALFX_SCALE") ?? "off"))
+        current.push(("rtx", env.get("BOM_FEX_RTX") ?? "0"))
+        current.push(("dlss", env.get("BOM_FEX_DLSS") ?? "0"))
+        current.push(("runtime", "blockintosh-wine-${blockintosh.renderers.VERSION}"))
+    }
+    let changed = false
+    for (key, otherwise) in [("backend", "d3dmetal"), ("metalMode", "default"), ("inputScale", "off"), ("runtime", ""), ("rtx", ""), ("dlss", "")] {
+        let now = otherwise.clone()
+        for (name, value) in current { if name == key { now = value.clone() } }
+        let before = match blockintosh.json.get(previous, key) {
+            .None => otherwise.clone()
+            .Some(.Str { value }) => value.clone()
+            _ => fail no("an unusual renderer record")
+        }
+        if now != before { changed = true }
+    }
+    if changed { blockintosh.steps.restart(wine, env, "The selected Wine session could not restart for its graphics backend.", blockintosh.steps.LATE)? }
+    let out = std.json.object()
+    for (key, value) in current { out.push(key, blockintosh.json.text(value)) }
+    blockintosh.files.write_json(marker, out.finish()) catch { std.sys.IoError { .. } => fail no("a renderer record that can't be written") }
+}

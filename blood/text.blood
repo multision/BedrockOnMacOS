@@ -1,0 +1,109 @@
+/// Python's text rules, where Blood's own differ: the launcher's saved data was written by them.
+namespace blockintosh.text
+
+/// `str.isspace` for one scalar, which `str.strip` uses.
+pub fn is_space(c: u32) -> bool {
+    (c >= 9 && c <= 13) || (c >= 28 && c <= 32) || c == 0x85 || c == 0xA0 || c == 0x1680
+        || (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000
+}
+
+/// The line breaks of `str.splitlines`.
+priv fn is_break(c: u32) -> bool {
+    (c >= 10 && c <= 13) || (c >= 28 && c <= 30) || c == 0x85 || c == 0x2028 || c == 0x2029
+}
+
+/// `str.strip`.
+pub fn strip(s: str) -> str {
+    let from: u64 = 0
+    let to: u64 = 0
+    let started = false
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        let c: u32 = d.c
+        if !is_space(c) {
+            if !started {
+                from = at
+                started = true
+            }
+            to = at + d.len
+        }
+        at += d.len
+    }
+    if started { s[from..to].clone() } else { "" }
+}
+
+/// `s[:n]`, counted in code points.
+pub fn take(s: str, n: u64) -> str {
+    let at: u64 = 0
+    let count: u64 = 0
+    while at < s.len() && count < n {
+        at += std.text.decode_char(s, at).len
+        count += 1
+    }
+    s[0..at].clone()
+}
+
+/// The text after its first `n` characters.
+pub fn drop(s: str, n: u64) -> str { s[take(s, n).len()..s.len()].clone() }
+
+/// `len(s)`.
+pub fn length(s: str) -> u64 {
+    let at: u64 = 0
+    let count: u64 = 0
+    while at < s.len() {
+        at += std.text.decode_char(s, at).len
+        count += 1
+    }
+    count
+}
+
+/// `str.splitlines`.
+pub fn lines(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let from: u64 = 0
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        let c: u32 = d.c
+        if is_break(c) {
+            out.push(s[from..at].clone())
+            at += d.len
+            if c == 13 && at < s.len() && s.byte(at) == '\n' { at += 1 }
+            from = at
+        } else {
+            at += d.len
+        }
+    }
+    if from < s.len() { out.push(s[from..s.len()].clone()) }
+    out
+}
+
+/// What `Path.read_text` does to line endings.
+pub fn universal_newlines(s: str) -> str {
+    if !s.contains("\r") { return s.clone() }
+    s.replace("\r\n", "\n").replace("\r", "\n")
+}
+
+/// `s.split(sep, 1)[0]`.
+pub fn before(s: str, sep: str) -> str {
+    let at = s.find(sep) catch { NotFound { .. } => return s.clone() }
+    s[0..at].clone()
+}
+
+test "strip removes Unicode spaces and keeps inner ones" {
+    assert strip("\u{3000} a b\u{a0}\n") == "a b"
+    assert strip(" \t\n") == ""
+}
+
+test "take and length count code points" {
+    assert take("héllo", 2) == "hé"
+    assert take("hi", 200) == "hi"
+    assert length("héllo") == 5
+}
+
+test "lines splits as Python does" {
+    assert lines("a\r\nb\rc\n\nd") == ["a", "b", "c", "", "d"]
+    assert lines("a\n") == ["a"]
+    assert lines("").len() == 0
+}

@@ -17,9 +17,14 @@ DERIVED_LANGS = {'zh-HK', 'fr-CA', 'es-MX', 'pt'}
 DIALOG_KEY = 'Updating Language, Please Wait'
 
 
+def unescape(text):
+    return (text.replace('\\n', '\n').replace('\\r', '\r').replace('\\t', '\t')
+            .replace('\\"', '"').replace('\\\\', '\\'))
+
+
 def load(lang):
     text = (LOCALES / (lang + '.lproj') / 'Localizable.strings').read_text(encoding='utf-8')
-    pairs = PAIR.findall(text)
+    pairs = [(unescape(k), v) for k, v in PAIR.findall(text)]
     return dict(pairs), len(pairs)
 
 
@@ -67,13 +72,15 @@ class LauncherStringsTests(unittest.TestCase):
         core = set(json.load(open(ROOT / 'tests' / 'human-core.json', encoding='utf-8')))
         self.assertEqual(len(core), 92, 'the human core reference must stay the 92 hand keys')
         catalog = set(json.load(open(ROOT / 'scripts' / 'string-catalog.json', encoding='utf-8')))
+        english = set(json.load(open(ROOT / 'scripts' / 'english-catalog.json', encoding='utf-8')))
         for lang in sorted(LANGS):
             keys = set(load(lang)[0])
             self.assertTrue(core <= keys, lang + ': the shared human core is intact')
             # retired keys live on as inert extras inside the tables: the master-switch family
             # and the game-language family (retired: Minecraft keeps its own in-game choice)
-            self.assertTrue(keys <= core | catalog | self.RETIRED,
-                            lang + ': no orphan keys beyond the documented retired sets')
+            allowed = core | catalog | self.RETIRED | (english if lang == 'en' else set())
+            self.assertTrue(keys <= allowed, lang + ': no orphan keys beyond the documented retired sets')
+        self.assertTrue(english <= set(load('en')[0]), 'the English table covers every UI string and description')
 
     def test_completed_languages_cover_all_but_the_pending_paragraphs(self):
         catalog = set(json.load(open(ROOT / 'scripts' / 'string-catalog.json', encoding='utf-8')))
@@ -115,12 +122,99 @@ class LauncherStringsTests(unittest.TestCase):
 
     def test_prepare_source_regenerates_the_catalog(self):
         prepare = (ROOT / 'scripts' / 'prepare_source.sh').read_text(encoding='utf-8')
+        self.assertIn('prepare-source-gui.swift', prepare, 'prepare_source.sh exposes its native GUI')
+        self.assertIn('--update-language-tables', prepare, 'the script supports non-interactive table updates')
+        self.assertIn('--skip-language-tables', prepare, 'the script supports skipping table updates')
+        self.assertIn('--blood-build', prepare, 'the CLI can build the experimental Blood app')
+        self.assertIn('scripts/build-blood-app.py', prepare, 'the Blood option packages the app with its backend')
+        self.assertIn('artifacts/blood/toolchain/blood', prepare,
+                      'the Blood build uses the compiler from its pinned artifacts path')
+        installer = prepare.index('scripts/install-blood-toolchain.py')
+        self.assertLess(installer, prepare.index('==> 1. Verifying'),
+                        'the pinned compiler is installed before source preparation starts')
+        self.assertIn('blockintosh.main -o "$BLOOD_BACKEND"', prepare,
+                      'the Blood option compiles the experimental backend before packaging')
+        self.assertIn('--check-existing', prepare,
+                      'an existing Blood app is skipped only after its packaged backend is verified')
+        self.assertIn('.incomplete-$BLOOD_APP_STAMP', prepare,
+                      'an incomplete Blood app is quarantined rather than mistaken for a successful export')
+        self.assertIn('Choice [2]: ', prepare, 'the CLI asks for a translation engine before building')
+        self.assertIn('ArgosTranslate (faster)', prepare, 'the CLI offers the faster Argos engine')
+        self.assertIn('Apple Translate (native, with Argos fallback)', prepare,
+                      'the CLI offers native Apple translation with a fallback')
+        self.assertIn('TRANSLATION_ENGINE="apple"', prepare,
+                      'non-interactive builds default to Apple Translate when no engine was selected')
+        self.assertIn('PREPARE_SOURCE_GUI', prepare, 'the GUI gets a visible prompt despite piped stdin')
+        self.assertIn('ensure_apple_translation_harness', prepare,
+                      'language updates install the Apple harness before invoking the translator')
+        self.assertIn('swiftc -O "$source" -o "$temporary"', prepare,
+                      'a missing or stale translation harness is compiled automatically')
+        self.assertIn('ensure_argos_translation_runtime', prepare,
+                      'language updates detect and prepare the Argos fallback runtime')
+        self.assertIn("import torch; import argostranslate.package, argostranslate.translate", prepare,
+                      'Argos readiness includes the Torch dependency used by the fallback')
+        self.assertIn('python3 -m venv --system-site-packages "$venv"', prepare,
+                      'missing translation dependencies are isolated from the system Python')
+        self.assertIn('"$argos_python" -m pip install argostranslate torch', prepare,
+                      'missing Argos and Torch dependencies install into the translation environment')
+        self.assertIn('translate-catalog.py" --needs-translation', prepare,
+                      'completed tables skip translation engine setup and first-run model installation')
+        self.assertIn('XDG_DATA_HOME="$translation_artifacts/data"', prepare,
+                      'Argos model storage is redirected to project artifacts')
+        self.assertIn('XDG_CACHE_HOME="$translation_artifacts/cache"', prepare,
+                      'Argos model downloads and cache stay under project artifacts')
+        self.assertIn('ARGOS_PACKAGES_DIR="$translation_artifacts/data/argos-translate/packages"', prepare,
+                      'installed language models are stored beneath artifacts')
+        self.assertIn('python3 "$ROOT/scripts/translate-catalog.py" --local all', prepare,
+                      'Apple Translate runs before Argos dependencies are needed')
+        self.assertIn('Installing Argos only for languages Apple Translate could not complete', prepare,
+                      'the large Argos runtime installs only when native translation needs its fallback')
+        self.assertIn('"$TRANSLATION_PYTHON" "$ROOT/scripts/translate-catalog.py" --argos all', prepare,
+                      'the Argos fallback uses the runtime whose dependencies were verified')
+        self.assertIn('from launcher_paths import ENGINE, engine_root', prepare,
+                      'build tools use the same canonical runtime as the launcher')
+        self.assertIn('build-gameinput.py" --engine "$ENGINE"', prepare,
+                      'GameInput receives the runtime where prepare_source staged widl')
+        self.assertLess(prepare.index('scripts/gdk_cache.py" install'), prepare.index('build-intel-app.py'),
+                        'the committed GDK runtime is installed before the Intel app build')
+        gui = (ROOT / 'scripts' / 'prepare-source-gui.swift').read_text(encoding='utf-8')
+        self.assertIn('Time Elapsed:', prepare, 'the terminal footer shows elapsed preparation time')
+        self.assertIn('Time Remaining:', prepare, 'the terminal footer estimates remaining time')
+        self.assertIn('PREPARE_STAGE_WEIGHTS=', prepare, 'the terminal ETA follows preparation stages')
+        self.assertIn('Time Elapsed:', gui, 'the GUI shows elapsed time beneath its progress indicator')
+        self.assertIn('Time Remaining:', gui, 'the GUI estimates remaining time beneath its progress indicator')
+        self.assertIn('consumeProgressMarkers', gui, 'the GUI ETA advances with build stages')
+        self.assertIn('Build App in Blood language (experimental)', gui,
+                      'the GUI exposes the experimental Blood app option')
+        self.assertIn('arguments.append("--blood-build")', gui,
+                      'the GUI forwards the Blood app option to the preparation script')
+        self.assertIn('Cancel build', gui, 'the GUI exposes a cancel control')
+        self.assertIn('Darwin.kill(-processGroup, SIGTERM)', gui,
+                      'cancel stops the isolated build process group, not only the shell')
+        self.assertIn('logView.backgroundColor = .textBackgroundColor', gui,
+                      'the log background follows the system appearance')
+        self.assertIn('.foregroundColor: NSColor.textColor', gui,
+                      'log text uses the matching adaptive foreground color')
+        self.assertIn('Copy log', gui, 'the GUI can copy build output for troubleshooting')
+        self.assertIn('followOutput', gui, 'new output does not pull the view away from a scrolled-up reader')
+        self.assertIn('task.standardInput = input', gui, 'GUI answers the language question through stdin')
+        self.assertIn('languageAnswer = languageButton.state == .on ? "Y" : "N"', gui,
+                      'the language checkbox maps directly to the requested Y or N input')
+        self.assertIn('translationEnginePopup.addItems(withTitles:', gui,
+                      'the GUI offers both translation engines before starting preparation')
+        self.assertIn('arguments.append("--translation-engine=\\(translationEngine)")', gui,
+                      'the GUI passes the selected engine to prepare_source.sh')
+        self.assertIn("['/bin/bash'] + sys.argv[1:]", gui,
+                      'the GUI invokes the shell script with its options as actual arguments')
         self.assertIn('generate-string-catalog.py', prepare,
                       'every source preparation rebuilds the translatable catalog before the app builds')
+        self.assertIn('generate-english-catalog.py', prepare,
+                      'every source preparation extracts every English UI string and description')
         # step 10 exports the English identity table, then asks whether to check & verify the tables
         self.assertIn('translate-catalog.py" --export-en', prepare, 'en.lproj is exported fresh every run')
         self.assertIn('Do you want to check & verify Language tables are up-to-date?', prepare)
-        self.assertIn('--local all', prepare, 'yes: tables are topped up locally')
+        self.assertIn('--local', prepare, 'Apple choice uses the local pipeline with Argos fallback')
+        self.assertIn('--argos', prepare, 'Argos choice uses the Argos-only pipeline')
         self.assertIn('--verify', prepare, 'yes: coverage is verified')
         self.assertIn('Languages may not be up-to-date. Continue anyway?', prepare,
                       'no: a confirmation warns that tables may lag the catalog')

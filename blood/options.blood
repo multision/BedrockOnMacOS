@@ -1,0 +1,213 @@
+/// The game's own options.txt files, and the skin the player selected in one (scripts/launcher_content.py,
+/// read_graphics in launcher_service.py and selected_skin in launcher_pictures.py).
+namespace blockintosh.options
+
+priv const MAX_IMAGE: u64 = 4_194_304
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+/// Every options.txt of a prefix, for one edition or both.
+pub fn files(data: str, prefix: str, edition: Option<str>) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let out: Vec<str> = []
+    for root in blockintosh.shared.content_roots(data, prefix, edition)? {
+        if blockintosh.files.is_file("$root/minecraftpe/options.txt") { out.push("$root/minecraftpe/options.txt") }
+    }
+    out
+}
+
+/// The one the game saved last.
+pub fn latest(paths: Vec<str>) -> Option<str> needs { std.sys.Fs } {
+    let best: Option<(i64, str)> = .None
+    for path in paths {
+        let info = blockintosh.files.follow(path) ?? continue
+        let newer = match best { .Some((at, _)) => info.modified.ns > at, .None => true }
+        if newer { best = .Some((info.modified.ns, path.clone())) }
+    }
+    match best { .Some((_, path)) => .Some(path), .None => .None }
+}
+
+priv fn up(path: str, levels: u64) -> str {
+    let at = path.clone()
+    for _ in 0..levels { at = blockintosh.files.parent_of(at) }
+    at
+}
+
+priv fn hidden_user(name: str) -> bool { std.text.ascii_lower_str(name) is "public" | "default" | "default user" }
+
+/// Release's shared content folder; none where Python asks for the profile to be prepared first.
+pub fn shared_content(data: str, prefix: str) -> Option<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let old = blockintosh.shared.migrated_sources(data, prefix)?
+    let found: Vec<(str, str)> = []
+    for path in blockintosh.shared.matching("$prefix/drive_c/users", "*/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang") {
+        let is_shared = blockintosh.shared.managed(data, path, prefix)?
+        let resolved = blockintosh.files.resolve(path) catch { std.sys.IoError { .. } => fail no("a content folder that can't be resolved") }
+        let moved = false
+        for source in old { if blockintosh.files.is_under(resolved, source) { moved = true } }
+        if moved && !is_shared { continue }
+        if !is_shared && !blockintosh.files.is_under(resolved, prefix) { return .None }
+        let known = false
+        for (at, _) in found { if at == resolved { known = true } }
+        if known { fail no("one content folder under two names") }
+        found.push((resolved, path.clone()))
+    }
+    if found.len() == 1 { return .Some(found[0].1.clone()) }
+    if latest(files(data, prefix, .None)?) is .Some(path) {
+        if path.contains("/Users/") { return .Some("${up(path, 5)}/Shared/games/com.mojang") }
+    }
+    let users: Vec<str> = []
+    for name in blockintosh.files.names("$prefix/drive_c/users") {
+        if !hidden_user(name) && blockintosh.files.is_dir("$prefix/drive_c/users/$name") { users.push(name.clone()) }
+    }
+    if users.len() != 1 { return .None }
+    .Some("$prefix/drive_c/users/${users[0]}/AppData/Roaming/Minecraft Bedrock/Users/Shared/games/com.mojang")
+}
+
+/// The content folder the game used last.
+pub fn active_content(data: str, prefix: str) -> Option<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if latest(files(data, prefix, .None)?) is .Some(path) { return .Some(up(path, 2)) }
+    shared_content(data, prefix)?
+}
+
+/// The file's settings; a repeated one keeps its last value.
+priv fn values(text: str) -> Map<str, str> {
+    let out: Map<str, str> = Map.new()
+    for line in blockintosh.text.lines(text) {
+        let at = line.find(":") catch { NotFound { .. } => continue }
+        out.insert(line[0..at].clone(), line[at + 1..line.len()].clone())
+    }
+    out
+}
+
+/// `int(text)` for the whole numbers the game writes.
+priv fn whole(text: str) -> std.json.Value fails { blockintosh.json.Handoff } {
+    let value = blockintosh.text.strip(text)
+    for i in 0..value.len() {
+        if value.byte(i) < '0' || value.byte(i) > '9' { fail no("an unusual frame limit in options.txt") }
+    }
+    blockintosh.json.int(std.num.parse_i64(value) catch { _ => fail no("an unusual frame limit in options.txt") })
+}
+
+/// VSync and the frame limit of an edition, as the launcher shows them.
+pub fn graphics(data: str, prefix: str, edition: str, s: blockintosh.settings.Settings) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let chosen = s.pacing(edition)?
+    let vsync = true
+    let fps = blockintosh.json.int(0)
+    let advanced = blockintosh.json.int(0)
+    let shown = std.json.Value.Null
+    if latest(files(data, prefix, .Some(edition.clone()))?) is .Some(path) {
+        let found = values(blockintosh.files.read_text(path) ?? fail no("an unreadable options.txt"))
+        shown = blockintosh.json.text(path)
+        vsync = found.lookup("gfx_vsync") == .Some("1")
+        if chosen is .None { fps = whole(found.lookup("gfx_max_framerate") ?? "0")? }
+        advanced = whole(found.lookup("gfx_max_framerate_advanced") ?? "0")?
+    }
+    if chosen is .Some(pacing) {
+        vsync = pacing.vsync
+        fps = blockintosh.json.int(pacing.fps)
+    }
+    let out = std.json.object()
+    out.push("available", blockintosh.json.flag(true))
+    out.push("path", shown)
+    out.push("vsync", blockintosh.json.flag(vsync))
+    out.push("fps", fps)
+    out.push("advancedFPS", advanced)
+    out.finish()
+}
+
+/// A readable image inside a folder, with no link at its end.
+priv fn is_local_image(path: str, folder: str) -> bool needs { std.sys.Fs } {
+    if blockintosh.files.is_link(path) { return false }
+    let real = blockintosh.files.resolve(path) catch { std.sys.IoError { .. } => return false }
+    let inside = blockintosh.files.resolve(folder) catch { std.sys.IoError { .. } => return false }
+    let info = blockintosh.files.follow(path) ?? return false
+    blockintosh.files.is_under(real, inside) && info.kind is .File && info.len > 0 && info.len <= MAX_IMAGE
+}
+
+/// `str(uuid.UUID(text))`; none when it isn't one.
+pub fn uuid(text: str) -> Option<str> {
+    let hex = std.text.ascii_lower_str(text.replace("urn:", "").replace("uuid:", "").replace("{", "").replace("}", "").replace("-", ""))
+    if hex.len() != 32 { return .None }
+    let value = "${hex[0..8]}-${hex[8..12]}-${hex[12..16]}-${hex[16..20]}-${hex[20..32]}"
+    if blockintosh.profiles.is_uuid(value) { .Some(value) } else { .None }
+}
+
+priv fn small_json(path: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let info = blockintosh.files.follow(path) ?? return .None
+    if blockintosh.files.is_link(path) || info.len > 1_048_576 { return .None }
+    let raw = blockintosh.files.read_text(path) ?? return .None
+    blockintosh.json.parse(if raw.starts_with("\u{feff}") { raw[3..raw.len()].clone() } else { raw })?
+}
+
+/// A texture's path below its pack; none for one that leaves it or isn't a PNG.
+priv fn texture_path(texture: str) -> Option<str> {
+    if texture.contains("\\") || texture.starts_with("/") { return .None }
+    let parts: Vec<str> = []
+    for part in texture.split("/") {
+        if part == ".." { return .None }
+        if !part.is_empty() && part != "." { parts.push(part.clone()) }
+    }
+    if parts.is_empty() || std.text.ascii_lower_str(blockintosh.files.suffix_of(parts[parts.len() - 1])) != ".png" { return .None }
+    .Some(std.text.join(parts, "/"))
+}
+
+priv fn skin_in(folder: str, pack: str, skin: str) -> Option<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let manifest = small_json("$folder/manifest.json")? ?? return .None
+    let header = blockintosh.json.get(manifest, "header") ?? return .None
+    if uuid(blockintosh.json.get_text(header, "uuid") ?? "") != .Some(pack.clone()) { return .None }
+    let listed = small_json("$folder/skins.json")? ?? return .None
+    let .Some(.List { items }) = blockintosh.json.get(listed, "skins") else { return .None }
+    for i in 0..items.len() {
+        if blockintosh.json.get_text(items[i], "localization_name") != .Some(skin.clone()) { continue }
+        let relative = texture_path(blockintosh.json.get_text(items[i], "texture") ?? "") ?? continue
+        if is_local_image("$folder/$relative", folder) { return .Some("$folder/$relative") }
+    }
+    .None
+}
+
+/// The selected classic skin's image, found in the account's own readable packs; none for any other skin.
+pub fn selected_skin(data: str, prefix: str, xuid: Option<str>, games: Vec<std.json.Value>) -> Option<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let account = xuid ?? ""
+    let candidates: Vec<str> = []
+    for path in files(data, prefix, .None)? {
+        let boundary = if blockintosh.shared.managed(data, path, prefix)? { up(path, 2) } else { prefix.clone() }
+        if !is_local_image(path, boundary) { continue }
+        let found = values(blockintosh.files.read_text(path) ?? return .None)
+        let folder = blockintosh.files.name_of(up(path, 4))
+        let matches = if account.is_empty() { folder == "Shared" } else {
+            match found.lookup("last_xuid") { .Some(own) => own == account, .None => folder == account }
+        }
+        if matches { candidates.push(path.clone()) }
+    }
+    let chosen = latest(candidates) ?? return .None
+    let selected = values(blockintosh.files.read_text(chosen) ?? return .None).lookup("game_skintypefull") ?? return .None
+    if selected.len() < 38 || !std.text.is_char_boundary(selected, 36) || selected.byte(36) != '_' { return .None }
+    let pack = uuid(selected[0..36].clone()) ?? return .None
+    let skin = selected[37..selected.len()].clone()
+    if blockintosh.text.length(skin) > 200 { return .None }
+    let content = up(chosen, 2)
+    let shared = shared_content(data, prefix)? ?? return .None
+    let roots: Vec<str> = ["$content/skin_packs", "$content/custom_skins", "$shared/skin_packs", "$shared/custom_skins"]
+    for game in games { roots.push("${blockintosh.json.get_text(game, "path") ?? ""}/data/skin_packs") }
+    let seen: Vec<str> = []
+    for root in roots {
+        if seen.contains(root) || blockintosh.files.is_link(root) { continue }
+        seen.push(root.clone())
+        let folders: Vec<str> = [root.clone()]
+        for name in blockintosh.files.names(root) { if folders.len() <= 500 { folders.push("$root/$name") } }
+        for folder in folders {
+            if blockintosh.files.is_link(folder) || !blockintosh.files.is_dir(folder) { continue }
+            if skin_in(folder, pack, skin)? is .Some(found) { return .Some(found) }
+        }
+    }
+    .None
+}
+
+test "a UUID is written one way" {
+    assert uuid("{0F8FAD5B-D9CB-469F-A165-70867728950E}") == .Some("0f8fad5b-d9cb-469f-a165-70867728950e")
+    assert uuid("0f8fad5b") is .None && uuid("zf8fad5b-d9cb-469f-a165-70867728950e") is .None
+}
+
+test "a texture stays in its pack" {
+    assert texture_path("a//./b.PNG") == .Some("a/b.PNG")
+    assert texture_path("../b.png") is .None && texture_path("/b.png") is .None && texture_path("b.jpg") is .None
+}

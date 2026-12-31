@@ -367,7 +367,8 @@ for. Expect these limits:
   the pinned digest still holds and Wine there finds the UWP DLLs. The host runs as the game's own process
   (`host <exe>`), not behind `start.exe /exec` as GDK launches on FEX do. Blockintosh Wine 6.0 arm64 starts child
   processes with `posix_spawn` (`spawn_wineloader`), which never routes them into `BOM_GAME_HOST_EXEC`; only the exec
-  path (`loader_exec`) did, so a 6.0 GDK launch on FEX also ends up in `wine.app` rather than its host. Like Wine's
+  path (`loader_exec`) did, so a 6.0 GDK launch on FEX also ends up in `wine.app` rather than its host. Blockintosh
+  Wine 10.0 runs a program that a hosted game starts in that host again. Like Wine's
   FEX hosts, this one needs the cross-architecture entitlement with Blockintosh Wine's provisioning profile (Wine
   execs hosts with 4K pages). `build-game-host.py` signs it that way when the Mac has a Developer ID identity, and
   release signing (`sign_release_app.py`) does the same with the profile from the bundled arm64 runtime.

@@ -6,8 +6,8 @@
 //   swiftc -O scripts/apple-translate.swift -o scripts/apple-translate
 // The pipeline calls it automatically:  python3 scripts/translate-catalog.py --apple ar
 //
-// Written against the per-string session API (translate(_ string: String)), which every
-// macOS 26 SDK ships; newer SDKs add a batch variant, but per-string works everywhere.
+// Uses the batch session API so one warm TranslationSession handles groups of strings instead
+// of awaiting one translation at a time. The caller keeps each process to a few hundred strings.
 
 import Foundation
 import Translation
@@ -36,12 +36,24 @@ if #available(macOS 26.0, *) {
         let source = Locale.Language(languageCode: "en")
         let target = Locale.Language(identifier: decoded.target)
         let session = TranslationSession(installedSource: source, target: target)
-        var out: [String] = []
-        for text in decoded.strings {
-            let response = try await session.translate(text)
-            out.append(response.targetText)
+        var out = [String?](repeating: nil, count: decoded.strings.count)
+        for start in stride(from: 0, to: decoded.strings.count, by: 100) {
+            let end = min(start + 100, decoded.strings.count)
+            let requests = (start..<end).map { index in
+                TranslationSession.Request(sourceText: decoded.strings[index], clientIdentifier: String(index))
+            }
+            let responses = try await session.translations(from: requests)
+            for response in responses {
+                guard let id = response.clientIdentifier, let index = Int(id), index >= start, index < end else {
+                    fail("invalid translation response identifier")
+                }
+                out[index] = response.targetText
+            }
         }
-        let json = try JSONSerialization.data(withJSONObject: out)
+        guard out.allSatisfy({ $0 != nil }) else {
+            fail("incomplete translation batch")
+        }
+        let json = try JSONSerialization.data(withJSONObject: out.map { $0! })
         FileHandle.standardOutput.write(json)
     } catch {
         fail(String(describing: error).replacingOccurrences(of: "\"", with: "'"))

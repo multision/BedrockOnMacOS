@@ -1,0 +1,135 @@
+/// The launcher backend, one command at a time: a command that isn't written in Blood yet, or a case that is better
+/// left to Python, runs scripts/launcher_service.py in this process's place with the same arguments.
+namespace blockintosh
+
+/// content-status
+fn content_status(p: blockintosh.places.Places, r: blockintosh.arguments.Request) -> std.json.Value
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Unix, blockintosh.session.User } fails { blockintosh.json.Handoff } {
+    let prefix = blockintosh.profiles.prefix_of(p, r)?
+    let (worlds, packs) = blockintosh.content.while_playing(p.data, prefix)?
+    let out = std.json.object()
+    out.push("worlds", worlds)
+    out.push("worldActivity", blockintosh.content.activity(p.data, prefix, worlds)?)
+    out.push("packs", packs)
+    out.push("gameSession", blockintosh.session.snapshot(p.data, prefix, worlds)?)
+    // polled while the launcher is busy, as it is for the whole of a Dungeons or Legends game
+    out.push("dungeonsRunning", blockintosh.session.dungeons_running(p.data)?)
+    out.finish()
+}
+
+fn answer(args: Vec<str>) -> str
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process, std.sys.Unix, std.sys.Random, std.os.Libc, blockintosh.session.User } fails { blockintosh.json.Handoff } {
+    let request = blockintosh.arguments.read(args) ?? fail blockintosh.json.Handoff { why: "arguments for Python" }
+    if blockintosh.arguments.rules(request.command) is .None { fail blockintosh.json.Handoff { why: "not written in Blood yet" } }
+    let p = blockintosh.places.find()?
+    if !blockintosh.places.settled(p)? { fail blockintosh.json.Handoff { why: "this build's first run with this data" } }
+    let value = match request.command {
+        "profile-list" => blockintosh.profiles.list_command(p)?
+        "transition-list" => blockintosh.transition.list_command(p)?
+        "status" => blockintosh.status.command(p, request.profile, request.engine, blockintosh.profiles.prefix_of(p, request)?, python())?
+        "content-status" => content_status(p, request)?
+        "worlds" => {
+            let prefix = blockintosh.profiles.prefix_of(p, request)?
+            blockintosh.json.list(blockintosh.content.worlds(prefix, blockintosh.shared.content_roots(p.data, prefix, .None)?))
+        }
+        "dungeons-status" | "dungeons-locate" | "dungeons-steam" | "dungeons-forget" => {
+            let _ = blockintosh.profiles.prefix_of(p, request)?
+            blockintosh.dungeons.command(p, request)?
+        }
+        "enhancements-status" => blockintosh.enhancements.status(p, request, blockintosh.profiles.prefix_of(p, request)?)?
+        "stop-game" => blockintosh.wine.stop_game(p, request)?
+        "dungeons-stop" => {
+            let _ = blockintosh.profiles.prefix_of(p, request)?
+            blockintosh.wine.stop_dungeons(p, request)?
+        }
+        "steam-status" => blockintosh.wine.steam_status(p, request)?
+        "dungeons-mods-installed" => {
+            let _ = blockintosh.profiles.prefix_of(p, request)?
+            blockintosh.dungeonmods.list_command(p, request)?
+        }
+        "runtime-check" => blockintosh.renderers.check(p, request)?
+        "enhancement-folder" => blockintosh.enhancements.folder(p, request, blockintosh.profiles.prefix_of(p, request)?)?
+        "global-skins-list" | "global-skins-remove" | "global-skins-setting" => return blockintosh.skins.command(p, request)?
+        "cache-status" => {
+            // argparse is followed by a profile lookup for every command that isn't about the profiles themselves
+            let _ = blockintosh.profiles.prefix_of(p, request)?
+            blockintosh.caches.status_command(p)?
+        }
+        _ => return blockintosh.changes.command(p, request)?
+    }
+    blockintosh.json.dumps(value, false)
+}
+
+/// The Python the launcher chose, else the first python3 in PATH.
+fn python() -> str needs { std.sys.Fs, std.sys.Env } {
+    let chosen = std.sys.Env.var("BOM_PYTHON") ?? ""
+    if !chosen.is_empty() { return chosen }
+    for folder in (std.sys.Env.var("PATH") ?? "").split(":") {
+        if folder.starts_with("/") && blockintosh.files.is_file("$folder/python3") { return "$folder/python3" }
+    }
+    "/usr/bin/python3"
+}
+
+/// Run one of the backend's scripts in this process's place. The service starts games with this same program: it finds it
+/// in BOM_BLOOD_BACKEND.
+fn run_python(script: str, args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.ProcSys } {
+    let root = std.sys.Env.var("BOM_BACKEND_ROOT") ?? ""
+    if root.is_empty() {
+        std.sys.Stdio.eprintln("BOM_BACKEND_ROOT must name the backend's folder.")
+        return 2
+    }
+    let program = python()
+    let argv: Vec<str> = [program.clone(), "-u", "-B", "$root/scripts/$script"]
+    for arg in args { argv.push(arg.clone()) }
+    let env = std.sys.Env.snapshot()
+    let own = match std.os.argv0_bytes() { .Some(name) => std.text.from_utf8_lossy(name.view_of()), .None => "" }
+    if own.starts_with("/") && blockintosh.files.is_file(own) { env = env.clone().set("BOM_BLOOD_BACKEND", own) catch { _ => env } }
+    std.sys.exec_replace(program, argv, env) catch {
+        std.os.Errno { code } => std.sys.Stdio.eprintln("Could not start $program (error $code).")
+    }
+    1
+}
+
+/// Tests use BOM_BLOOD_ONLY to see that Blood answered, or why it didn't.
+fn hand_off(why: str, script: str, args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.ProcSys } {
+    if std.sys.Env.var("BOM_BLOOD_ONLY") == .Some("1") {
+        std.sys.Stdio.eprintln("handed off: $why")
+        return 3
+    }
+    run_python(script, args)
+}
+
+/// The service that started this launch is gone: the player cancelled, and what stopped a step was that.
+fn abandoned() -> bool needs { std.sys.Process } {
+    let said = blockintosh.session.output("/bin/sh", ["-c", "/bin/ps -o ppid= -p $$PPID"], 5_000_000_000) ?? return false
+    blockintosh.text.strip(said.stdout) == "1"
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, blockintosh.session.User } {
+        let args = std.os.args()
+        if args.len() > 0 && args[0] == "launch" {
+            let rest: Vec<str> = [args[i].clone() for i in 1..args.len()]
+            return blockintosh.launch.command(rest, python()) catch {
+                blockintosh.json.Handoff { why } => {
+                    if abandoned() {
+                        std.sys.Stdio.eprintln("Launch interrupted.")
+                        130
+                    } else { hand_off(why, "launch-experiment.py", rest) }
+                }
+            }
+        }
+        if args.len() > 0 && args[0] == "install-runtime" {
+            let rest: Vec<str> = [args[i].clone() for i in 1..args.len()]
+            return blockintosh.runtimes.command(rest) catch { blockintosh.json.Handoff { why } => hand_off(why, "install-metalsharp.py", rest) }
+        }
+        try {
+            let text = answer(args)?
+            std.sys.Stdio.write_out("$text\n")?
+            0
+        } catch {
+            blockintosh.json.Handoff { why } => hand_off(why, "launcher_service.py", args)
+            std.sys.IoError { .. } => 1
+        }
+    }
+}

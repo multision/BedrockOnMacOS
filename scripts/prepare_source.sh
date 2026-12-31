@@ -2,6 +2,10 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ "${1:-}" == "--gui" ]]; then
+  shift
+  exec swift "$SCRIPT_DIR/prepare-source-gui.swift" "$SCRIPT_DIR/prepare_source.sh" "$@"
+fi
 if [[ -f "$SCRIPT_DIR/sources.lock.json" ]]; then
   ROOT="$SCRIPT_DIR"
 elif [[ -f "$SCRIPT_DIR/../sources.lock.json" ]]; then
@@ -15,16 +19,147 @@ echo "==> Repo root: $ROOT"
 
 BUILD_INTEL=0
 BUILD_DEVELOPMENT=0
-for arg in "$@"; do
-  case "$arg" in
+BUILD_BLOOD=0
+LANGUAGE_TABLES="ask"
+TRANSLATION_ENGINE=""
+while (($#)); do
+  case "$1" in
     --intel)
       BUILD_INTEL=1
       ;;
     --developement|--development)
       BUILD_DEVELOPMENT=1
       ;;
+    --blood-build)
+      BUILD_BLOOD=1
+      ;;
+    --update-language-tables)
+      LANGUAGE_TABLES="update"
+      ;;
+    --skip-language-tables)
+      LANGUAGE_TABLES="skip"
+      ;;
+    --translation-engine)
+      if (($# < 2)); then
+        echo "Error: --translation-engine needs 'argos' or 'apple'." >&2
+        exit 2
+      fi
+      TRANSLATION_ENGINE="$2"
+      shift
+      ;;
+    --translation-engine=*)
+      TRANSLATION_ENGINE="${1#*=}"
+      ;;
   esac
+  shift
 done
+
+if [[ -n "$TRANSLATION_ENGINE" && "$TRANSLATION_ENGINE" != "argos" && "$TRANSLATION_ENGINE" != "apple" ]]; then
+  echo "Error: translation engine must be 'argos' or 'apple'." >&2
+  exit 2
+fi
+if [[ "$BUILD_BLOOD" -eq 1 && "$BUILD_DEVELOPMENT" -eq 1 ]]; then
+  echo "Error: --blood-build requires the packaged app and cannot be combined with --development." >&2
+  exit 2
+fi
+if [[ -z "$TRANSLATION_ENGINE" && "$LANGUAGE_TABLES" != "skip" ]]; then
+  if [[ ! -t 0 ]]; then
+    TRANSLATION_ENGINE="apple"
+    echo "    [INFO] Non-interactive run: defaulting to Apple Translate with Argos fallback."
+  else
+    echo "Choose a language-table translation engine:"
+    echo "  1) ArgosTranslate (faster)"
+    echo "  2) Apple Translate (native, with Argos fallback)"
+    while true; do
+      if ! IFS= read -r -p "Choice [2]: " ENGINE_CHOICE; then
+        echo "Error: no translation engine was selected." >&2
+        exit 1
+      fi
+      case "$ENGINE_CHOICE" in
+        1|argos|Argos|ARGOS) TRANSLATION_ENGINE="argos"; break ;;
+        2|apple|Apple|APPLE|"") TRANSLATION_ENGINE="apple"; break ;;
+        *) echo "Please enter 1 or 2." ;;
+      esac
+    done
+  fi
+fi
+
+PREPARE_STAGE_WEIGHTS=(6 12 11 9 17 14 13 5 1 5 7)
+if [[ "$BUILD_BLOOD" -eq 1 ]]; then
+  PREPARE_STAGE_WEIGHTS+=(25)
+fi
+if [[ "$BUILD_INTEL" -eq 1 ]]; then
+  PREPARE_STAGE_WEIGHTS+=(15)
+fi
+PREPARE_TOTAL_WEIGHT=0
+for weight in "${PREPARE_STAGE_WEIGHTS[@]}"; do
+  PREPARE_TOTAL_WEIGHT=$((PREPARE_TOTAL_WEIGHT + weight))
+done
+PREPARE_STAGE_FILE=""
+PREPARE_TIMER_PID=""
+PREPARE_TIMER_START="$(date +%s)"
+
+prepare_stage_header() {
+  local header="$1"
+  header="${header#==> }"
+  if [[ "$header" =~ ^([0-9]+)\. ]]; then
+    local stage="${BASH_REMATCH[1]}"
+    if [[ -n "$PREPARE_STAGE_FILE" ]]; then
+      printf '%s\n' "$stage" > "$PREPARE_STAGE_FILE"
+    fi
+  fi
+  printf '==> %s\n' "$header"
+}
+
+format_duration() {
+  local seconds="$1"
+  printf '%02d:%02d:%02d' "$((seconds / 3600))" "$(((seconds % 3600) / 60))" "$((seconds % 60))"
+}
+
+stop_prepare_timer() {
+  if [[ -n "$PREPARE_TIMER_PID" ]]; then
+    kill "$PREPARE_TIMER_PID" 2>/dev/null || true
+    wait "$PREPARE_TIMER_PID" 2>/dev/null || true
+    printf '\033[s\033[999;1H\033[2K\033[u' > /dev/tty 2>/dev/null || true
+  fi
+  if [[ -n "$PREPARE_STAGE_FILE" ]]; then
+    rm -f "$PREPARE_STAGE_FILE"
+  fi
+}
+trap stop_prepare_timer EXIT
+
+if [[ -t 1 && "${PREPARE_SOURCE_GUI:-0}" != "1" && -w /dev/tty ]]; then
+  PREPARE_STAGE_FILE="$(mktemp "${TMPDIR:-/tmp}/blockintosh-prepare-stage.XXXXXX")"
+  PREPARE_MAIN_PID="$BASHPID"
+  (
+    while kill -0 "$PREPARE_MAIN_PID" 2>/dev/null; do
+      now="$(date +%s)"
+      elapsed=$((now - PREPARE_TIMER_START))
+      elapsed_text="$(format_duration "$elapsed")"
+      stage="$(cat "$PREPARE_STAGE_FILE" 2>/dev/null || printf '0')"
+      remaining_text="Estimating..."
+      if [[ "$stage" =~ ^[0-9]+$ ]] && ((stage > 1)); then
+        completed_weight=0
+        for ((index = 0; index < stage - 1 && index < ${#PREPARE_STAGE_WEIGHTS[@]}; index++)); do
+          completed_weight=$((completed_weight + PREPARE_STAGE_WEIGHTS[index]))
+        done
+        if ((completed_weight > 0)); then
+          remaining=$((elapsed * (PREPARE_TOTAL_WEIGHT - completed_weight) / completed_weight))
+          remaining_text="$(format_duration "$remaining")"
+        fi
+      fi
+      printf '\033[s\033[999;1H\033[2KTime Elapsed: %s  |  Time Remaining: %s\033[u' \
+        "$elapsed_text" "$remaining_text" > /dev/tty
+      sleep 1
+    done
+  ) &
+  PREPARE_TIMER_PID=$!
+fi
+
+if [[ "$BUILD_BLOOD" -eq 1 && ! -d "$ROOT/artifacts/blood/app/Blockintosh.app" ]]; then
+  echo "    [INFO] Ensuring the pinned Blood compiler is installed..."
+  python3 "$ROOT/scripts/install-blood-toolchain.py"
+fi
 
 export SSL_CERT_FILE="/etc/ssl/cert.pem"
 export ROOT
@@ -36,11 +171,14 @@ fi
 export INTEL_APP="$ROOT/artifacts/Blockintosh Intel.app"
 export BUILD_INTEL
 export BUILD_DEVELOPMENT
+export BUILD_BLOOD
 
-ENGINE="$ROOT/artifacts/runtime/engines/blockintosh-wine-9.0-x86_64"
+ENGINE="$(PYTHONPATH="$ROOT/scripts${PYTHONPATH:+:$PYTHONPATH}" python3 -B -c \
+  'from launcher_paths import ENGINE, engine_root; print(engine_root(ENGINE))')"
 WINE_TOOLS="$ROOT/.build/wine-tools"
+echo "    [INFO] Wine build tools target: $ENGINE"
 
-echo "==> 1. Verifying Homebrew & Rust build dependencies..."
+prepare_stage_header "==> 1. Verifying Homebrew & Rust build dependencies..."
 for pkg in bison flex mingw-w64 sqlite openssl@3 xz mpdecimal; do
   if brew list "$pkg" >/dev/null 2>&1; then
     echo "    [OK] Homebrew package: $pkg"
@@ -57,7 +195,7 @@ else
   exit 1
 fi
 
-echo "==> 2. Downloading & SHA-256 verifying all pinned bottles & archives..."
+prepare_stage_header "==> 2. Downloading & SHA-256 verifying all pinned bottles & archives..."
 mkdir -p "$ROOT/artifacts"
 python3 - <<'EOF'
 import hashlib, json, os, subprocess
@@ -114,12 +252,12 @@ def scan(obj):
 scan(lock)
 EOF
 
-echo "==> 3. Preparing upstream sources & verifying MetalSharp runtime..."
+prepare_stage_header "==> 3. Preparing upstream sources & verifying MetalSharp runtime..."
 python3 "$ROOT/scripts/prepare-sources.py"
 python3 "$ROOT/scripts/install-metalsharp.py"
 test -d "$ENGINE" && echo "    [OK] Base Wine engine verified: $ENGINE"
 
-echo "==> 4. Preparing launcher Python, rewriting dylib paths, & verifying imports..."
+prepare_stage_header "==> 4. Preparing launcher Python, rewriting dylib paths, & verifying imports..."
 python3 "$ROOT/scripts/prepare-launcher-auth.py"
 python3 - <<'EOF'
 import os, subprocess
@@ -152,7 +290,7 @@ EOF
 "$ROOT/artifacts/launcher-python/bin/python3" -B -c \
   'import ssl, ctypes, sqlite3, decimal, lzma, cryptography, cffi, websocket, olefile; print("    [OK] Launcher Python native modules verified")'
 
-echo "==> 5. Building & verifying Wine developer tools (widl, winebuild) & Windows headers..."
+prepare_stage_header "==> 5. Building & verifying Wine developer tools (widl, winebuild) & Windows headers..."
 python3 "$ROOT/scripts/prepare-sources.py" --gdk-only
 git -C "$ROOT/upstream/WineGDK" sparse-checkout disable
 mkdir -p "$(dirname "$WINE_TOOLS")" "$ROOT/.build"
@@ -187,7 +325,7 @@ cp "$WINE_TOOLS/tools/winebuild/winebuild" "$ENGINE/bin/winebuild"
 cp -R "$WINE_TOOLS/include/"* "$ENGINE/include/wine/windows/"
 rsync -a --ignore-existing "$ROOT/upstream/WineGDK/include/" "$ENGINE/include/wine/windows/"
 
-echo "==> 6. Compiling & verifying native macOS Rust/C++/Metal/Auth components..."
+prepare_stage_header "==> 6. Compiling & verifying native macOS Rust/C++/Metal/Auth components..."
 
 if [[ ! -x "$ROOT/upstream/xodus/target/release/xodus-cli" ]]; then
   python3 -B "$ROOT/scripts/build-xodus.py"
@@ -215,7 +353,7 @@ else
 fi
 test -f "$ROOT/artifacts/libBlockintoshMetal.dylib" && echo "    [OK] libBlockintoshMetal.dylib verified"
 
-echo "==> 7. Compiling & verifying Windows PE DLLs (GDK, WinRT, GameInput, Threading, DLL Injector)..."
+prepare_stage_header "==> 7. Compiling & verifying Windows PE DLLs (GDK, WinRT, GameInput, Threading, DLL Injector)..."
 if [[ ! -f "$ROOT/artifacts/gdk-build/xgameruntime.dll" ]]; then
   python3 "$ROOT/scripts/build-gdk.py"
 else
@@ -230,7 +368,7 @@ else
 fi
 test -f "$ROOT/artifacts/winrt-build/twinapi.appcore.dll" && echo "    [OK] WinRT DLLs verified"
 
-python3 "$ROOT/scripts/build-gameinput.py"
+python3 "$ROOT/scripts/build-gameinput.py" --engine "$ENGINE"
 
 # Download the pinned GDK-Proton archive required by the threading runtime.
 THREADING_ARCHIVE="$ROOT/artifacts/runtimes/downloads/GDK-Proton10-32.tar.gz"
@@ -259,7 +397,7 @@ else
 fi
 test -f "$ROOT/artifacts/dll-injector/blockintosh-injector.exe" && echo "    [OK] blockintosh-injector.exe & helper DLLs verified"
 
-echo "==> 8. Staging & verifying UWP overlay & Java Edition WineMetalGL glue..."
+prepare_stage_header "==> 8. Staging & verifying UWP overlay & Java Edition WineMetalGL glue..."
 if [[ ! -d "$ROOT/artifacts/uwp-build" ]]; then
   python3 "$ROOT/scripts/uwp_cache.py" install
 else
@@ -274,43 +412,157 @@ else
 fi
 test -f "$ROOT/artifacts/winemetalgl-java/winemetalgl-java.json" && echo "    [OK] winemetalgl-java verified"
 
-echo "==> 9. Cleaning temporary Wine build tools from engine directory..."
+prepare_stage_header "==> 9. Cleaning temporary Wine build tools from engine directory..."
 rm -rf "$ENGINE/include" "$ENGINE/bin/widl" "$ENGINE/bin/winebuild"
 
-echo "==> 10. Regenerating the launcher's translatable-string catalog & language tables..."
+prepare_stage_header "==> 10. Regenerating the launcher's translatable-string catalog & language tables..."
 python3 "$ROOT/scripts/generate-string-catalog.py"
-# grab every word the English UI uses and export it to en.lproj (identity: key = value)
+# grab every word and description the English UI uses and export them to en.lproj (identity: key = value)
+python3 "$ROOT/scripts/generate-english-catalog.py"
 python3 "$ROOT/scripts/translate-catalog.py" --export-en
 
-while true; do
-  read -p "Do you want to check & verify Language tables are up-to-date? [Y/n] " TABLES_ANSWER
-  case "$TABLES_ANSWER" in
-    y|Y|yes|Yes|"")
-      echo "    [CHECK] Topping up every language table (missing keys translated locally; existing translations untouched)..."
-      if python3 "$ROOT/scripts/translate-catalog.py" --local all \
-         && python3 "$ROOT/scripts/translate-catalog.py" --derive; then
-        python3 "$ROOT/scripts/translate-catalog.py" --verify || true
-        echo "    [OK] Language tables checked & verified"
-      else
-        echo "    [WARN] The local engines are unavailable on this Mac — tables left as shipped."
-        echo "           Compile the Apple harness (swiftc -O scripts/apple-translate.swift -o scripts/apple-translate)"
-        echo "           or install argostranslate, then rerun this step."
-      fi
-      break
-      ;;
-    n|N|no|No)
-      while true; do
-        read -p "Languages may not be up-to-date. Continue anyway? [y/N] " TABLES_SKIP
-        case "$TABLES_SKIP" in
-          y|Y|yes|Yes) break 2 ;;
-          n|N|no|No|"") break ;;
-        esac
-      done
-      ;;
-  esac
-done
+ensure_apple_translation_harness() {
+  local source="$ROOT/scripts/apple-translate.swift"
+  local harness="${APPLE_TRANSLATE_BIN:-$ROOT/scripts/apple-translate}"
+  if [[ -x "$harness" && ! "$source" -nt "$harness" ]]; then
+    echo "    [OK] Apple translation harness is installed: $harness"
+    return 0
+  fi
+  if ! command -v swiftc >/dev/null 2>&1; then
+    echo "    [WARN] swiftc is unavailable; cannot install the Apple translation harness."
+    return 1
+  fi
+  mkdir -p "$(dirname "$harness")"
+  local temporary="$harness.tmp.$$"
+  echo "    [INSTALLING] Compiling the Apple translation harness..."
+  if swiftc -O "$source" -o "$temporary" && chmod +x "$temporary" && mv -f "$temporary" "$harness"; then
+    echo "    [OK] Apple translation harness installed: $harness"
+    return 0
+  fi
+  rm -f "$temporary"
+  echo "    [WARN] Could not compile the Apple translation harness; language tables were not updated."
+  return 1
+}
 
-echo "==> 11. Building & exporting app to $ARM64_APP..."
+TRANSLATION_PYTHON="python3"
+ensure_argos_translation_runtime() {
+  local import_probe='import torch; import argostranslate.package, argostranslate.translate'
+  local venv="$ROOT/.build/translation-venv"
+  local argos_python="$venv/bin/python3"
+  if python3 -c "$import_probe" >/dev/null 2>&1; then
+    echo "    [OK] Argos translation dependencies are available in $(python3 -c 'import sys; print(sys.executable)')"
+    return 0
+  fi
+  if [[ ! -x "$argos_python" ]]; then
+    echo "    [INSTALLING] Creating an isolated Argos translation environment..."
+    if ! python3 -m venv --system-site-packages "$venv"; then
+      echo "    [WARN] Could not create the Argos translation environment."
+      return 1
+    fi
+  fi
+  if ! "$argos_python" -c "$import_probe" >/dev/null 2>&1; then
+    echo "    [INSTALLING] Installing missing Argos and PyTorch translation dependencies..."
+    if ! "$argos_python" -m pip install argostranslate torch; then
+      echo "    [WARN] Could not install Argos dependencies; local fallback translations may be unavailable."
+      echo "           To retry manually: python3 -m pip install argostranslate torch"
+      return 1
+    fi
+  fi
+  if ! "$argos_python" -c "$import_probe" >/dev/null 2>&1; then
+    echo "    [WARN] Argos or PyTorch is still unavailable in the translation environment."
+    echo "           To retry manually: python3 -m pip install argostranslate torch"
+    return 1
+  fi
+  TRANSLATION_PYTHON="$argos_python"
+  echo "    [OK] Argos translation runtime is ready: $TRANSLATION_PYTHON"
+  return 0
+}
+
+update_language_tables() {
+  local translation_mode="--local"
+  local tables_ready=0
+  if python3 "$ROOT/scripts/translate-catalog.py" --needs-translation; then
+    echo "    [OK] Direct language tables already cover the current catalog."
+    tables_ready=1
+  else
+    local translation_artifacts="$ROOT/artifacts/translation"
+    export XDG_CONFIG_HOME="$translation_artifacts/config"
+    export XDG_DATA_HOME="$translation_artifacts/data"
+    export XDG_CACHE_HOME="$translation_artifacts/cache"
+    export ARGOS_PACKAGES_DIR="$translation_artifacts/data/argos-translate/packages"
+    if [[ "$TRANSLATION_ENGINE" == "apple" ]]; then
+      if ! ensure_apple_translation_harness; then
+        echo "    [WARN] Apple Translate is unavailable; continuing with Argos."
+        translation_mode="--argos"
+      fi
+    else
+      translation_mode="--argos"
+    fi
+    echo "    [CHECK] Topping up every language table using $TRANSLATION_ENGINE (existing translations untouched)..."
+    if [[ "$translation_mode" == "--local" ]]; then
+      if python3 "$ROOT/scripts/translate-catalog.py" --local all; then
+        tables_ready=1
+      else
+        echo "    [INFO] Installing Argos only for languages Apple Translate could not complete..."
+        if ensure_argos_translation_runtime; then
+          if "$TRANSLATION_PYTHON" "$ROOT/scripts/translate-catalog.py" --argos all; then
+            tables_ready=1
+          fi
+        else
+          echo "    [WARN] Argos fallback is unavailable; Apple-translated tables are preserved."
+        fi
+      fi
+    else
+      if ! ensure_argos_translation_runtime; then
+        echo "    [WARN] Continuing with the current Python; Argos will report any missing dependency."
+      fi
+      if "$TRANSLATION_PYTHON" "$ROOT/scripts/translate-catalog.py" --argos all; then
+        tables_ready=1
+      fi
+    fi
+  fi
+
+  if [[ "$tables_ready" -eq 1 ]] && "$TRANSLATION_PYTHON" "$ROOT/scripts/translate-catalog.py" --derive; then
+    "$TRANSLATION_PYTHON" "$ROOT/scripts/translate-catalog.py" --verify || true
+    echo "    [OK] Language tables checked & verified"
+  else
+    echo "    [WARN] Local translation failed — tables left as shipped."
+  fi
+}
+
+if [[ "$LANGUAGE_TABLES" == "update" ]]; then
+  update_language_tables
+elif [[ "$LANGUAGE_TABLES" == "skip" ]]; then
+  echo "    [SKIP] Language tables left as shipped."
+else
+  while true; do
+    if [[ "${PREPARE_SOURCE_GUI:-0}" == "1" ]]; then
+      printf "Do you want to check & verify Language tables are up-to-date? [Y/n] "
+    fi
+    read -p "Do you want to check & verify Language tables are up-to-date? [Y/n] " TABLES_ANSWER
+    case "$TABLES_ANSWER" in
+      y|Y|yes|Yes|"")
+        update_language_tables
+        break
+        ;;
+      n|N|no|No)
+        if [[ ! -t 0 ]]; then
+          echo "    [SKIP] Language tables left as shipped."
+          break
+        fi
+        while true; do
+          read -p "Languages may not be up-to-date. Continue anyway? [y/N] " TABLES_SKIP
+          case "$TABLES_SKIP" in
+            y|Y|yes|Yes) break 2 ;;
+            n|N|no|No|"") break ;;
+          esac
+        done
+        ;;
+    esac
+  done
+fi
+
+prepare_stage_header "==> 11. Building & exporting app to $ARM64_APP..."
 if [[ ! -d "$ARM64_APP" ]]; then
   if [[ "$BUILD_DEVELOPMENT" -eq 1 ]]; then
     python3 "$ROOT/scripts/build-native-app.py" --development --output "$ARM64_APP"
@@ -322,8 +574,57 @@ else
 fi
 test -d "$ARM64_APP" && echo "    [OK] Exported: $ARM64_APP"
 
+NEXT_PREPARE_STAGE=12
+BLOOD_APP="$ROOT/artifacts/blood/app/Blockintosh.app"
+if [[ "$BUILD_BLOOD" -eq 1 ]]; then
+  prepare_stage_header "==> ${NEXT_PREPARE_STAGE}. Building the experimental Blood app..."
+  BLOOD_COMPILER="$ROOT/artifacts/blood/toolchain/blood"
+  BLOOD_BACKEND="$ROOT/artifacts/blood/bin/blockintosh-backend"
+  if [[ -e "$BLOOD_APP" || -L "$BLOOD_APP" ]]; then
+    BLOOD_APP_CHECK=0
+    python3 "$ROOT/scripts/build-blood-app.py" --check-existing \
+      --output "$BLOOD_APP" --backend "$BLOOD_BACKEND" || BLOOD_APP_CHECK=$?
+    if [[ "$BLOOD_APP_CHECK" -eq 0 ]]; then
+      echo "    [OK] $BLOOD_APP already exported (skipping)"
+    elif [[ "$BLOOD_APP_CHECK" -eq 1 ]]; then
+      BLOOD_APP_STAMP="$(date +%Y%m%d-%H%M%S)"
+      BLOOD_APP_QUARANTINE="$BLOOD_APP.incomplete-$BLOOD_APP_STAMP"
+      BLOOD_APP_SUFFIX=1
+      while [[ -e "$BLOOD_APP_QUARANTINE" || -L "$BLOOD_APP_QUARANTINE" ]]; do
+        BLOOD_APP_QUARANTINE="$BLOOD_APP.incomplete-$BLOOD_APP_STAMP-$BLOOD_APP_SUFFIX"
+        BLOOD_APP_SUFFIX=$((BLOOD_APP_SUFFIX + 1))
+      done
+      mv "$BLOOD_APP" "$BLOOD_APP_QUARANTINE"
+      if [[ -e "$BLOOD_APP.blood-build.json" ]]; then
+        mv "$BLOOD_APP.blood-build.json" "$BLOOD_APP_QUARANTINE.blood-build.json"
+      fi
+      echo "    [WARN] Incomplete Blood app preserved at $BLOOD_APP_QUARANTINE"
+    else
+      echo "    [ERROR] Could not validate the existing Blood app (status $BLOOD_APP_CHECK)." >&2
+      exit "$BLOOD_APP_CHECK"
+    fi
+  fi
+  if [[ ! -e "$BLOOD_APP" && ! -L "$BLOOD_APP" ]]; then
+    if [[ ! -x "$BLOOD_COMPILER" ]]; then
+      echo "    [ERROR] The pinned Blood compiler is still missing after automatic installation: $BLOOD_COMPILER" >&2
+      exit 1
+    fi
+    export BLOOD_CACHE_DIR="${BLOOD_CACHE_DIR:-$HOME/Library/Caches/Blockintosh/Blood}"
+    mkdir -p "$(dirname "$BLOOD_BACKEND")" "$BLOOD_CACHE_DIR"
+    (
+      cd "$ROOT/blood"
+      "$BLOOD_COMPILER" test
+      "$BLOOD_COMPILER" build blockintosh.main -o "$BLOOD_BACKEND"
+    )
+    python3 "$ROOT/scripts/build-blood-app.py" \
+      --base-app "$ARM64_APP" --output "$BLOOD_APP" --backend "$BLOOD_BACKEND"
+  fi
+  NEXT_PREPARE_STAGE=$((NEXT_PREPARE_STAGE + 1))
+fi
+
 if [[ "$BUILD_INTEL" -eq 1 ]]; then
-  echo "==> 12. Building & exporting Blockintosh Intel.app to $INTEL_APP..."
+  prepare_stage_header "==> ${NEXT_PREPARE_STAGE}. Building & exporting Blockintosh Intel.app to $INTEL_APP..."
+  python3 "$ROOT/scripts/gdk_cache.py" install
   if command -v rustup >/dev/null 2>&1; then
     rustup target add x86_64-apple-darwin || true
     if [[ -d "$ROOT/artifacts/release-066/toolchain/rustup" ]]; then
@@ -367,8 +668,11 @@ if [[ "$BUILD_INTEL" -eq 1 ]]; then
 
   python3 "$ROOT/scripts/intel_pipe2.py" "$INTEL_APP"
 fi
-echo "==> Done! App bundle(s) exported to:"
+prepare_stage_header "==> Done! App bundle(s) exported to:"
 echo "    - $ARM64_APP"
+if [[ "$BUILD_BLOOD" -eq 1 ]]; then
+  echo "    - $BLOOD_APP"
+fi
 if [[ "$BUILD_INTEL" -eq 1 ]]; then
-echo "    - $INTEL_APP"
+  echo "    - $INTEL_APP"
 fi

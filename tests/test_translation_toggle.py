@@ -100,6 +100,10 @@ class GateSweepTests(unittest.TestCase):
         self.assertGreaterEqual(len(tables), 30, 'what is placed: the bundled tables')
         packager = (ROOT / 'scripts' / 'build-native-app.py').read_text(encoding='utf-8')
         self.assertIn("Resources/localizations').glob('*.lproj')", packager)
+        intel_packager = (ROOT / 'scripts' / 'build-intel-app.py').read_text(encoding='utf-8')
+        self.assertIn("(resources / 'localizations').glob('*.lproj')", intel_packager)
+        self.assertIn("contents / 'Resources' / localization.name", intel_packager)
+        self.assertIn('shutil.copytree(localization', intel_packager)
 
 
 if __name__ == '__main__':

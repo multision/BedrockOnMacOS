@@ -1,0 +1,201 @@
+/// Which Minecraft data folders belong to a prefix (content_roots in scripts/launcher_content.py), including the
+/// library a profile's prefixes share (launcher_shared_content.py) and folders already migrated from an older Wine
+/// (launcher_content_migration.py).
+namespace blockintosh.shared
+
+priv const RELEASE: str = "Minecraft Bedrock"
+priv const PREVIEW: str = "Minecraft Bedrock Preview"
+
+priv fn no(why: str) -> blockintosh.json.Handoff { blockintosh.json.Handoff { why: why.clone() } }
+
+/// The path's folders below `base`.
+priv fn parts_below(path: str, base: str) -> Vec<str> {
+    if path == base { return [] }
+    let below = path[base.len() + 1..path.len()].clone()
+    below.split("/")
+}
+
+/// Refuse a path outside `boundary` or with a link anywhere in it (launcher_shared_content.plain).
+priv fn require_plain(path: str, boundary: str) needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    if !blockintosh.files.is_under(path, boundary) || "$path/".contains("/../") { fail no("shared Minecraft storage outside the profile") }
+    let current = path.clone()
+    while true {
+        if blockintosh.files.is_link(current) { fail no("a link in shared Minecraft storage") }
+        if current == boundary { return }
+        current = blockintosh.files.parent_of(current)
+    }
+}
+
+/// The profile folder and ID a prefix belongs to; none for a development prefix.
+pub fn context(data: str, prefix: str) -> Option<(str, str)> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let name = blockintosh.files.name_of(prefix)
+    let known = false
+    for (engine, _) in blockintosh.places.engines() {
+        if engine == name { known = true }
+    }
+    let parent = blockintosh.files.parent_of(prefix)
+    if !known || blockintosh.files.name_of(parent) != "prefixes" { return .None }
+    let root = blockintosh.files.parent_of(parent)
+    let id = "default"
+    if root != "$data/default" {
+        let above = blockintosh.files.parent_of(root)
+        if above != "$data/profiles" && above != "$data/removed-profiles" { return .None }
+        id = blockintosh.files.name_of(root)
+        if !blockintosh.profiles.is_uuid(id) { fail no("a profile folder that isn't named by an ID") }
+        require_plain("$root/profile.json", data)?
+        let metadata = blockintosh.files.read_json("$root/profile.json")? ?? fail no("unreadable profile identity")
+        if !(blockintosh.json.get_text(metadata, "id") == .Some(id.clone())) { fail no("a profile identity that doesn't match its folder") }
+    }
+    require_plain(prefix, data)?
+    .Some((root, id))
+}
+
+/// Whether a data folder is this launcher's own link into the profile's shared library. Any other link is refused.
+pub fn managed(data: str, path: str, prefix: str) -> bool needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let (root, id) = context(data, prefix)? ?? return false
+    if !blockintosh.files.is_under(path, prefix) { return false }
+    let parts = parts_below(path, prefix)
+    if parts.len() < 6 || parts[0] != "drive_c" || parts[1] != "users" { return false }
+    if std.text.ascii_lower_str(parts[2]) is "public" | "default" | "default user" { return false }
+    let depth: u64 = 0
+    let target = ""
+    if parts[3] == "AppData" && parts[4] == "Roaming" && (parts[5] == RELEASE || parts[5] == PREVIEW) {
+        depth = 6
+        target = "$root/shared-content/${parts[5]}"
+    } else if parts.len() >= 10 && parts[3] == "AppData" && parts[4] == "Local" && parts[5] == "Packages"
+        && parts[7] == "LocalState" && parts[8] == "games" && parts[9] == "com.mojang" {
+        for (stem, edition) in [("Microsoft.MinecraftUWP_", RELEASE), ("Microsoft.MinecraftWindowsBeta_", PREVIEW)] {
+            if parts[6].starts_with(stem) && parts[6].len() > stem.len() {
+                depth = 10
+                target = "$root/shared-content/$edition/Users/Shared/games/com.mojang"
+            }
+        }
+    }
+    if depth == 0 { return false }
+    let alias = prefix.clone()
+    for i in 0..depth { alias.push("/${parts[i]}") }
+    if !blockintosh.files.is_link(alias) { return false }
+    require_plain(blockintosh.files.parent_of(alias), data)?
+    require_plain(target, root)?
+    let marker = "$root/shared-content/.blockintosh-shared-content.json"
+    require_plain(marker, root)?
+    let identity = blockintosh.files.read_json(marker)? ?? fail no("an unreadable shared library identity")
+    let fields: u64 = match identity {
+        .Object { keys, .. } => keys.len()
+        _ => 0
+    }
+    if fields != 2 || !(blockintosh.json.get_int(identity, "version") == .Some(1)) || !(blockintosh.json.get_text(identity, "profile") == .Some(id.clone())) {
+        fail no("a shared library identity for another profile")
+    }
+    let link = std.sys.Fs.read_link(alias) catch { std.sys.IoError { .. } => fail no("an unreadable data link") }
+    let leads = blockintosh.files.resolve(alias) catch { std.sys.IoError { .. } => fail no("an unreadable data link") }
+    if leads != target || link.starts_with("/") { fail no("a data link outside the shared library") }
+    let below = target.clone()
+    for i in depth..parts.len() { below.push("/${parts[i]}") }
+    require_plain(below, root)?
+    true
+}
+
+/// Whether no link lies between the prefix and a path in it, other than the launcher's own.
+priv fn is_local(data: str, path: str, prefix: str) -> bool needs { std.sys.Fs } {
+    if !blockintosh.files.is_under(path, prefix) { return false }
+    let current = path.clone()
+    while true {
+        if blockintosh.files.is_link(current) {
+            return managed(data, path, prefix) catch { blockintosh.json.Handoff { .. } => false }
+        }
+        if current == prefix { return true }
+        current = blockintosh.files.parent_of(current)
+    }
+    false
+}
+
+/// Folders below `users` that match a pattern of names, `*`, and names ending in `*`.
+pub fn matching(base: str, pattern: str) -> Vec<str> needs { std.sys.Fs } {
+    let found: Vec<str> = [base.clone()]
+    for part in pattern.split("/") {
+        let next: Vec<str> = []
+        for folder in found {
+            if part.ends_with("*") {
+                for name in blockintosh.files.names(folder) {
+                    if name.starts_with(part[0..part.len() - 1]) { next.push("$folder/$name") }
+                }
+            } else if blockintosh.files.itself("$folder/$part") is .Some(_) {
+                next.push("$folder/$part")
+            }
+        }
+        found = move next
+    }
+    found
+}
+
+/// Data folders whose content the launcher already moved to the runtime's current user folder.
+pub fn migrated_sources(data: str, prefix: str) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let out: Vec<str> = []
+    for edition in [RELEASE, PREVIEW] {
+        let best: Option<(i64, str, std.json.Value)> = .None
+        for marker in matching(prefix, "drive_c/users/*/AppData/Roaming/$edition/.blockintosh-content-migration.json") {
+            if !is_local(data, marker, prefix) { continue }
+            let record = blockintosh.files.read_json(marker)? ?? continue
+            let target = blockintosh.files.parent_of(marker)
+            let version = blockintosh.json.get_int(record, "version") ?? 0
+            let recorded = blockintosh.json.get_text(record, "target") ?? ""
+            if (version != 1 && version != 2) || "$prefix/$recorded" != target { continue }
+            let info = blockintosh.files.follow(marker) ?? continue
+            let newer = match best {
+                .Some((when, _, _)) => info.modified.ns > when
+                .None => true
+            }
+            if newer { best = .Some((info.modified.ns, target, record)) }
+        }
+        let .Some((_, target, record)) = best else { continue }
+        let names: Vec<std.json.Value> = match blockintosh.json.get(record, "sources") {
+            .Some(.List { items }) => [items[i].clone() for i in 0..items.len()]
+            .Some(_) => fail no("a migration record whose sources aren't a list")
+            .None => []
+        }
+        for value in names {
+            let name = blockintosh.json.text_of(value) ?? continue
+            if name.starts_with("/") || "/$name/".contains("/../") { continue }
+            let source = prefix.clone()
+            for part in name.split("/") {
+                if !part.is_empty() && part != "." { source.push("/$part") }
+            }
+            if !is_local(data, source, prefix) || source == target { continue }
+            if blockintosh.files.name_of(source) == edition && blockintosh.files.name_of(blockintosh.files.parent_of(source)) == "Roaming" {
+                out.push(source)
+            }
+        }
+    }
+    out
+}
+
+/// All of a prefix's Minecraft data folders, GDK and the older UWP layout: one edition's, or Release's and Preview's.
+pub fn content_roots(data: str, prefix: str, edition: Option<str>) -> Vec<str> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let migrated = migrated_sources(data, prefix)?
+    let seen: Vec<str> = []
+    let out: Vec<str> = []
+    for (of, pattern) in [("release", "*/AppData/Roaming/$RELEASE/Users/*/games/com.mojang"), ("preview", "*/AppData/Roaming/$PREVIEW/Users/*/games/com.mojang"),
+                          ("release", "*/AppData/Local/Packages/Microsoft.MinecraftUWP_*/LocalState/games/com.mojang"),
+                          ("preview", "*/AppData/Local/Packages/Microsoft.MinecraftWindowsBeta_*/LocalState/games/com.mojang")] {
+        if edition is .Some(wanted) && wanted != of { continue }
+        for path in matching("$prefix/drive_c/users", pattern) {
+            let resolved = blockintosh.files.resolve(path) catch { std.sys.IoError { .. } => continue }
+            let is_shared = managed(data, path, prefix)?
+            if !(is_shared || blockintosh.files.is_under(resolved, prefix)) || !blockintosh.files.is_dir(path) { continue }
+            let old = false
+            for source in migrated {
+                if blockintosh.files.is_under(resolved, source) { old = true }
+            }
+            if (old && !is_shared) || seen.contains(resolved) { continue }
+            seen.push(resolved.clone())
+            out.push(if is_shared { path.clone() } else { resolved })
+        }
+    }
+    out.sort_by { a, b => blockintosh.files.compare(a, b) }
+    out
+}
+
+pub fn edition_of(root: str) -> str {
+    if root.contains("Preview") || root.contains("WindowsBeta") { "preview" } else { "release" }
+}
