@@ -1,13 +1,13 @@
 import SwiftUI
 
 enum LauncherPage: String, CaseIterable, Identifiable {
-    case play = "Play", builds = "Builds", mods = "Add-ons", profiles = "Profiles", accounts = "Accounts", worlds = "Worlds", settings = "Settings", activity = "Activity"
+    case play = "Play", builds = "Builds", mods = "Add-ons", marketplace = "Marketplace", profiles = "Profiles", accounts = "Accounts", worlds = "Worlds", settings = "Settings", activity = "Activity"
     /// The selected game's own settings, the last of its tabs; .settings is the launcher's, for every game
     case gameSettings = "Game Settings"
     /// Java Edition's resource packs and shader packs (JavaContentPage); Bedrock has neither
     case resourcePacks = "Resource Packs", shaders = "Shader Packs"
     var id: String { rawValue }
-    var symbol: String { switch self { case .play: "gamecontroller"; case .builds: "doc.text"; case .mods: "shippingbox"; case .profiles: "square.stack.3d.up"; case .accounts: "person.2"; case .worlds: "globe.americas"; case .settings: "gearshape"; case .gameSettings: "slider.horizontal.3"; case .activity: "terminal"; case .resourcePacks: "paintpalette"; case .shaders: "sparkles" } }
+    var symbol: String { switch self { case .play: "gamecontroller"; case .builds: "doc.text"; case .mods: "shippingbox"; case .marketplace: "storefront"; case .profiles: "square.stack.3d.up"; case .accounts: "person.2"; case .worlds: "globe.americas"; case .settings: "gearshape"; case .gameSettings: "slider.horizontal.3"; case .activity: "terminal"; case .resourcePacks: "paintpalette"; case .shaders: "sparkles" } }
 }
 
 /// The launcher's page navigation, for the Navigate menu. A closure can't be compared, so SwiftUI would treat every
@@ -296,6 +296,7 @@ struct LauncherView: View {
             else { BedrockDashboard(navigate: navigate).environmentObject(model) }
         case .builds: BuildsPage(navigate: navigate).environmentObject(model)
         case .mods: ModsPage().environmentObject(model)
+        case .marketplace: MarketplacePage(navigate: navigate).environmentObject(model)
         case .profiles: ProfilesPage().environmentObject(model)
         case .accounts: AccountsPage().environmentObject(model)
         case .worlds: WorldsPage().environmentObject(model)

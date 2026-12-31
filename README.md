@@ -38,7 +38,7 @@ in-game joining all work.
 
 Known limits:
 
-- **Marketplace** only lets you get free content. Purchases aren't available.
+- **Marketplace:** paid items can be purchased through the official Minecraft website inside the launcher, but this build's game-side paid-content checkout and licensing remain unsupported; purchases may not be usable in-game.
 - **Xbox achievements** are a work in progress, and off unless the player
   turns them on.
 - **Windows 10 Edition** (experimental): most builds run on both Rosetta and
@@ -57,7 +57,9 @@ Known limits:
   restored, recovered and repaired.
 - **Worlds and add-ons.** Backups, `.mcworld` export, and import of worlds,
   packs, add-ons, templates and skin packs, including through Finder's Open
-  With. FEX and Rosetta share worlds and add-ons within a profile. See
+  With. FEX and Rosetta share worlds and add-ons within a profile. The
+  Marketplace page loads Minecraft's official store and checkout inside
+  Blockintosh; the official site handles sign-in and payment. See
   [docs/shared-minecraft-content.md](docs/shared-minecraft-content.md).
 - **Runtimes.** Blockintosh Wine 10.0 for both FEX and Rosetta. New players
   start on Rosetta with Apple's GPTK 4 (D3DMetal) on macOS 27 and later, or

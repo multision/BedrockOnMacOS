@@ -23,6 +23,8 @@ final class PrepareSourceGUI: NSObject, NSApplicationDelegate {
     private var buildStartedAt: Date?
     private var currentBuildStage = 0
     private var stageLineBuffer = ""
+    private var outputLineStart = 0
+    private var pendingCarriageReturn = false
     private var totalProgressWeight = 100
     private var stageWeights = [6, 12, 11, 9, 17, 14, 13, 5, 1, 5, 7]
     private var logView: NSTextView!
@@ -328,6 +330,8 @@ final class PrepareSourceGUI: NSObject, NSApplicationDelegate {
         languageAnswerSent = false
         promptBuffer = ""
         stageLineBuffer = ""
+        outputLineStart = 0
+        pendingCarriageReturn = false
         currentBuildStage = 0
         stageWeights = [6, 12, 11, 9, 17, 14, 13, 5, 1, 5, 7]
         if bloodBuildButton.state == .on { stageWeights.append(25) }
@@ -439,19 +443,19 @@ final class PrepareSourceGUI: NSObject, NSApplicationDelegate {
             .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
         ]
         consumeProgressMarkers(text)
-        storage.append(NSAttributedString(string: text, attributes: attributes))
+        appendTerminalOutput(text, to: storage, attributes: attributes)
         if !languageAnswerSent {
             promptBuffer = String((promptBuffer + text).suffix(256))
             if promptBuffer.contains("Do you want to check & verify Language tables are up-to-date? [Y/n]") {
                 languageAnswerSent = true
                 let response = languageAnswer + "\n"
-                storage.append(NSAttributedString(string: response, attributes: attributes))
+                appendTerminalOutput(response, to: storage, attributes: attributes)
                 do {
                     try inputPipe?.fileHandleForWriting.write(contentsOf: Data(response.utf8))
                     try inputPipe?.fileHandleForWriting.close()
                     inputPipe = nil
                 } catch {
-                    storage.append(NSAttributedString(string: "\n[Could not send the language-table choice.]\n", attributes: attributes))
+                    appendTerminalOutput("\n[Could not send the language-table choice.]\n", to: storage, attributes: attributes)
                     cancelBuild()
                 }
             }
@@ -461,6 +465,61 @@ final class PrepareSourceGUI: NSObject, NSApplicationDelegate {
             let end = logView.string.utf16.count
             logView.scrollRangeToVisible(NSRange(location: end, length: 0))
         }
+    }
+
+    /// Carriage returns redraw the active terminal line (for example, curl's progress meter)
+    /// instead of turning every refresh into another permanent log line.
+    private func appendTerminalOutput(_ text: String, to storage: NSTextStorage,
+                                      attributes: [NSAttributedString.Key: Any]) {
+        guard !text.isEmpty else { return }
+        storage.beginEditing()
+        defer { storage.endEditing() }
+
+        let scalars = Array(text.unicodeScalars)
+        var index = 0
+        var run = ""
+        if pendingCarriageReturn {
+            pendingCarriageReturn = false
+            if scalars.first == "\n" {
+                storage.append(NSAttributedString(string: "\n", attributes: attributes))
+                outputLineStart = storage.length
+                index = 1
+            } else {
+                let length = storage.length - outputLineStart
+                if length > 0 { storage.deleteCharacters(in: NSRange(location: outputLineStart, length: length)) }
+            }
+        }
+
+        while index < scalars.count {
+            let scalar = scalars[index]
+            if scalar == "\r" || scalar == "\n" {
+                if !run.isEmpty {
+                    storage.append(NSAttributedString(string: run, attributes: attributes))
+                    run.removeAll(keepingCapacity: true)
+                }
+                let next = index + 1
+                if scalar == "\r", next == scalars.count {
+                    pendingCarriageReturn = true
+                    index = next
+                } else if scalar == "\r", scalars[next] == "\n" {
+                    storage.append(NSAttributedString(string: "\n", attributes: attributes))
+                    outputLineStart = storage.length
+                    index = next + 1
+                } else if scalar == "\r" {
+                    let length = storage.length - outputLineStart
+                    if length > 0 { storage.deleteCharacters(in: NSRange(location: outputLineStart, length: length)) }
+                    index = next
+                } else {
+                    storage.append(NSAttributedString(string: "\n", attributes: attributes))
+                    outputLineStart = storage.length
+                    index = next
+                }
+            } else {
+                run.unicodeScalars.append(scalar)
+                index += 1
+            }
+        }
+        if !run.isEmpty { storage.append(NSAttributedString(string: run, attributes: attributes)) }
     }
 
     private func consumeProgressMarkers(_ text: String) {

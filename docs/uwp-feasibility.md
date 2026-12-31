@@ -219,8 +219,10 @@ The Store bridge sends the package family name, market and language, and asks fo
 reporting an active licence. A full entitlement beats a trial receipt, and a lease alone never grants ownership
 (BedrockNative/xodus 0.7.1 notes). Errors come back as HRESULTs, so the game sees "no licence" and not "licensed".
 `CurrentApp`, `StoreContext` and the add-on licence map take their values from that reply. wine-uwp's 0008 and
-0012, and the licensed defaults in 0064, 0074 and 0106, go. Purchases, add-on licences and Marketplace checkout stay
-unsupported. Minecraft's Marketplace uses its own services, and BedrockNative reports content downloads working.
+0012, and the licensed defaults in 0064, 0074 and 0106, go. In-game purchases, add-on licences and Marketplace
+checkout remain unsupported. Minecraft's Marketplace uses its own services, and BedrockNative reports content
+downloads working. Blockintosh can show Minecraft's official Marketplace website in its own web view, but that
+website checkout does not implement or bypass the game's unsupported Store/licensing bridge.
 
 ### Getting old versions the user owns
 

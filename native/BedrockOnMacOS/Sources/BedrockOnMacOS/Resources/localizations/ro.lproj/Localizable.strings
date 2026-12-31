@@ -311,6 +311,7 @@
 "ARABIC" = "ARABĂ";
 "ARCHIVED PROFILES" = "PROFILE ARHIVATE";
 "ARKE · GRAPHICS SETTINGS" = "ARKE · SETĂRI GRAFICE";
+"ASIDE" = "În afară";
 "AT" = "AT";
 "AU" = "AU";
 "AUTHORIZE THIS MAC" = "AUTORIZEAZĂ ACEST MAC";
@@ -339,6 +340,7 @@
 "Add an installation first. Each one keeps its own renderer: WineMetalGL, Vulkan or Apple’s OpenGL." = "Mai întâi, adaugă o instalare. Fiecare are propriul său motor de redare: WineMetalGL, Vulkan sau OpenGL de la Apple.";
 "Add mods to " = "Adaugă moduri";
 "Add your Nexus Mods API key on the Mods tab to install files. Nexus Mods needs it for every download." = "Adaugă cheia API Nexus Mods în fila „Mods” pentru a instala fișierele. Nexus Mods are nevoie de ea pentru fiecare descărcare.";
+"Add-Ons" = "Adaugă";
 "Add-ons" = "Suplimente";
 "Added to your library" = "A fost adăugat în biblioteca ta";
 "Adding DLL" = "Adăugarea unei fișiere DLL";
@@ -346,6 +348,7 @@
 "Adds shader pack support and requires Sodium." = "Adaugă suport pentru pachetele de shadere și necesită Sodium.";
 "Adds which Windows libraries load to the launch log, to find a component that’s missing or rejected. Rosetta only; leave off for normal play." = "Adaugă pe care bibliotecile Windows le încarcă la jurnalul de lansare, pentru a găsi o componentă lipsă sau respinsă. Rosetta numai; lăsați off pentru joc normal.";
 "Advanced compatibility" = "Compatibilitate avansată";
+"Adventure Maps" = "Hărţi de aventură";
 "Agree & choose image" = "Sunt de acord și aleg imaginea";
 "Agree & install GPTK 3" = "Acceptați și instalați GPTK 3";
 "All client mods" = "Toate modurile create de utilizatori";
@@ -889,6 +892,7 @@
 "Graphics" = "Grafică";
 "Hardcore" = "Hardcore";
 "Having trouble signing in?" = "Ai probleme cu autentificarea?";
+"Header Landmark" = "Ancoră";
 "Height" = "Înălțime";
 "Help" = "Ajutor";
 "HiDPI resolution" = "Rezoluție HiDPI";
@@ -1132,6 +1136,7 @@
 "Loading Xbox friends…" = "Se încarcă prietenii de pe Xbox…";
 "Loading available files…" = "Se încarcă fișierele disponibile…";
 "Loading mod details…" = "Se încarcă detaliile modului…";
+"Loading official Marketplace…" = "Se încarcă piața oficială...";
 "Loading other versions…" = "Se încarcă alte versiuni…";
 "Loading project details…" = "Se încarcă detaliile proiectului…";
 "Loading the LeviMC mod library…" = "Se încarcă biblioteca de moduri LeviMC…";
@@ -1179,6 +1184,7 @@
 "Manage Devices" = "Gestionarea dispozitivelor";
 "Manage Profile" = "Gestionare profil";
 "Manage Sodium through Blockintosh for improved frame rates." = "Gestionați consumul de sodiu prin Blockintosh pentru a îmbunătăți rata de cadre.";
+"Manage Xbox accounts" = "Gestionează conturile Xbox";
 "Manage accounts" = "Gestionarea conturilor";
 "Manage accounts…" = "Gestionează conturile…";
 "Manage installation" = "Gestionarea instalării";
@@ -1189,6 +1195,8 @@
 "Maps" = "Hărți";
 "Mark all read" = "Marchează toate ca citite";
 "Mark read" = "Mark a citit";
+"Marketplace" = "Piață";
+"Mash-Up Packs" = "Pachete Mash-up";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "Adaptați setările la rata de reîmprospătare a ecranului. Opțiunea „Off” rulează Minecraft pentru iOS fără limită de cadre sau la limita maximă de cadre: latență mai mică, dar cu un consum mai mare de energie și o temperatură mai ridicată, precum și posibile efecte de „tearing”.";
 "Memory" = "Memorie";
 "Memory from Settings (" = "Memorie din Setări (";
@@ -1260,6 +1268,7 @@
 "Minecraft: Java Edition key art. " = "Minecraft: Java Edition cheie art.";
 "Minecraft: Java Edition starts and joins the server once it's in." = "Minecraft: Java Edition pornește și se conectează la server imediat ce este lansat.";
 "Minecraft’s own newer renderer, on the MoltenVK in Blockintosh Wine. Mojang still calls it experimental, and mods that draw with OpenGL can fail on it." = "Noul motor de redare al Minecraft, bazat pe MoltenVK în Blockintosh Wine. Mojang îl consideră încă experimental, iar modurile care utilizează OpenGL pentru redare pot prezenta erori în acest context.";
+"Mini Games" = "Mini Jocuri";
 "Minimize" = "Minimizează";
 "Minimum Minecraft" = "Minim pentru Minecraft";
 "Mod Loader" = "Mod Loader";
@@ -1386,6 +1395,7 @@
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta (GPTK 4, GPTK 3 or Mullion) or FEX (Mullion) and sign in with the profile’s Xbox account." = "Oferiți versiunile Windows 10 Edition anterioare GDK în secțiunea „Instalați o versiune” (WIN 10). Contul tău din Magazin trebuie să dețină Minecraft pentru Windows. Acestea rulează pe Rosetta (GPTK 4, GPTK 3 sau Mullion) sau FEX (Mullion) și se conectează cu contul Xbox al profilului.";
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta and sign in with the profile’s Xbox account." = "Versiunile Windows 10 Edition anterioare GDK sunt disponibile în secțiunea „Instalează o versiune” (WIN 10). Contul tău din Magazin trebuie să dețină Minecraft pentru Windows. Acestea rulează pe Rosetta și se conectează folosind contul Xbox al profilului.";
 "Offer your own Minecraft for iOS under Install a build (iOS). It runs natively with Metal, needs ipsw from Homebrew, and keeps its worlds apart from your Windows builds." = "Pune-ți la dispoziție propria versiune de Minecraft pentru iOS în secțiunea „Install a build (iOS)”. Aceasta rulează nativ cu Metal, necesită fișiere ipsw de la Homebrew și păstrează lumile separate de versiunile tale pentru Windows.";
+"Official Minecraft Marketplace" = "Piața oficială a minecraft";
 "Offline" = "Offline";
 "Offline · " = "Offline ·";
 "Old betas and alphas" = "Versiuni beta și alfa mai vechi";
@@ -1662,6 +1672,7 @@
 "SAVING" = "ECONOMISIRE";
 "SE" = "SE";
 "SEARCH RESULTS" = "REZULTATE CĂUTARE";
+"SECTION" = "SECŢIUNEA";
 "SELECT" = "SELECT";
 "SELECT " = "SELECŢIE";
 "SELECT ACCOUNT" = "SELECTAȚI CONTUL";
@@ -1729,6 +1740,7 @@
 "Scripts" = "Scenarii";
 "Search " = "Caută";
 "Search LeviMC mods" = "Caută moduri LeviMC";
+"Search Marketplace" = "Căutare Marketplace";
 "Search add-ons" = "Căutare suplimente";
 "Search installed mods" = "Căutare moduri instalate";
 "Search installed packs" = "Căutare pachete instalate";
@@ -1806,6 +1818,7 @@
 "Sign in to Xbox here for online play and friends. Microsoft Store licensing is managed separately for each profile." = "Conectează-te la Xbox aici pentru a juca online și a te conecta cu prietenii. Licențele din Microsoft Store sunt gestionate separat pentru fiecare profil.";
 "Sign in to stay connected" = "Conectează-te pentru a rămâne conectat";
 "Sign in with the Apple Account that bought Minecraft (for Family Sharing, the buyer's). ipsw keeps the sign-in in its own Keychain item for later downloads; Blockintosh doesn't save it." = "Conectați-vă la contul Apple care a cumpărat Minecraft (pentru Familia Partajare, cumpărătorului). ipsw păstrează sign-in în propriul său element Keychain pentru descărcări ulterioare; Blockintosh nu-l salvează.";
+"Sign in with the Microsoft account you use in Minecraft. Checkout stays on Minecraft's official site; Blockintosh never receives payment details. This build's game-side paid-content licensing is unsupported, so purchased items may not be usable here. Payment options, including Apple Pay, are controlled by the official checkout." = "Conectați-vă la contul Microsoft pe care îl utilizați în Minecraft. Checkout rămâne pe site-ul oficial Minecraft; Blockintosh nu primește niciodată detalii de plată. Licențierea conținutului plătit pe partea de joc a acestei clădiri nu este susținută, astfel încât produsele achiziționate nu pot fi utilizate aici. Opțiunile de plată, inclusiv Apple Pay, sunt controlate de checkout-ul oficial.";
 "Sign out of Java Edition" = "Deconectează-te din Java Edition";
 "Sign-in & runtime setup" = "Conectare și configurarea mediului";
 "Sign-in, storage, Discord and the launcher’s look are in General settings." = "Autentificarea, spațiul de stocare, Discord și aspectul programului de lansare se regăsesc în setările generale.";
@@ -1816,6 +1829,7 @@
 "Singleplayer" = "Modul pentru un singur jucător";
 "Singleplayer · IN-GAME" = "Modul pentru un singur jucător · ÎN JOC";
 "Size" = "Dimensiune";
+"Skin Packs" = "Ambalaje cutanate";
 "Skin pack" = "Set pentru piele";
 "Skins" = "Skinuri";
 "Skip " = "Sari";
@@ -1863,6 +1877,7 @@
 "Store sign-in needed" = "Este necesară autentificarea în magazin";
 "Store status unavailable" = "Starea magazinului: indisponibilă";
 "Style" = "Stil";
+"Survival Spawns" = "Supravieţuirea descendenţilor";
 "System" = "Sistem";
 "THIS PROFILE ONLY" = "DOAR ACEST PROFIL";
 "TODAY" = "AZI";
@@ -1871,6 +1886,7 @@
 "TRY AGAIN" = "ÎNCERCAȚI DIN NOU";
 "TURN ON IRIS" = "ACTIVEAZĂ IRIS";
 "Talking to Apple" = "Discuție cu Apple";
+"Texture Packs" = "Pachete textură";
 "Textures" = "Texturi";
 "That Nexus Mods link is for another game. Blockintosh installs Minecraft Dungeons II mods." = "Linkul acela de la Nexus Mods este pentru un alt joc. Blockintosh instalează moduri pentru Minecraft Dungeons II.";
 "That doesn’t look like a Nexus Mods API key, or Keychain didn’t save it." = "Asta nu pare a fi o cheie API pentru Nexus Mods, sau poate că Keychain nu a salvat-o.";
@@ -1909,6 +1925,7 @@
 "The most memory an installation may use, unless its own settings set it. Blockintosh suggests up to " = "Cea mai mare memorie o instalare poate utiliza, cu excepția cazului în propriile sale setări setați. Blockintosh sugerează până la";
 "The newest launch’s log stays, for reporting a problem." = "Jurnalul celei mai recente lansări rămâne disponibil pentru raportarea unei probleme.";
 "The newest snapshots" = "Cele mai recente instantanee";
+"The official Marketplace page couldn't be loaded. Check your connection and retry." = "Pagina oficială de Marketplace nu putea fi încărcată. Verificați conexiunea și retry.";
 "The one Iris needs" = "Cel de care are nevoie Iris";
 "The recommended settings help Arke’s shaders render correctly. Changing them may cause missing effects or broken visuals." = "Setările recomandate asigură redarea corectă a shader-urilor Arke. Modificarea acestora poate duce la lipsa unor efecte sau la afișarea incorectă a elementelor vizuale.";
 "The runtime applies to every profile, from the next launch. Each runtime keeps its own renderer and graphics settings; worlds and add-ons are shared between them. New players start on FEX on macOS 28 and later, and on Rosetta before that." = "Runtime-ul se aplică fiecărui profil, începând cu următoarea lansare. Fiecare runtime păstrează propriul motor de redare și propriile setări grafice; lumile și suplimentele sunt partajate între ele. Jucătorii noi încep pe FEX pe macOS 28 și versiunile ulterioare, iar pe versiunile anterioare, pe Rosetta.";
@@ -2087,6 +2104,7 @@
 "Wallpaper snapshot failed: %@" = "Imaginea de fundal a eșuat: %@";
 "We found Arke and applied its recommended settings once. Here’s what changed." = "Am găsit aplicația Arke și am aplicat o singură dată setările recomandate de aceasta. Iată ce s-a schimbat.";
 "We found Arke. The settings it needs to render correctly are already on." = "L-am găsit pe Arke. Setările necesare pentru redarea corectă sunt deja activate.";
+"Website sign-in is separate" = "Site-ul de conectare este separat";
 "We’ll confirm your sign-in was saved before you continue." = "Vom verifica dacă datele tale de conectare au fost salvate înainte de a continua.";
 "When a different Blockintosh build first opens your data, its launcher state and prefix registries are saved here. Worlds and games are never changed by an update." = "Când o versiune diferită de Blockintosh deschide datele tale pentru prima dată, starea programului de lansare și registrele de prefixe sunt salvate aici. Lumile și jocurile nu sunt niciodată modificate de o actualizare.";
 "Which mods to show" = "Ce moduri să afișez";
@@ -2133,6 +2151,7 @@
 "Xbox Game Pass: plays while your membership is active.\n" = "Xbox Game Pass: joacă în timp ce calitatea de membru este activ.\n";
 "Xbox PC" = "Xbox PC";
 "Xbox account" = "Cont Xbox";
+"Xbox account not selected" = "Cont Xbox neselectat";
 "Xbox achievements" = "Realizări Xbox";
 "Xbox friends could not be loaded. Retrying automatically." = "Nu s-au putut încărca prietenii de pe Xbox. Se va încerca din nou automat.";
 "Xbox gamerpic refreshed." = "S-a actualizat imaginea de profil Xbox.";
@@ -2206,6 +2225,7 @@
 "background-main-" = "fundal-principal-";
 "backup-world" = "lumea copiilor de rezervă";
 "bedrock-servers" = "servere bedrock";
+"body *" = "corp *";
 "build-damaged" = "avariat în timpul construcției";
 "by " = "de";
 "cache-clear" = "ștergerea cache-ului";
@@ -2339,6 +2359,7 @@
 "loader game" = "joc de tip loader";
 "macOS may ask for an administrator password. Keep Blockintosh open while installation finishes." = "Este posibil ca macOS să solicite o parolă de administrator. Lăsați Blockintosh deschis până la finalizarea instalării.";
 "macos-too-old" = "macos-prea-vechi";
+"main-content" = "conținutul principal";
 "manage-devices" = "gestionarea dispozitivelor";
 "mcsoda-x64" = "mcsoda-x64";
 "metal3-setting" = "metal3-setare";

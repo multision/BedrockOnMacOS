@@ -7,7 +7,7 @@ import SwiftUI
 extension LauncherPage {
     /// The game's tabs, in the header's order; the other pages sit at the bottom of the sidebar.
     static let gameTabs: [LauncherPage] = [.play, .builds, .worlds, .mods, .profiles, .gameSettings]
-    static let launcherPages: [LauncherPage] = [.accounts, .activity, .settings]
+    static let launcherPages: [LauncherPage] = [.marketplace, .accounts, .activity, .settings]
     var isGameTab: Bool { Self.gameTabs.contains(self) || isJavaOnly }
     /// Java Edition's own tabs, which Bedrock and the Navigate menu leave out
     var isJavaOnly: Bool { self == .resourcePacks || self == .shaders }

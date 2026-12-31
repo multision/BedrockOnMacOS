@@ -311,6 +311,7 @@
 "ARABIC" = "АРАБСКИ";
 "ARCHIVED PROFILES" = "АРХИВИРАНИ ПРОФИЛИ";
 "ARKE · GRAPHICS SETTINGS" = "ARKE · НАСТРОЙКИ НА ГРАФИКАТА";
+"ASIDE" = "СЕДМИЦА";
 "AT" = "AT";
 "AU" = "AU";
 "AUTHORIZE THIS MAC" = "УТВЪРДИ ТОЗИ MAC";
@@ -339,6 +340,7 @@
 "Add an installation first. Each one keeps its own renderer: WineMetalGL, Vulkan or Apple’s OpenGL." = "Първо добавете инсталация. Всяка от тях разполага със собствен рендър: WineMetalGL, Vulkan или OpenGL на Apple.";
 "Add mods to " = "Добавяне на модове";
 "Add your Nexus Mods API key on the Mods tab to install files. Nexus Mods needs it for every download." = "Добавете API ключа си за Nexus Mods в раздела „Mods“, за да инсталирате файлове. Nexus Mods се нуждае от него при всяко изтегляне.";
+"Add-Ons" = "Добавяне";
 "Add-ons" = "Добавки";
 "Added to your library" = "Добавено е към библиотеката ви";
 "Adding DLL" = "Добавяне на DLL";
@@ -346,6 +348,7 @@
 "Adds shader pack support and requires Sodium." = "Добавя поддръжка на пакет с шейдъри и изисква Sodium.";
 "Adds which Windows libraries load to the launch log, to find a component that’s missing or rejected. Rosetta only; leave off for normal play." = "Добави, които Windows библиотеки натоварване към лог за стартиране, за да се намери компонент, който е липсващ или отхвърлен. Само Розета; оставете за нормална игра.";
 "Advanced compatibility" = "Разширена съвместимост";
+"Adventure Maps" = "Приключенски карти";
 "Agree & choose image" = "Потвърдете и изберете изображение";
 "Agree & install GPTK 3" = "Приеми и инсталирай GPTK 3";
 "All client mods" = "Всички модификации на клиента";
@@ -889,6 +892,7 @@
 "Graphics" = "Графика";
 "Hardcore" = "Хардкор";
 "Having trouble signing in?" = "Имате ли проблеми с влизането?";
+"Header Landmark" = "Заглавна маркировка";
 "Height" = "Височина";
 "Help" = "Помощ";
 "HiDPI resolution" = "HiDPI резолюция";
@@ -1132,6 +1136,7 @@
 "Loading Xbox friends…" = "Зареждане на приятели от Xbox…";
 "Loading available files…" = "Зареждане на наличните файлове…";
 "Loading mod details…" = "Зареждане на подробности за мода…";
+"Loading official Marketplace…" = "Зареждане на официалния пазар...";
 "Loading other versions…" = "Зареждане на други версии…";
 "Loading project details…" = "Зареждане на подробностите за проекта…";
 "Loading the LeviMC mod library…" = "Зареждане на библиотеката с модификации на LeviMC…";
@@ -1179,6 +1184,7 @@
 "Manage Devices" = "Управление на устройства";
 "Manage Profile" = "Управление на профила";
 "Manage Sodium through Blockintosh for improved frame rates." = "Управлявайте Sodium чрез Blockintosh за по-висока честота на кадрите.";
+"Manage Xbox accounts" = "Управление на Xbox акаунти";
 "Manage accounts" = "Управление на акаунти";
 "Manage accounts…" = "Управлявай акаунтите…";
 "Manage installation" = "Управление на инсталацията";
@@ -1189,6 +1195,8 @@
 "Maps" = "Карти";
 "Mark all read" = "Маркирай всичко като прочетено";
 "Mark read" = "Марк прочете";
+"Marketplace" = "Пазар";
+"Mash-Up Packs" = "Маш-ъп пакетчета";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "Настройте честотата на опресняване според тази на вашия дисплей. При изключена опция „Off“ играта „Minecraft“ за iOS работи без ограничение на броя на кадрите или при максималния брой кадри: по-ниска латентност, но с по-голямо енергопотребление и отделяне на топлина, както и възможно появяване на разкъсване на картината.";
 "Memory" = "Памет";
 "Memory from Settings (" = "Памет от „Настройки“ (";
@@ -1260,6 +1268,7 @@
 "Minecraft: Java Edition key art. " = "Minecraft: Java Edition ключ изкуство.";
 "Minecraft: Java Edition starts and joins the server once it's in." = "Minecraft: Java Edition се стартира и се свързва със сървъра, веднага щом се зареди.";
 "Minecraft’s own newer renderer, on the MoltenVK in Blockintosh Wine. Mojang still calls it experimental, and mods that draw with OpenGL can fail on it." = "Новият рендър на Minecraft, базиран на MoltenVK в Blockintosh Wine. Mojang все още го определя като експериментален, а модификациите, които използват OpenGL за изобразяване, може да не работят правилно с него.";
+"Mini Games" = "Мини игри";
 "Minimize" = "Минимизирай";
 "Minimum Minecraft" = "Минимални изисквания за Minecraft";
 "Mod Loader" = "Mod Loader";
@@ -1386,6 +1395,7 @@
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta (GPTK 4, GPTK 3 or Mullion) or FEX (Mullion) and sign in with the profile’s Xbox account." = "Предлагайте версиите на Windows 10 Edition, създадени преди GDK, в раздела „Инсталиране на версия“ (WIN 10). Вашият акаунт в Store трябва да притежава Minecraft за Windows. Те се изпълняват на Rosetta (GPTK 4, GPTK 3 или Mullion) или FEX (Mullion) и се влиза с Xbox акаунта на профила.";
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta and sign in with the profile’s Xbox account." = "Предлагайте версиите на Windows 10 Edition, създадени преди GDK, в раздела „Инсталиране на версия“ (WIN 10). Акаунтът ви в Магазина трябва да притежава Minecraft за Windows. Те се изпълняват чрез Rosetta и влизането в тях става чрез Xbox акаунта на профила.";
 "Offer your own Minecraft for iOS under Install a build (iOS). It runs natively with Metal, needs ipsw from Homebrew, and keeps its worlds apart from your Windows builds." = "Публикувайте своя собствена версия на Minecraft за iOS в раздела „Инсталиране на версия“ (iOS). Тя работи нативно с Metal, изисква ipsw файл от Homebrew и поддържа своите светове отделно от вашите версии за Windows.";
+"Official Minecraft Marketplace" = "Официален пазар на минно оборудване";
 "Offline" = "Офлайн";
 "Offline · " = "Офлайн ·";
 "Old betas and alphas" = "Стари бета и алфа версии";
@@ -1662,6 +1672,7 @@
 "SAVING" = "СПЕСТЯВАНЕ";
 "SE" = "SE";
 "SEARCH RESULTS" = "РЕЗУЛТАТИ ОТ ТЪРСЕНЕТО";
+"SECTION" = "РАЗДЕЛ";
 "SELECT" = "SELECT";
 "SELECT " = "СЕЛЕКТ";
 "SELECT ACCOUNT" = "ИЗБЕРИ ПРОФИЛ";
@@ -1729,6 +1740,7 @@
 "Scripts" = "Сценарии";
 "Search " = "Търсене";
 "Search LeviMC mods" = "Търсене на модификации за LeviMC";
+"Search Marketplace" = "Търсене на място";
 "Search add-ons" = "Добавки за търсене";
 "Search installed mods" = "Търсене на инсталирани модификации";
 "Search installed packs" = "Търсене на инсталирани пакети";
@@ -1806,6 +1818,7 @@
 "Sign in to Xbox here for online play and friends. Microsoft Store licensing is managed separately for each profile." = "Влезте в Xbox тук, за да играете онлайн и да се свържете с приятели. Лицензирането в Microsoft Store се управлява отделно за всеки профил.";
 "Sign in to stay connected" = "Влезте, за да останете свързани";
 "Sign in with the Apple Account that bought Minecraft (for Family Sharing, the buyer's). ipsw keeps the sign-in in its own Keychain item for later downloads; Blockintosh doesn't save it." = "Впишете се в сметката на Apple, която купи Minecraft (за Family Sharing, на купувача). ipsw запазва вход в свой собствен елемент Keychain за по-късни изтегляния; Блокинтош не го спасява.";
+"Sign in with the Microsoft account you use in Minecraft. Checkout stays on Minecraft's official site; Blockintosh never receives payment details. This build's game-side paid-content licensing is unsupported, so purchased items may not be usable here. Payment options, including Apple Pay, are controlled by the official checkout." = "Впишете се в акаунта на Microsoft, който използвате в Minecraft. Проверка остава на официалния сайт на Minecraft; Blockintosh никога не получава подробности за плащане. Тази сграда е страна на платените съдържание лиценз за игра не се поддържа, така че закупените елементи може да не бъдат използваеми тук. Възможностите за плащане, включително Apple Pay, се контролират от официалната каса.";
 "Sign out of Java Edition" = "Излезте от Java Edition";
 "Sign-in & runtime setup" = "Вход и настройка на средата";
 "Sign-in, storage, Discord and the launcher’s look are in General settings." = "Входът, съхранението, Discord и външният вид на стартиращото приложение се настройват в „Общи настройки“.";
@@ -1816,6 +1829,7 @@
 "Singleplayer" = "Единична игра";
 "Singleplayer · IN-GAME" = "Единичен режим · В ИГРАТА";
 "Size" = "Размер";
+"Skin Packs" = "Кожни опаковки";
 "Skin pack" = "Комплект за кожата";
 "Skins" = "Скинове";
 "Skip " = "Пропускане";
@@ -1863,6 +1877,7 @@
 "Store sign-in needed" = "Необходимо е да влезете в профила си в магазина";
 "Store status unavailable" = "Статусът на магазина е „недостъпен“";
 "Style" = "Стил";
+"Survival Spawns" = "Оцеляващи изчадия";
 "System" = "Система";
 "THIS PROFILE ONLY" = "САМО ТОЗИ ПРОФИЛ";
 "TODAY" = "ДНЕС";
@@ -1871,6 +1886,7 @@
 "TRY AGAIN" = "ОПИТАЙ ОТНОВО";
 "TURN ON IRIS" = "АКТИВИРАЙ ИРИС";
 "Talking to Apple" = "Разговор с Apple";
+"Texture Packs" = "Пакети от текстура";
 "Textures" = "Текстури";
 "That Nexus Mods link is for another game. Blockintosh installs Minecraft Dungeons II mods." = "Този линк към Nexus Mods е за друга игра. Blockintosh инсталира модификации за Minecraft Dungeons II.";
 "That doesn’t look like a Nexus Mods API key, or Keychain didn’t save it." = "Това не прилича на API ключ за Nexus Mods, или пък Keychain не го е запазил.";
@@ -1909,6 +1925,7 @@
 "The most memory an installation may use, unless its own settings set it. Blockintosh suggests up to " = "Най-голямата памет, която може да използва инсталацията, освен ако нейните собствени настройки не я определят. Blockintosh предполага до";
 "The newest launch’s log stays, for reporting a problem." = "Дневникът на най-новото пускане остава, за да може да се съобщи за проблем.";
 "The newest snapshots" = "Най-новите снимки";
+"The official Marketplace page couldn't be loaded. Check your connection and retry." = "Официалната страница не може да бъде заредена. Проверете връзката и опитайте отново.";
 "The one Iris needs" = "Това, от което Ирис се нуждае";
 "The recommended settings help Arke’s shaders render correctly. Changing them may cause missing effects or broken visuals." = "Препоръчителните настройки спомагат за правилното рендиране на шейдърите на Arke. Промяната им може да доведе до липсващи ефекти или неправилно изображение.";
 "The runtime applies to every profile, from the next launch. Each runtime keeps its own renderer and graphics settings; worlds and add-ons are shared between them. New players start on FEX on macOS 28 and later, and on Rosetta before that." = "Настройките за изпълнение се прилагат за всеки профил, считано от следващото стартиране. Всеки профил запазва собствения си рендър и графични настройки; световете и добавките се споделят между тях. Новите играчи започват в FEX на macOS 28 и по-нови версии, а преди това – в Rosetta.";
@@ -2087,6 +2104,7 @@
 "Wallpaper snapshot failed: %@" = "Грешка при запис на тапети: [[0]";
 "We found Arke and applied its recommended settings once. Here’s what changed." = "Намерихме Arke и приложихме препоръчаните от него настройки веднъж. Ето какво се промени.";
 "We found Arke. The settings it needs to render correctly are already on." = "Намерихме Arke. Настройките, необходими за правилното му визуализиране, вече са активирани.";
+"Website sign-in is separate" = "Влизането в уеб сайт е отделно";
 "We’ll confirm your sign-in was saved before you continue." = "Преди да продължите, ще потвърдим, че данните ви за вход са запазени.";
 "When a different Blockintosh build first opens your data, its launcher state and prefix registries are saved here. Worlds and games are never changed by an update." = "Когато различна версия на Blockintosh отвори данните ви за първи път, състоянието на стартиращия модул и регистрите с префикси се запазват тук. Световете и игрите никога не се променят при актуализация.";
 "Which mods to show" = "Кои модификации да се показват";
@@ -2133,6 +2151,7 @@
 "Xbox Game Pass: plays while your membership is active.\n" = "Xbox Game Pass: играе, докато членството ви е активно.\n";
 "Xbox PC" = "Xbox за компютър";
 "Xbox account" = "Акаунт в Xbox";
+"Xbox account not selected" = "Профилът на Xbox не е избран";
 "Xbox achievements" = "Постижения в Xbox";
 "Xbox friends could not be loaded. Retrying automatically." = "Не е възможно да се заредят приятелите от Xbox. Опитът се повтаря автоматично.";
 "Xbox gamerpic refreshed." = "Профилната снимка в Xbox е актуализирана.";
@@ -2206,6 +2225,7 @@
 "background-main-" = "основен фон-";
 "backup-world" = "backup-world";
 "bedrock-servers" = "bedrock-сървъри";
+"body *" = "тяло *";
 "build-damaged" = "повреден при строителството";
 "by " = "от";
 "cache-clear" = "изчистване на кеша";
@@ -2339,6 +2359,7 @@
 "loader game" = "игра с товарач";
 "macOS may ask for an administrator password. Keep Blockintosh open while installation finishes." = "macOS може да ви поиска парола на администратор. Оставете Blockintosh отворен, докато приключи инсталирането.";
 "macos-too-old" = "macOS е твърде стара версия";
+"main-content" = "Основно съдържание";
 "manage-devices" = "управление на устройства";
 "mcsoda-x64" = "mcsoda-x64";
 "metal3-setting" = "metal3-настройка";

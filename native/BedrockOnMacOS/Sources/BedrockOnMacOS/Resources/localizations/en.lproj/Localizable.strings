@@ -311,6 +311,7 @@
 "ARABIC" = "ARABIC";
 "ARCHIVED PROFILES" = "ARCHIVED PROFILES";
 "ARKE · GRAPHICS SETTINGS" = "ARKE · GRAPHICS SETTINGS";
+"ASIDE" = "ASIDE";
 "AT" = "AT";
 "AU" = "AU";
 "AUTHORIZE THIS MAC" = "AUTHORIZE THIS MAC";
@@ -339,6 +340,7 @@
 "Add an installation first. Each one keeps its own renderer: WineMetalGL, Vulkan or Apple’s OpenGL." = "Add an installation first. Each one keeps its own renderer: WineMetalGL, Vulkan or Apple’s OpenGL.";
 "Add mods to " = "Add mods to ";
 "Add your Nexus Mods API key on the Mods tab to install files. Nexus Mods needs it for every download." = "Add your Nexus Mods API key on the Mods tab to install files. Nexus Mods needs it for every download.";
+"Add-Ons" = "Add-Ons";
 "Add-ons" = "Add-ons";
 "Added to your library" = "Added to your library";
 "Adding DLL" = "Adding DLL";
@@ -346,6 +348,7 @@
 "Adds shader pack support and requires Sodium." = "Adds shader pack support and requires Sodium.";
 "Adds which Windows libraries load to the launch log, to find a component that’s missing or rejected. Rosetta only; leave off for normal play." = "Adds which Windows libraries load to the launch log, to find a component that’s missing or rejected. Rosetta only; leave off for normal play.";
 "Advanced compatibility" = "Advanced compatibility";
+"Adventure Maps" = "Adventure Maps";
 "Agree & choose image" = "Agree & choose image";
 "Agree & install GPTK 3" = "Agree & install GPTK 3";
 "All client mods" = "All client mods";
@@ -883,6 +886,7 @@
 "Graphics" = "Graphics";
 "Hardcore" = "Hardcore";
 "Having trouble signing in?" = "Having trouble signing in?";
+"Header Landmark" = "Header Landmark";
 "Height" = "Height";
 "Help" = "Help";
 "HiDPI resolution" = "HiDPI resolution";
@@ -1123,6 +1127,7 @@
 "Loading Xbox friends…" = "Loading Xbox friends…";
 "Loading available files…" = "Loading available files…";
 "Loading mod details…" = "Loading mod details…";
+"Loading official Marketplace…" = "Loading official Marketplace…";
 "Loading other versions…" = "Loading other versions…";
 "Loading project details…" = "Loading project details…";
 "Loading the LeviMC mod library…" = "Loading the LeviMC mod library…";
@@ -1170,6 +1175,7 @@
 "Manage Devices" = "Manage Devices";
 "Manage Profile" = "Manage Profile";
 "Manage Sodium through Blockintosh for improved frame rates." = "Manage Sodium through Blockintosh for improved frame rates.";
+"Manage Xbox accounts" = "Manage Xbox accounts";
 "Manage accounts" = "Manage accounts";
 "Manage accounts…" = "Manage accounts…";
 "Manage installation" = "Manage installation";
@@ -1180,6 +1186,8 @@
 "Maps" = "Maps";
 "Mark all read" = "Mark all read";
 "Mark read" = "Mark read";
+"Marketplace" = "Marketplace";
+"Mash-Up Packs" = "Mash-Up Packs";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing.";
 "Memory" = "Memory";
 "Memory from Settings (" = "Memory from Settings (";
@@ -1251,6 +1259,7 @@
 "Minecraft: Java Edition key art. " = "Minecraft: Java Edition key art. ";
 "Minecraft: Java Edition starts and joins the server once it's in." = "Minecraft: Java Edition starts and joins the server once it's in.";
 "Minecraft’s own newer renderer, on the MoltenVK in Blockintosh Wine. Mojang still calls it experimental, and mods that draw with OpenGL can fail on it." = "Minecraft’s own newer renderer, on the MoltenVK in Blockintosh Wine. Mojang still calls it experimental, and mods that draw with OpenGL can fail on it.";
+"Mini Games" = "Mini Games";
 "Minimize" = "Minimize";
 "Minimum Minecraft" = "Minimum Minecraft";
 "Mod Loader" = "Mod Loader";
@@ -1375,6 +1384,7 @@
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta (GPTK 4, GPTK 3 or Mullion) or FEX (Mullion) and sign in with the profile’s Xbox account." = "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta (GPTK 4, GPTK 3 or Mullion) or FEX (Mullion) and sign in with the profile’s Xbox account.";
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta and sign in with the profile’s Xbox account." = "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta and sign in with the profile’s Xbox account.";
 "Offer your own Minecraft for iOS under Install a build (iOS). It runs natively with Metal, needs ipsw from Homebrew, and keeps its worlds apart from your Windows builds." = "Offer your own Minecraft for iOS under Install a build (iOS). It runs natively with Metal, needs ipsw from Homebrew, and keeps its worlds apart from your Windows builds.";
+"Official Minecraft Marketplace" = "Official Minecraft Marketplace";
 "Offline" = "Offline";
 "Offline · " = "Offline · ";
 "Old betas and alphas" = "Old betas and alphas";
@@ -1651,6 +1661,7 @@
 "SAVING" = "SAVING";
 "SE" = "SE";
 "SEARCH RESULTS" = "SEARCH RESULTS";
+"SECTION" = "SECTION";
 "SELECT" = "SELECT";
 "SELECT " = "SELECT ";
 "SELECT ACCOUNT" = "SELECT ACCOUNT";
@@ -1718,6 +1729,7 @@
 "Scripts" = "Scripts";
 "Search " = "Search ";
 "Search LeviMC mods" = "Search LeviMC mods";
+"Search Marketplace" = "Search Marketplace";
 "Search add-ons" = "Search add-ons";
 "Search installed mods" = "Search installed mods";
 "Search installed packs" = "Search installed packs";
@@ -1795,6 +1807,7 @@
 "Sign in to Xbox here for online play and friends. Microsoft Store licensing is managed separately for each profile." = "Sign in to Xbox here for online play and friends. Microsoft Store licensing is managed separately for each profile.";
 "Sign in to stay connected" = "Sign in to stay connected";
 "Sign in with the Apple Account that bought Minecraft (for Family Sharing, the buyer's). ipsw keeps the sign-in in its own Keychain item for later downloads; Blockintosh doesn't save it." = "Sign in with the Apple Account that bought Minecraft (for Family Sharing, the buyer's). ipsw keeps the sign-in in its own Keychain item for later downloads; Blockintosh doesn't save it.";
+"Sign in with the Microsoft account you use in Minecraft. Checkout stays on Minecraft's official site; Blockintosh never receives payment details. This build's game-side paid-content licensing is unsupported, so purchased items may not be usable here. Payment options, including Apple Pay, are controlled by the official checkout." = "Sign in with the Microsoft account you use in Minecraft. Checkout stays on Minecraft's official site; Blockintosh never receives payment details. This build's game-side paid-content licensing is unsupported, so purchased items may not be usable here. Payment options, including Apple Pay, are controlled by the official checkout.";
 "Sign out of Java Edition" = "Sign out of Java Edition";
 "Sign-in & runtime setup" = "Sign-in & runtime setup";
 "Sign-in, storage, Discord and the launcher’s look are in General settings." = "Sign-in, storage, Discord and the launcher’s look are in General settings.";
@@ -1805,6 +1818,7 @@
 "Singleplayer" = "Singleplayer";
 "Singleplayer · IN-GAME" = "Singleplayer · IN-GAME";
 "Size" = "Size";
+"Skin Packs" = "Skin Packs";
 "Skin pack" = "Skin pack";
 "Skins" = "Skins";
 "Skip " = "Skip ";
@@ -1852,6 +1866,7 @@
 "Store sign-in needed" = "Store sign-in needed";
 "Store status unavailable" = "Store status unavailable";
 "Style" = "Style";
+"Survival Spawns" = "Survival Spawns";
 "THIS PROFILE ONLY" = "THIS PROFILE ONLY";
 "TODAY" = "TODAY";
 "TOTAL PLAYTIME" = "TOTAL PLAYTIME";
@@ -1859,6 +1874,7 @@
 "TRY AGAIN" = "TRY AGAIN";
 "TURN ON IRIS" = "TURN ON IRIS";
 "Talking to Apple" = "Talking to Apple";
+"Texture Packs" = "Texture Packs";
 "Textures" = "Textures";
 "That Nexus Mods link is for another game. Blockintosh installs Minecraft Dungeons II mods." = "That Nexus Mods link is for another game. Blockintosh installs Minecraft Dungeons II mods.";
 "That doesn’t look like a Nexus Mods API key, or Keychain didn’t save it." = "That doesn’t look like a Nexus Mods API key, or Keychain didn’t save it.";
@@ -1896,6 +1912,7 @@
 "The most memory an installation may use, unless its own settings set it. Blockintosh suggests up to " = "The most memory an installation may use, unless its own settings set it. Blockintosh suggests up to ";
 "The newest launch’s log stays, for reporting a problem." = "The newest launch’s log stays, for reporting a problem.";
 "The newest snapshots" = "The newest snapshots";
+"The official Marketplace page couldn't be loaded. Check your connection and retry." = "The official Marketplace page couldn't be loaded. Check your connection and retry.";
 "The one Iris needs" = "The one Iris needs";
 "The recommended settings help Arke’s shaders render correctly. Changing them may cause missing effects or broken visuals." = "The recommended settings help Arke’s shaders render correctly. Changing them may cause missing effects or broken visuals.";
 "The runtime applies to every profile, from the next launch. Each runtime keeps its own renderer and graphics settings; worlds and add-ons are shared between them. New players start on Rosetta." = "The runtime applies to every profile, from the next launch. Each runtime keeps its own renderer and graphics settings; worlds and add-ons are shared between them. New players start on Rosetta.";
@@ -2072,6 +2089,7 @@
 "Wallpaper snapshot failed: %@" = "Wallpaper snapshot failed: %@";
 "We found Arke and applied its recommended settings once. Here’s what changed." = "We found Arke and applied its recommended settings once. Here’s what changed.";
 "We found Arke. The settings it needs to render correctly are already on." = "We found Arke. The settings it needs to render correctly are already on.";
+"Website sign-in is separate" = "Website sign-in is separate";
 "We’ll confirm your sign-in was saved before you continue." = "We’ll confirm your sign-in was saved before you continue.";
 "When a different Blockintosh build first opens your data, its launcher state and prefix registries are saved here. Worlds and games are never changed by an update." = "When a different Blockintosh build first opens your data, its launcher state and prefix registries are saved here. Worlds and games are never changed by an update.";
 "Which mods to show" = "Which mods to show";
@@ -2118,6 +2136,7 @@
 "Xbox Game Pass: plays while your membership is active.\n" = "Xbox Game Pass: plays while your membership is active.\n";
 "Xbox PC" = "Xbox PC";
 "Xbox account" = "Xbox account";
+"Xbox account not selected" = "Xbox account not selected";
 "Xbox achievements" = "Xbox achievements";
 "Xbox friends could not be loaded. Retrying automatically." = "Xbox friends could not be loaded. Retrying automatically.";
 "Xbox gamerpic refreshed." = "Xbox gamerpic refreshed.";
@@ -2191,6 +2210,7 @@
 "background-main-" = "background-main-";
 "backup-world" = "backup-world";
 "bedrock-servers" = "bedrock-servers";
+"body *" = "body *";
 "build-damaged" = "build-damaged";
 "by " = "by ";
 "cache-clear" = "cache-clear";
@@ -2324,6 +2344,7 @@
 "loader game" = "loader game";
 "macOS may ask for an administrator password. Keep Blockintosh open while installation finishes." = "macOS may ask for an administrator password. Keep Blockintosh open while installation finishes.";
 "macos-too-old" = "macos-too-old";
+"main-content" = "main-content";
 "manage-devices" = "manage-devices";
 "mcsoda-x64" = "mcsoda-x64";
 "metal3-setting" = "metal3-setting";

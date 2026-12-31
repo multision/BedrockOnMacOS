@@ -68,6 +68,14 @@ class UploadTests(unittest.TestCase):
         self.assertTrue(again.flush())
         self.assertEqual(len(self.sent), 1)
 
+    def test_cheats_disabled_flag_is_forwarded_without_being_changed(self):
+        self.session.write_text(record('AwardAchievement', dimensions='{"AchievementID":42,"Cheevos":0}'))
+        self.uploader().flush()
+        lines = [json.loads(line) for line in self.sent[0][0].decode().splitlines()]
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0]['name'], 'Microsoft.XboxLive.T896928775.AwardAchievement')
+        self.assertEqual(lines[0]['data']['baseData']['properties'], {'AchievementID': 42, 'Cheevos': 0})
+
     def test_headers_carry_the_device_and_user_tickets(self):
         self.session.write_text(record())
         self.uploader().flush()

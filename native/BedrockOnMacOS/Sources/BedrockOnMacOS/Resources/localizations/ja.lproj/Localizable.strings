@@ -311,6 +311,7 @@
 "ARABIC" = "アラビア語";
 "ARCHIVED PROFILES" = "アーカイブされたプロフィール";
 "ARKE · GRAPHICS SETTINGS" = "ARKE · グラフィック設定";
+"ASIDE" = "脇に";
 "AT" = "AT";
 "AU" = "AU";
 "AUTHORIZE THIS MAC" = "このMacを認証する";
@@ -339,6 +340,7 @@
 "Add an installation first. Each one keeps its own renderer: WineMetalGL, Vulkan or Apple’s OpenGL." = "まず、インストール環境を追加します。各インストール環境は、WineMetalGL、Vulkan、またはAppleのOpenGLといった、それぞれ独自のレンダラーを保持しています。";
 "Add mods to " = "モッドを追加する ";
 "Add your Nexus Mods API key on the Mods tab to install files. Nexus Mods needs it for every download." = "ファイルをインストールするには、「Mods」タブでNexus ModsのAPIキーを追加してください。Nexus Modsでは、ダウンロードのたびにこのAPIキーが必要です。";
+"Add-Ons" = "アドオン";
 "Add-ons" = "アドオン";
 "Added to your library" = "ライブラリに追加されました";
 "Adding DLL" = "DLLの追加";
@@ -346,6 +348,7 @@
 "Adds shader pack support and requires Sodium." = "シェーダーパックのサポートが追加され、Sodiumが必要となります。";
 "Adds which Windows libraries load to the launch log, to find a component that’s missing or rejected. Rosetta only; leave off for normal play." = "起動ログにロードされるWindowsライブラリを追加し、欠落または拒否されたコンポーネントを見つけます。Rosettaのみ。通常プレイの場合はオフにしてください。";
 "Advanced compatibility" = "高度な互換性";
+"Adventure Maps" = "アドベンチャーマップ";
 "Agree & choose image" = "「同意する」を選択し、画像を選んでください";
 "Agree & install GPTK 3" = "「同意して GPTK 3 をインストール」";
 "All client mods" = "すべてのクライアントMOD";
@@ -889,6 +892,7 @@
 "Graphics" = "グラフィックス";
 "Hardcore" = "ハードコア";
 "Having trouble signing in?" = "ログインに問題がありますか？";
+"Header Landmark" = "ヘッダーランドマーク";
 "Height" = "高さ";
 "Help" = "ヘルプ";
 "HiDPI resolution" = "HiDPI解像度";
@@ -1132,6 +1136,7 @@
 "Loading Xbox friends…" = "Xboxのフレンドを読み込んでいます…";
 "Loading available files…" = "利用可能なファイルを読み込んでいます…";
 "Loading mod details…" = "MODの詳細を読み込んでいます…";
+"Loading official Marketplace…" = "公式マーケットプレイスをロードしています...";
 "Loading other versions…" = "他のバージョンを読み込み中…";
 "Loading project details…" = "プロジェクトの詳細を読み込み中…";
 "Loading the LeviMC mod library…" = "LeviMC MODライブラリを読み込んでいます…";
@@ -1179,6 +1184,7 @@
 "Manage Devices" = "デバイスの管理";
 "Manage Profile" = "プロフィールの管理";
 "Manage Sodium through Blockintosh for improved frame rates." = "Blockintosh を使ってナトリウムを管理し、フレームレートを向上させましょう。";
+"Manage Xbox accounts" = "Xboxアカウントを管理する";
 "Manage accounts" = "アカウントの管理";
 "Manage accounts…" = "アカウントを管理…";
 "Manage installation" = "インストールの管理";
@@ -1189,6 +1195,8 @@
 "Maps" = "地図";
 "Mark all read" = "すべて既読にする";
 "Mark read" = "マークは読んだ";
+"Marketplace" = "商業界";
+"Mash-Up Packs" = "マッシュアップパック";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "ディスプレイのリフレッシュレートに合わせて設定してください。「オフ」に設定すると、iOS版『Minecraft』はフレームレート制限なしで動作するか、フレームレート上限で動作します。これにより、レイテンシーは低くなりますが、消費電力と発熱が増加し、ティアリングが発生する可能性があります。";
 "Memory" = "メモリ";
 "Memory from Settings (" = "「設定」からのメモリー (";
@@ -1260,6 +1268,7 @@
 "Minecraft: Java Edition key art. " = "Minecraft：Javaエディションのキーアート。 ";
 "Minecraft: Java Edition starts and joins the server once it's in." = "『Minecraft: Java Edition』は起動すると、サーバーに接続されます。";
 "Minecraft’s own newer renderer, on the MoltenVK in Blockintosh Wine. Mojang still calls it experimental, and mods that draw with OpenGL can fail on it." = "Blockintosh Wine上のMoltenVKで動作する、Minecraft独自の新しいレンダラー。Mojangは依然としてこれを「実験的」と位置付けており、OpenGLを使用して描画を行うMODでは正常に動作しない場合があります。";
+"Mini Games" = "ミニゲーム";
 "Minimize" = "しまう";
 "Minimum Minecraft" = "Minecraftの最低動作環境";
 "Mod Loader" = "Mod Loader";
@@ -1386,6 +1395,7 @@
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta (GPTK 4, GPTK 3 or Mullion) or FEX (Mullion) and sign in with the profile’s Xbox account." = "「ビルドのインストール (WIN 10)」の下で、GDK 以前の Windows 10 エディションのビルドを提供します。 Storeアカウントには『Minecraft for Windows』が所有されている必要があります。これらはRosetta（GPTK 4、GPTK 3、またはMullion）またはFEX（Mullion）上で動作し、プロファイルのXboxアカウントでサインインします。";
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta and sign in with the profile’s Xbox account." = "「ビルドのインストール (WIN 10)」の下で、GDK以前の Windows 10 エディションのビルドを提供します。Store アカウントには、Windows 版『Minecraft』の所有権が必要です。これらのビルドは Rosetta 上で動作し、プロファイルに登録されている Xbox アカウントでサインインします。";
 "Offer your own Minecraft for iOS under Install a build (iOS). It runs natively with Metal, needs ipsw from Homebrew, and keeps its worlds apart from your Windows builds." = "「ビルドのインストール (iOS)」の下で、独自の iOS 版 Minecraft を提供してください。これは Metal を使用してネイティブに動作し、Homebrew からの ipsw が必要で、Windows ビルドとはワールドが分離されています。";
+"Official Minecraft Marketplace" = "公式Minecraftマーケットプレイス";
 "Offline" = "オフライン";
 "Offline · " = "オフライン· ";
 "Old betas and alphas" = "過去のベータ版およびアルファ版";
@@ -1662,6 +1672,7 @@
 "SAVING" = "節約";
 "SE" = "SE";
 "SEARCH RESULTS" = "検索結果";
+"SECTION" = "セクション";
 "SELECT" = "SELECT";
 "SELECT " = "選択する ";
 "SELECT ACCOUNT" = "アカウントを選択";
@@ -1729,6 +1740,7 @@
 "Scripts" = "スクリプト";
 "Search " = "捜索する ";
 "Search LeviMC mods" = "LeviMCのMODを検索";
+"Search Marketplace" = "マーケットプレイスを検索する";
 "Search add-ons" = "アドオンを検索";
 "Search installed mods" = "インストール済みのMODを検索する";
 "Search installed packs" = "インストール済みのパックを検索";
@@ -1806,6 +1818,7 @@
 "Sign in to Xbox here for online play and friends. Microsoft Store licensing is managed separately for each profile." = "オンラインプレイやフレンド機能を利用するには、こちらからXboxにサインインしてください。Microsoft Storeのライセンスは、プロファイルごとに個別に管理されます。";
 "Sign in to stay connected" = "ログインして、つながりを維持しましょう";
 "Sign in with the Apple Account that bought Minecraft (for Family Sharing, the buyer's). ipsw keeps the sign-in in its own Keychain item for later downloads; Blockintosh doesn't save it." = "Minecraftを購入したAppleアカウントでサインインしてください（ファミリーシェアの場合、購入者用）。ipswは、後でダウンロードするためにサインイン情報を独自のKeychainアイテムに保存しますが、Blockintoshは保存しません。";
+"Sign in with the Microsoft account you use in Minecraft. Checkout stays on Minecraft's official site; Blockintosh never receives payment details. This build's game-side paid-content licensing is unsupported, so purchased items may not be usable here. Payment options, including Apple Pay, are controlled by the official checkout." = "Minecraftで使用しているMicrosoftアカウントでサインインしてください。チェックアウトはMinecraftの公式サイトに引き続き行われます。Blockintoshは支払い詳細を受け取りません。このビルドのゲーム側での有料コンテンツライセンスはサポートされていないため、購入したアイテムがここで使用できない場合があります。Apple Payを含む支払いオプションは、公式チェックアウトによって管理されています。";
 "Sign out of Java Edition" = "Java Edition からログアウトする";
 "Sign-in & runtime setup" = "サインインとランタイムの設定";
 "Sign-in, storage, Discord and the launcher’s look are in General settings." = "ログイン、保存設定、Discord、およびランチャーの外観は、「一般設定」にあります。";
@@ -1816,6 +1829,7 @@
 "Singleplayer" = "シングルプレイヤー";
 "Singleplayer · IN-GAME" = "シングルプレイヤー · ゲーム内";
 "Size" = "サイズ";
+"Skin Packs" = "スキンパック";
 "Skin pack" = "スキンパック";
 "Skins" = "スキン";
 "Skip " = "スキップする ";
@@ -1863,6 +1877,7 @@
 "Store sign-in needed" = "ストアへのログインが必要です";
 "Store status unavailable" = "店舗の状況は確認できません";
 "Style" = "スタイル";
+"Survival Spawns" = "サバイバルスポーン";
 "System" = "システム";
 "THIS PROFILE ONLY" = "このプロフィールのみ";
 "TODAY" = "今日";
@@ -1871,6 +1886,7 @@
 "TRY AGAIN" = "もう一度試してみてください";
 "TURN ON IRIS" = "「アイリス」をオンにする";
 "Talking to Apple" = "Appleとの対話";
+"Texture Packs" = "テクスチャパック";
 "Textures" = "テクスチャ";
 "That Nexus Mods link is for another game. Blockintosh installs Minecraft Dungeons II mods." = "そのNexus Modsのリンクは別のゲーム用です。Blockintoshは『Minecraft Dungeons II』のMODをインストールするためのものです。";
 "That doesn’t look like a Nexus Mods API key, or Keychain didn’t save it." = "それはNexus ModsのAPIキーには見えないか、あるいはキーチェーンに保存されていないようです。";
@@ -1909,6 +1925,7 @@
 "The most memory an installation may use, unless its own settings set it. Blockintosh suggests up to " = "インストールが使用できるメモリの最大量は、独自の設定がそれを設定していない限りです。Blockintoshは最大で";
 "The newest launch’s log stays, for reporting a problem." = "最新リリースのログは、問題の報告用に保存されます。";
 "The newest snapshots" = "最新のスナップショット";
+"The official Marketplace page couldn't be loaded. Check your connection and retry." = "公式マーケットプレイスページをロードできませんでした。接続を確認して再試行してください。";
 "The one Iris needs" = "アイリスに必要なもの";
 "The recommended settings help Arke’s shaders render correctly. Changing them may cause missing effects or broken visuals." = "推奨設定は、Arkeのシェーダーが正しくレンダリングされるようにするためのものです。設定を変更すると、エフェクトが表示されなくなったり、グラフィックに不具合が生じたりする可能性があります。";
 "The runtime applies to every profile, from the next launch. Each runtime keeps its own renderer and graphics settings; worlds and add-ons are shared between them. New players start on FEX on macOS 28 and later, and on Rosetta before that." = "ランタイムは、次回起動時からすべてのプロファイルに適用されます。各ランタイムは独自のレンダラーとグラフィック設定を持ちますが、ワールドやアドオンはランタイム間で共有されます。新規プレイヤーは、macOS 28以降ではFEXで、それ以前のバージョンではRosettaでゲームを開始します。";
@@ -2087,6 +2104,7 @@
 "Wallpaper snapshot failed: %@" = "壁紙スナップショットが失敗しました：%@";
 "We found Arke and applied its recommended settings once. Here’s what changed." = "Arkeを見つけ、推奨設定を一度適用してみました。その結果、次のような変化が見られました。";
 "We found Arke. The settings it needs to render correctly are already on." = "Arkeを見つけました。正しくレンダリングするために必要な設定は、すでに有効になっています。";
+"Website sign-in is separate" = "ウェブサイトのサインインは別です。";
 "We’ll confirm your sign-in was saved before you continue." = "続行する前に、ログイン情報が保存されたことを確認します。";
 "When a different Blockintosh build first opens your data, its launcher state and prefix registries are saved here. Worlds and games are never changed by an update." = "別のBlockintoshビルドが初めてデータを読み込む際、そのランチャーの状態とプレフィックスレジストリはここに保存されます。ワールドやゲームは、アップデートによって変更されることはありません。";
 "Which mods to show" = "どのMODを表示するか";
@@ -2133,6 +2151,7 @@
 "Xbox Game Pass: plays while your membership is active.\n" = "Xbox Game Pass：会員がアクティブな間、プレイできます。\n";
 "Xbox PC" = "Xbox PC";
 "Xbox account" = "Xboxアカウント";
+"Xbox account not selected" = "Xboxアカウントを選択していません";
 "Xbox achievements" = "Xboxの実績";
 "Xbox friends could not be loaded. Retrying automatically." = "Xboxのフレンドを読み込めませんでした。自動的に再試行します。";
 "Xbox gamerpic refreshed." = "Xboxのゲーマーピクチャーが更新されました。";
@@ -2206,6 +2225,7 @@
 "background-main-" = "background-main-";
 "backup-world" = "backup-world";
 "bedrock-servers" = "bedrock-servers";
+"body *" = "体 *";
 "build-damaged" = "建設中の損傷";
 "by " = "によって ";
 "cache-clear" = "キャッシュのクリア";
@@ -2339,6 +2359,7 @@
 "loader game" = "ローダーゲーム";
 "macOS may ask for an administrator password. Keep Blockintosh open while installation finishes." = "macOS では、管理者パスワードの入力を求められる場合があります。インストールが完了するまで、Blockintosh を起動したままにしておいてください。";
 "macos-too-old" = "macOSのバージョンが古すぎる";
+"main-content" = "メインコンテンツ";
 "manage-devices" = "デバイスの管理";
 "mcsoda-x64" = "mcsoda-x64";
 "metal3-setting" = "metal3の設定";

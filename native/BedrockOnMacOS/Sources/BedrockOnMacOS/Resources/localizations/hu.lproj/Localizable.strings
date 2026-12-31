@@ -311,6 +311,7 @@
 "ARABIC" = "ARAB";
 "ARCHIVED PROFILES" = "ARCHÍVUMBA HELYEZETT PROFILOK";
 "ARKE · GRAPHICS SETTINGS" = "ARKE · GRAFIKAI BEÁLLÍTÁSOK";
+"ASIDE" = "OLDAL";
 "AT" = "AT";
 "AU" = "AU";
 "AUTHORIZE THIS MAC" = "Ezt a Mac-et engedélyezze";
@@ -339,6 +340,7 @@
 "Add an installation first. Each one keeps its own renderer: WineMetalGL, Vulkan or Apple’s OpenGL." = "Először adjon hozzá egy telepítést. Mindegyik a saját renderelőjét használja: WineMetalGL, Vulkan vagy az Apple OpenGL-je.";
 "Add mods to " = "Modok hozzáadása";
 "Add your Nexus Mods API key on the Mods tab to install files. Nexus Mods needs it for every download." = "A fájlok telepítéséhez add meg a Nexus Mods API-kulcsodat a „Mods” fülön. A Nexus Mods minden letöltéshez szüksége van rá.";
+"Add-Ons" = "Kiegészítő";
 "Add-ons" = "Kiegészítők";
 "Added to your library" = "Hozzáadva a könyvtáradhoz";
 "Adding DLL" = "DLL hozzáadása";
@@ -346,6 +348,7 @@
 "Adds shader pack support and requires Sodium." = "Hozzáadja a shader-csomagok támogatását, és a Sodium használatát igényli.";
 "Adds which Windows libraries load to the launch log, to find a component that’s missing or rejected. Rosetta only; leave off for normal play." = "Hozzáadja, amit a Windows könyvtárak betöltenek a kilövési naplóba, hogy megtalálja a hiányzó vagy elutasított komponenst. Rosetta csak; hagyja ki a normál játék.";
 "Advanced compatibility" = "Fejlett kompatibilitás";
+"Adventure Maps" = "Kaland térképek";
 "Agree & choose image" = "Egyetértek és képet választok";
 "Agree & install GPTK 3" = "Elfogadás és a GPTK 3 telepítése";
 "All client mods" = "Minden felhasználói mod";
@@ -889,6 +892,7 @@
 "Graphics" = "Grafika";
 "Hardcore" = "Hardcore";
 "Having trouble signing in?" = "Problémád van a bejelentkezéssel?";
+"Header Landmark" = "A fejléc jelzése";
 "Height" = "Magasság";
 "Help" = "Súgó";
 "HiDPI resolution" = "HiDPI felbontás";
@@ -1132,6 +1136,7 @@
 "Loading Xbox friends…" = "Xbox-barátok betöltése…";
 "Loading available files…" = "A rendelkezésre álló fájlok betöltése…";
 "Loading mod details…" = "A mod részleteinek betöltése…";
+"Loading official Marketplace…" = "Hivatalos Marketplace betöltése...";
 "Loading other versions…" = "Más verziók betöltése…";
 "Loading project details…" = "A projekt részleteinek betöltése…";
 "Loading the LeviMC mod library…" = "A LeviMC mod-könyvtár betöltése…";
@@ -1179,6 +1184,7 @@
 "Manage Devices" = "Eszközök kezelése";
 "Manage Profile" = "Profil kezelése";
 "Manage Sodium through Blockintosh for improved frame rates." = "A Blockintosh segítségével szabályozza a Sodiumot a képfrissítési sebesség javítása érdekében.";
+"Manage Xbox accounts" = "Xbox fiókok kezelése";
 "Manage accounts" = "Fiókok kezelése";
 "Manage accounts…" = "Fiókok kezelése…";
 "Manage installation" = "Telepítés kezelése";
@@ -1189,6 +1195,8 @@
 "Maps" = "Térképek";
 "Mark all read" = "Minden elolvasottként jelölés";
 "Mark read" = "Mark elolvasta";
+"Marketplace" = "Marketplace";
+"Mash-Up Packs" = "Mash- Up csomagok";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "Állítsa be a kijelző frissítési gyakoriságához. Az „Off” beállítás esetén az iOS-es Minecraft korlátlan képkockasebességgel vagy a képkockasebesség-korlát mellett fut: alacsonyabb késleltetés mellett, de nagyobb energiafogyasztással és hőtermeléssel, valamint esetleges képszakadással.";
 "Memory" = "Memória";
 "Memory from Settings (" = "Memória a Beállítások menüből (";
@@ -1260,6 +1268,7 @@
 "Minecraft: Java Edition key art. " = "Minecraft: Java Edition key art.";
 "Minecraft: Java Edition starts and joins the server once it's in." = "A Minecraft: Java Edition elindul, és csatlakozik a szerverhez, miután bejutott.";
 "Minecraft’s own newer renderer, on the MoltenVK in Blockintosh Wine. Mojang still calls it experimental, and mods that draw with OpenGL can fail on it." = "A Minecraft saját, újabb renderelője, a Blockintosh Wine-ban futó MoltenVK-n. A Mojang továbbra is kísérleti stádiumúnak tekinti, és az OpenGL-lel rajzoló modok nem biztos, hogy megfelelően működnek rajta.";
+"Mini Games" = "Mini Játékok";
 "Minimize" = "Kicsinyítés";
 "Minimum Minecraft" = "Minimális Minecraft-követelmények";
 "Mod Loader" = "Mod Loader";
@@ -1386,6 +1395,7 @@
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta (GPTK 4, GPTK 3 or Mullion) or FEX (Mullion) and sign in with the profile’s Xbox account." = "A „Build telepítése (WIN 10)” menüpont alatt kínálja a GDK előtti Windows 10 Edition buildeket. A Store-fiókjának rendelkeznie kell a Minecraft for Windows játékkal. Ezek a verziók a Rosetta (GPTK 4, GPTK 3 vagy Mullion) vagy a FEX (Mullion) környezetben futnak, és a profilhoz tartozó Xbox-fiókkal lehet bejelentkezni.";
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta and sign in with the profile’s Xbox account." = "A „Build telepítése (WIN 10)” menüpont alatt érhetők el a GDK előtti Windows 10 Edition buildek. A Store-fiókodnak rendelkeznie kell a Minecraft for Windows játékkal. Ezek a buildek a Rosetta segítségével futnak, és a profilhoz tartozó Xbox-fiókkal lehet bejelentkezni.";
 "Offer your own Minecraft for iOS under Install a build (iOS). It runs natively with Metal, needs ipsw from Homebrew, and keeps its worlds apart from your Windows builds." = "Töltsd fel a saját iOS-es Minecraft-verziódat az „Install a build (iOS)” menüpont alatt. A program natívan fut a Metal segítségével, a Homebrew-ból származó ipsw-fájlokra van szüksége, és a világait elkülöníti a Windows-verzióktól.";
+"Official Minecraft Marketplace" = "Hivatalos Minecurity Marketplace";
 "Offline" = "Offline";
 "Offline · " = "Offline";
 "Old betas and alphas" = "Régi béta- és alfa-verziók";
@@ -1662,6 +1672,7 @@
 "SAVING" = "MEGTAKARÍTÁS";
 "SE" = "SE";
 "SEARCH RESULTS" = "KERESÉSI EREDMÉNYEK";
+"SECTION" = "SZAKASZ";
 "SELECT" = "VÁLASZTÁS";
 "SELECT " = "SELECT";
 "SELECT ACCOUNT" = "Fiók kiválasztása";
@@ -1729,6 +1740,7 @@
 "Scripts" = "Szkriptek";
 "Search " = "Keresés";
 "Search LeviMC mods" = "LeviMC-modok keresése";
+"Search Marketplace" = "Keresés Marketplace";
 "Search add-ons" = "Kiegészítők keresése";
 "Search installed mods" = "Telepített modok keresése";
 "Search installed packs" = "Telepített csomagok keresése";
@@ -1806,6 +1818,7 @@
 "Sign in to Xbox here for online play and friends. Microsoft Store licensing is managed separately for each profile." = "Itt jelentkezzen be az Xboxba az online játékhoz és a barátokhoz. A Microsoft Store-licencek kezelése profilonként külön történik.";
 "Sign in to stay connected" = "Jelentkezz be, hogy kapcsolatban maradhass";
 "Sign in with the Apple Account that bought Minecraft (for Family Sharing, the buyer's). ipsw keeps the sign-in in its own Keychain item for later downloads; Blockintosh doesn't save it." = "Jelentkezzen be az Apple Account, amely megvásárolta Minecraft (Családi megosztás, a vevő). ipsw megtartja a jelet a saját kulcstartó elem későbbi letöltések; A Blockintosh nem menti meg.";
+"Sign in with the Microsoft account you use in Minecraft. Checkout stays on Minecraft's official site; Blockintosh never receives payment details. This build's game-side paid-content licensing is unsupported, so purchased items may not be usable here. Payment options, including Apple Pay, are controlled by the official checkout." = "Jelentkezzen be a Microsoft fiókba, amit Minecraftban használ. Checkout marad Minecraft hivatalos honlapján; Blockintosh soha nem kap fizetési adatokat. Ez a build game- side paid-content licencelés nem támogatott, így vásárolt tételek nem lehet itt használható. A fizetési lehetőségeket, beleértve az Apple Pay-t is, a hivatalos pénztárgép ellenőrzi.";
 "Sign out of Java Edition" = "Jelentkezzen ki a Java Editionből";
 "Sign-in & runtime setup" = "Bejelentkezés és futtatókörnyezet-beállítás";
 "Sign-in, storage, Discord and the launcher’s look are in General settings." = "A bejelentkezés, a tárolás, a Discord és az indítóprogram megjelenése az „Általános” beállítások között található.";
@@ -1816,6 +1829,7 @@
 "Singleplayer" = "Egyjátékos mód";
 "Singleplayer · IN-GAME" = "Egyjátékos mód · A JÁTÉKBAN";
 "Size" = "Méret";
+"Skin Packs" = "Bőrcsomagolás";
 "Skin pack" = "Bőrápoló csomag";
 "Skins" = "Skinek";
 "Skip " = "Skip";
@@ -1863,6 +1877,7 @@
 "Store sign-in needed" = "Bejelentkezés szükséges az áruházba";
 "Store status unavailable" = "Az áruház állapota: nem elérhető";
 "Style" = "Stílus";
+"Survival Spawns" = "Túlélési igék";
 "System" = "Rendszer";
 "THIS PROFILE ONLY" = "KIZÁRÓLAG EZ A PROFIL";
 "TODAY" = "MA";
@@ -1871,6 +1886,7 @@
 "TRY AGAIN" = "PRÓBÁLD ÚJRA";
 "TURN ON IRIS" = "IRIS BEKAPCSOLÁSA";
 "Talking to Apple" = "Beszélgetés az Apple-lel";
+"Texture Packs" = "Textúracsomagok";
 "Textures" = "Textúrák";
 "That Nexus Mods link is for another game. Blockintosh installs Minecraft Dungeons II mods." = "Az a Nexus Mods-link egy másik játékhoz tartozik. A Blockintosh a Minecraft Dungeons II modjait telepíti.";
 "That doesn’t look like a Nexus Mods API key, or Keychain didn’t save it." = "Ez nem úgy néz ki, mint egy Nexus Mods API-kulcs, vagy a Keychain nem mentette el.";
@@ -1909,6 +1925,7 @@
 "The most memory an installation may use, unless its own settings set it. Blockintosh suggests up to " = "A legtöbb memória, amit egy installáció használhat, hacsak a saját beállításai nem állítják be. Blockintosh szerint";
 "The newest launch’s log stays, for reporting a problem." = "A legújabb kiadás naplófájlja továbbra is elérhető a problémák bejelentéséhez.";
 "The newest snapshots" = "A legújabb pillanatképek";
+"The official Marketplace page couldn't be loaded. Check your connection and retry." = "A hivatalos Marketplace oldalt nem lehetett betölteni. Ellenőrizze a kapcsolatot és próbálja újra.";
 "The one Iris needs" = "Ami Irisnek kell";
 "The recommended settings help Arke’s shaders render correctly. Changing them may cause missing effects or broken visuals." = "Az ajánlott beállítások segítik az Arke árnyékolóinak megfelelő megjelenítését. Ezek módosítása hatások elmaradásához vagy hibás megjelenéshez vezethet.";
 "The runtime applies to every profile, from the next launch. Each runtime keeps its own renderer and graphics settings; worlds and add-ons are shared between them. New players start on FEX on macOS 28 and later, and on Rosetta before that." = "A futási környezet a következő indítástól kezdve minden profilra érvényes. Minden futási környezet megőrzi a saját renderelőjét és grafikai beállításait; a világok és a kiegészítők viszont közös használatúak. Az új játékosok a macOS 28-as vagy újabb verziókon a FEX-en, az azt megelőző verziókon pedig a Rosetta-n kezdenek.";
@@ -2087,6 +2104,7 @@
 "Wallpaper snapshot failed: %@" = "A háttérkép nem sikerült: [0]";
 "We found Arke and applied its recommended settings once. Here’s what changed." = "Megtaláltuk az Arke programot, és egyszer alkalmaztuk az általa javasolt beállításokat. Íme, mi változott.";
 "We found Arke. The settings it needs to render correctly are already on." = "Megtaláltuk az Arke-t. A megfelelő megjelenítéshez szükséges beállítások már engedélyezve vannak.";
+"Website sign-in is separate" = "Weboldal sign- in külön";
 "We’ll confirm your sign-in was saved before you continue." = "Mielőtt továbbmenne, ellenőrizzük, hogy a bejelentkezése mentésre került-e.";
 "When a different Blockintosh build first opens your data, its launcher state and prefix registries are saved here. Worlds and games are never changed by an update." = "Amikor egy másik Blockintosh-verzió először megnyitja az adataidat, a programindító állapota és az előtag-nyilvántartások ide kerülnek mentésre. A frissítések soha nem módosítják a világokat és a játékokat.";
 "Which mods to show" = "Melyik modokat jelenítsük meg?";
@@ -2133,6 +2151,7 @@
 "Xbox Game Pass: plays while your membership is active.\n" = "Xbox Game Pass: játszik, amíg a tagság aktív.\n";
 "Xbox PC" = "Xbox PC";
 "Xbox account" = "Xbox-fiók";
+"Xbox account not selected" = "Nem kijelölt Xbox fiók";
 "Xbox achievements" = "Xbox-teljesítmények";
 "Xbox friends could not be loaded. Retrying automatically." = "Az Xbox-barátok betöltése nem sikerült. A rendszer automatikusan újrapróbálja.";
 "Xbox gamerpic refreshed." = "Az Xbox-profilkép frissült.";
@@ -2206,6 +2225,7 @@
 "background-main-" = "background-main-";
 "backup-world" = "backup-world";
 "bedrock-servers" = "alapszerver";
+"body *" = "test *";
 "build-damaged" = "építés során megrongálódott";
 "by " = "a";
 "cache-clear" = "cache-clear";
@@ -2339,6 +2359,7 @@
 "loader game" = "loader játék";
 "macOS may ask for an administrator password. Keep Blockintosh open while installation finishes." = "Előfordulhat, hogy a macOS rendszergazdai jelszót kér. A telepítés befejezéséig hagyja nyitva a Blockintosh alkalmazást.";
 "macos-too-old" = "macOS túl régi";
+"main-content" = "alaptartalom";
 "manage-devices" = "eszközök kezelése";
 "mcsoda-x64" = "mcsoda-x64";
 "metal3-setting" = "metal3-beállítás";

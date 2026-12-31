@@ -311,6 +311,7 @@
 "ARABIC" = "अरबी";
 "ARCHIVED PROFILES" = "ARCHIVED PROFILES";
 "ARKE · GRAPHICS SETTINGS" = "ARKE · GRAPHICS SETTINGS";
+"ASIDE" = "साइड";
 "AT" = "AT";
 "AU" = "A";
 "AUTHORIZE THIS MAC" = "AUTHORIZE इस मैक";
@@ -339,6 +340,7 @@
 "Add an installation first. Each one keeps its own renderer: WineMetalGL, Vulkan or Apple’s OpenGL." = "पहले स्थापना जोड़ें। प्रत्येक अपने स्वयं के रेंडर रखता है: वाइन मेटलजीएल, वाल्कन या एप्पल के ओपनजीएल।";
 "Add mods to " = "मॉड जोड़ें ";
 "Add your Nexus Mods API key on the Mods tab to install files. Nexus Mods needs it for every download." = "फ़ाइलों को स्थापित करने के लिए मोड टैब पर अपना Nexus Mods API कुंजी जोड़ें। नेक्सस मॉड को हर डाउनलोड के लिए इसकी आवश्यकता होती है।";
+"Add-Ons" = "एड-ऑन";
 "Add-ons" = "ऐड-ऑन";
 "Added to your library" = "अपनी लाइब्रेरी में जोड़ा गया";
 "Adding DLL" = "जोड़ना DLL";
@@ -346,6 +348,7 @@
 "Adds shader pack support and requires Sodium." = "शेडर पैक समर्थन जोड़ता है और सोडियम की आवश्यकता होती है।";
 "Adds which Windows libraries load to the launch log, to find a component that’s missing or rejected. Rosetta only; leave off for normal play." = "लांच लॉग में जोड़ी जाने वाली उन विंडोज लाइब्रेरीज़ को जोड़ता है जो लोड होती हैं, ताकि एक घटक को खोजा जा सके जो गायब है या अस्वीकार कर दिया गया है। केवल रोसेटा के लिए; सामान्य प्ले के लिए इसे बंद कर दें।";
 "Advanced compatibility" = "उन्नत संगतता";
+"Adventure Maps" = "एडवेंचर मैप्स";
 "Agree & choose image" = "Agree and choose image";
 "Agree & install GPTK 3" = "GPTK 3";
 "All client mods" = "सभी क्लाइंट मोड";
@@ -889,6 +892,7 @@
 "Graphics" = "ग्राफिक्स";
 "Hardcore" = "हार्डकोर";
 "Having trouble signing in?" = "में हस्ताक्षर करने में परेशानी?";
+"Header Landmark" = "हेडर लैंडमार्क";
 "Height" = "ऊंचाई";
 "Help" = "सहायता";
 "HiDPI resolution" = "HiDPI रेज़ोल्यूशन";
@@ -1132,6 +1136,7 @@
 "Loading Xbox friends…" = "Xbox मित्र लोड हो रहा है...";
 "Loading available files…" = "उपलब्ध फ़ाइलों को लोड करना";
 "Loading mod details…" = "मोड विवरण लोड हो रहा है...";
+"Loading official Marketplace…" = "आधिकारिक मार्केटप्लेस लोड हो रहा है...";
 "Loading other versions…" = "अन्य संस्करण लोड हो रहा है...";
 "Loading project details…" = "परियोजना विवरण लोड हो रहा है...";
 "Loading the LeviMC mod library…" = "लेवीएमसी मॉड लाइब्रेरी लोड हो रहा है ...";
@@ -1179,6 +1184,7 @@
 "Manage Devices" = "प्रबंधन उपकरण";
 "Manage Profile" = "प्रोफ़ाइल प्रबंधित करें";
 "Manage Sodium through Blockintosh for improved frame rates." = "बेहतर फ्रेम दरों के लिए ब्लॉकिंटोश के माध्यम से सोडियम का प्रबंधन करें।";
+"Manage Xbox accounts" = "Xbox खातों को प्रबंधित करें";
 "Manage accounts" = "खातों का प्रबंधन";
 "Manage accounts…" = "खाते प्रबंधित करें…";
 "Manage installation" = "प्रबंधन";
@@ -1189,6 +1195,8 @@
 "Maps" = "नक्शे";
 "Mark all read" = "सभी पढ़े";
 "Mark read" = "मार्क पढ़ा";
+"Marketplace" = "बाज़ार";
+"Mash-Up Packs" = "मैश-अप पैक";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "अपने प्रदर्शन की ताज़ा दर पर प्रस्तुति मैच करें। बंद आईओएस के फ्रेम uncapped के लिए Minecraft, या फ्रेम सीमा पर: कम विलंबता, अधिक शक्ति और गर्मी के साथ, और संभव फाड़।";
 "Memory" = "स्मृति";
 "Memory from Settings (" = "सेटिंग से मेमोरी";
@@ -1260,6 +1268,7 @@
 "Minecraft: Java Edition key art. " = "माइनक्राफ्ट: जावा संस्करण की मुख्य कला। ";
 "Minecraft: Java Edition starts and joins the server once it's in." = "Minecraft: जावा संस्करण शुरू होता है और सर्वर में शामिल होने के बाद यह शुरू होता है।";
 "Minecraft’s own newer renderer, on the MoltenVK in Blockintosh Wine. Mojang still calls it experimental, and mods that draw with OpenGL can fail on it." = "Minecraft के अपने नए रेंडर, ब्लॉकिंटोश वाइन में MoltenVK पर। मोजांग अभी भी इसे प्रयोगात्मक कहते हैं, और मोड जो ओपनजीएल के साथ आकर्षित होते हैं, उस पर विफल हो सकते हैं।";
+"Mini Games" = "मिनी गेम";
 "Minimize" = "छोटा करें";
 "Minimum Minecraft" = "Minecraft";
 "Mod Loader" = "Mod Loader";
@@ -1386,6 +1395,7 @@
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta (GPTK 4, GPTK 3 or Mullion) or FEX (Mullion) and sign in with the profile’s Xbox account." = "प्री-GDK विंडोज 10 संस्करण की पेशकश एक बिल्ड (WIN 10) के तहत बनाई गई है। आपका स्टोर खाता विंडोज के लिए Minecraft के मालिक होना चाहिए। वे रोसेटा (GPTK 4, GPTK 3 या Mullion) या FEX (Mullion) पर चलते हैं और प्रोफ़ाइल के Xbox अकाउंट के साथ साइन इन करते हैं।";
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta and sign in with the profile’s Xbox account." = "प्री-GDK विंडोज 10 संस्करण की पेशकश एक बिल्ड (WIN 10) के तहत बनाई गई है। आपका स्टोर खाता विंडोज के लिए Minecraft के मालिक होना चाहिए। वे रोसेटा पर चलते हैं और प्रोफ़ाइल के Xbox खाते के साथ साइन इन करते हैं।";
 "Offer your own Minecraft for iOS under Install a build (iOS). It runs natively with Metal, needs ipsw from Homebrew, and keeps its worlds apart from your Windows builds." = "iOS के लिए अपना खुद का Minecraft स्थापित करें (iOS) यह मूल रूप से धातु के साथ चलता है, इसे होमब्रू से आईपीएसडब्ल्यू की आवश्यकता होती है, और अपने विंडोज निर्माण के अलावा इसकी दुनिया रखता है।";
+"Official Minecraft Marketplace" = "आधिकारिक माइनक्राफ्ट मार्केटप्लेस";
 "Offline" = "ऑफलाइन";
 "Offline · " = "ऑफलाइन · ";
 "Old betas and alphas" = "पुराने बीटा और अल्फा";
@@ -1662,6 +1672,7 @@
 "SAVING" = "सेविंग";
 "SE" = "SE";
 "SEARCH RESULTS" = "SEARCH परिणाम";
+"SECTION" = "अनुभाग";
 "SELECT" = "चयन";
 "SELECT " = "चुनें ";
 "SELECT ACCOUNT" = "SELECT खाता";
@@ -1729,6 +1740,7 @@
 "Scripts" = "स्क्रिप्ट";
 "Search " = "खोजें ";
 "Search LeviMC mods" = "LeviMC mods";
+"Search Marketplace" = "मार्केटप्लेस खोजें";
 "Search add-ons" = "ऐड-ऑन खोजें";
 "Search installed mods" = "खोज स्थापित मोड";
 "Search installed packs" = "स्थापित पैक खोजें";
@@ -1806,6 +1818,7 @@
 "Sign in to Xbox here for online play and friends. Microsoft Store licensing is managed separately for each profile." = "ऑनलाइन खेलने और दोस्तों के लिए यहां Xbox पर साइन इन करें। माइक्रोसॉफ्ट स्टोर लाइसेंसिंग प्रत्येक प्रोफ़ाइल के लिए अलग से प्रबंधित किया जाता है।";
 "Sign in to stay connected" = "जुड़े रहने के लिए साइन इन करें";
 "Sign in with the Apple Account that bought Minecraft (for Family Sharing, the buyer's). ipsw keeps the sign-in in its own Keychain item for later downloads; Blockintosh doesn't save it." = "Minecraft खरीदने वाले Apple खाते के साथ साइन इन करें (परिवार साझाकरण के लिए, खरीदार का)। ipsw बाद में डाउनलोड के लिए साइन-इन को अपने स्वयं के कीचेन आइटम में रखता है; Blockintosh इसे सेव नहीं करता है।";
+"Sign in with the Microsoft account you use in Minecraft. Checkout stays on Minecraft's official site; Blockintosh never receives payment details. This build's game-side paid-content licensing is unsupported, so purchased items may not be usable here. Payment options, including Apple Pay, are controlled by the official checkout." = "Minecraft में उपयोग किए जाने वाले Microsoft खाते के साथ साइन इन करें। चेकआउट Minecraft की आधिकारिक वेबसाइट पर ही रहता है; Blockintosh कभी भी भुगतान विवरण प्राप्त नहीं करता है। इस बिल्ड का गेम-साइड पेड-कंटेंट लाइसेंसिंग समर्थित नहीं है, इसलिए खरीदे गए आइटम यहाँ उपयोग योग्य नहीं हो सकते हैं। भुगतान विकल्प, जिसमें Apple Pay शामिल है, आधिकारिक चेकआउट द्वारा नियंत्रित किए जाते हैं।";
 "Sign out of Java Edition" = "जावा संस्करण से बाहर";
 "Sign-in & runtime setup" = "साइन-इन और रनटाइम सेटअप";
 "Sign-in, storage, Discord and the launcher’s look are in General settings." = "साइन-इन, स्टोरेज, डिसकॉर्ड और लॉन्चर का लुक सामान्य सेटिंग्स में है।";
@@ -1816,6 +1829,7 @@
 "Singleplayer" = "एकल खिलाड़ी";
 "Singleplayer · IN-GAME" = "Singleplayer";
 "Size" = "आकार";
+"Skin Packs" = "स्किन पैक्स";
 "Skin pack" = "त्वचा पैक";
 "Skins" = "स्किन";
 "Skip " = "कूदें ";
@@ -1863,6 +1877,7 @@
 "Store sign-in needed" = "स्टोर साइन इन की जरूरत";
 "Store status unavailable" = "स्टोर की स्थिति अनुपलब्ध";
 "Style" = "शैली";
+"Survival Spawns" = "जीवित रहने के स्पॉन्स होते हैं";
 "System" = "प्रणाली";
 "THIS PROFILE ONLY" = "केवल";
 "TODAY" = "आज";
@@ -1871,6 +1886,7 @@
 "TRY AGAIN" = "TRY AGAIN";
 "TURN ON IRIS" = "IRIS पर टर्न";
 "Talking to Apple" = "Apple से बात करना";
+"Texture Packs" = "टेक्सचर पैक्स";
 "Textures" = "बनावट";
 "That Nexus Mods link is for another game. Blockintosh installs Minecraft Dungeons II mods." = "कि नेक्सस मोड्स लिंक दूसरे गेम के लिए है। ब्लॉकिंटोश Minecraft Dungeons द्वितीय मोड स्थापित करता है।";
 "That doesn’t look like a Nexus Mods API key, or Keychain didn’t save it." = "यह एक नेक्सस मॉड एपीआई कुंजी की तरह नहीं दिखता है, या कीचेन इसे बचा नहीं सका।";
@@ -1909,6 +1925,7 @@
 "The most memory an installation may use, unless its own settings set it. Blockintosh suggests up to " = "इंस्टॉलेशन द्वारा उपयोग की जा सकने वाली सबसे अधिक मेमोरी, जब तक कि इसकी अपनी सेटिंग्स इसे निर्धारित न करें। ब्लॉकइंटॉश अधिकतम सुझाव देता है।";
 "The newest launch’s log stays, for reporting a problem." = "एक समस्या की रिपोर्टिंग के लिए नवीनतम लॉन्च का लॉग रहता है।";
 "The newest snapshots" = "नवीनतम स्नैपशॉट";
+"The official Marketplace page couldn't be loaded. Check your connection and retry." = "आधिकारिक मार्केटप्लेस पेज लोड नहीं किया जा सका। अपनी कनेक्शन जांचें और पुनः प्रयास करें।";
 "The one Iris needs" = "एक आइरिस की जरूरत है";
 "The recommended settings help Arke’s shaders render correctly. Changing them may cause missing effects or broken visuals." = "अनुशंसित सेटिंग्स Arke के छायाकारों को सही ढंग से प्रस्तुत करने में मदद करते हैं। उन्हें बदलने से लापता प्रभाव या टूटे हुए दृश्य हो सकते हैं।";
 "The runtime applies to every profile, from the next launch. Each runtime keeps its own renderer and graphics settings; worlds and add-ons are shared between them. New players start on FEX on macOS 28 and later, and on Rosetta before that." = "रनटाइम अगले लॉन्च से हर प्रोफाइल पर लागू होता है। प्रत्येक रनटाइम अपने स्वयं के रेंडर और ग्राफिक्स सेटिंग्स रखता है; दुनिया और ऐड-ऑन उनके बीच साझा किए जाते हैं। नए खिलाड़ी मैकओएस 28 और बाद में FEX पर शुरू होते हैं, और इससे पहले रोसेटा पर।";
@@ -2087,6 +2104,7 @@
 "Wallpaper snapshot failed: %@" = "वॉलपेपर स्नैपशॉट विफल रहा: %@";
 "We found Arke and applied its recommended settings once. Here’s what changed." = "हमने पाया और एक बार इसकी अनुशंसित सेटिंग्स लागू की। यहाँ क्या बदल गया है।";
 "We found Arke. The settings it needs to render correctly are already on." = "हमने अर्क पाया। सेटिंग्स को सही ढंग से प्रस्तुत करने की आवश्यकता है।";
+"Website sign-in is separate" = "वेबसाइट साइन-इन अलग है";
 "We’ll confirm your sign-in was saved before you continue." = "हम यह सुनिश्चित करेंगे कि आपके साइन-इन को जारी रखने से पहले बचाया गया था।";
 "When a different Blockintosh build first opens your data, its launcher state and prefix registries are saved here. Worlds and games are never changed by an update." = "जब एक अलग ब्लॉकिंटोश का निर्माण पहले आपके डेटा को खोलता है, तो इसके लॉन्चर स्टेट और प्रिफिक्स रजिस्ट्री को यहां बचाया जाता है। दुनिया और खेल कभी एक अद्यतन द्वारा बदल रहे हैं।";
 "Which mods to show" = "कौन सा मोड दिखाने के लिए";
@@ -2133,6 +2151,7 @@
 "Xbox Game Pass: plays while your membership is active.\n" = "Xbox गेम पास: जब आपकी सदस्यता सक्रिय होती है तब खेलता है।\n";
 "Xbox PC" = "Xbox पीसी";
 "Xbox account" = "Xbox खाता";
+"Xbox account not selected" = "Xbox खाता चयनित नहीं किया गया";
 "Xbox achievements" = "Xbox उपलब्धियों";
 "Xbox friends could not be loaded. Retrying automatically." = "Xbox मित्र लोड नहीं किया जा सकता है। स्वचालित रूप से पुनः प्रयास करना।";
 "Xbox gamerpic refreshed." = "Xbox gamerpic ताज़ा।";
@@ -2206,6 +2225,7 @@
 "background-main-" = "पृष्ठभूमि";
 "backup-world" = "बैकअप वर्ल्ड";
 "bedrock-servers" = "बेडरॉक सर्वर";
+"body *" = "शरीर *";
 "build-damaged" = "निर्मित";
 "by " = "द्वारा ";
 "cache-clear" = "कैश क्लीयर";
@@ -2339,6 +2359,7 @@
 "loader game" = "लोडर गेम";
 "macOS may ask for an administrator password. Keep Blockintosh open while installation finishes." = "मैक ओएस एक व्यवस्थापक पासवर्ड के लिए पूछ सकते हैं। स्थापना खत्म होने के दौरान ब्लॉकिंटोश खुला रखें।";
 "macos-too-old" = "Macos-too-old";
+"main-content" = "मुख्य-सामग्री";
 "manage-devices" = "प्रबंधन-डिवाइस";
 "mcsoda-x64" = "Mcsoda-x64";
 "metal3-setting" = "मेटल3-सेटिंग";
