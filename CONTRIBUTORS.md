@@ -10,8 +10,6 @@ changed what.
 - Mason
 - Avery Felts
 - koels
-- riadkabashi (DLSS performance tuning for Mullion, VKD3D-Proton and FEX; the
-  website's video hero and community forum)
 - Riad Kabashi
 - Shine Leaf, from the Blockintosh Discord (the `_pipe2` bypass that lets Blockintosh
   Intel's Wine start on the Macs where it crashed; `patches/mcsoda/0015` and
