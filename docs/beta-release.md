@@ -87,9 +87,13 @@ is used for the Wine download when set.
 
 ## 0.7.1 beta build 86 (in preparation)
 
-The notes are in `news/launcher.json`, with a Markdown copy in `docs/build85-release-notes.md`, and cover everything
-since build 84 up to 2026-12-13. Before tagging, add what came after and set `publishedAt` to the release day: the
+The notes are in `news/launcher.json`, with a Markdown copy in `docs/build86-release-notes.md`, and cover everything
+since build 85 up to 2026-12-31. Before tagging, add what came after and set `publishedAt` to the release day: the
 website leaves out a release dated in the future, and players see that date.
+
+MarkClient needs the next Blockintosh Wine, with
+[aaf2tbz/blockintosh-wine#13](https://github.com/aaf2tbz/blockintosh-wine/pull/13). On 10.0 the pointer is invisible over
+its window, and its launcher can crash. Move the pins to that release before tagging (see [markclient.md](markclient.md)).
 
 The iOS edition ships in the app. Packaging (`package-native-backend.py`, and test candidates in
 `build-native-app.py`) builds PearRuntime at its pinned commit with Blockintosh's modules for Mac Catalyst
