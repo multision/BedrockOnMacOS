@@ -10,11 +10,14 @@ through Apple's GameController framework.
 Connect or pair the controller before pressing Play. Plugging it in while the game runs works too, but Wine can drop
 the first moment of input after a hot plug.
 
-Dungeons and Dungeons II request SDL’s extended Bluetooth reports for DualSense vibration.
+Controller vibration is on by default for every Windows game Blockintosh launches. In General settings → Controllers,
+**Controller vibration** enables SDL’s extended Bluetooth reports for DualShock 4 and DualSense rumble; the game must
+request vibration too. The setting applies on the next launch. SDL cannot disable extended reports in a connected
+controller, so power-cycle it after turning the setting off. These reports can affect non-SDL DirectInput apps until then.
+Explicit `SDL_JOYSTICK_HIDAPI_PS4_RUMBLE` and `SDL_JOYSTICK_HIDAPI_PS5_RUMBLE` environment hints override the setting.
+
 If Steam intercepts vibration, try Steam → Library → the game → Properties → Controller → Disable Steam Input,
-then restart the game. This does not enable adaptive triggers. Extended reports can affect non-SDL DirectInput
-apps until the controller is turned off and on. To opt out, quit Blockintosh and run
-`open -a Blockintosh --env SDL_JOYSTICK_HIDAPI_PS5_RUMBLE=0`.
+then restart the game. This does not enable adaptive triggers.
 
 ## Which controllers
 
@@ -161,5 +164,7 @@ The probe doesn't establish in-game GameInput behaviour by itself.
   database, OpenJoystickDriver's mappings and the player's own; and the restart retry.
 
 SDL documents its [PS4 HIDAPI driver](https://wiki.libsdl.org/SDL2/SDL_HINT_JOYSTICK_HIDAPI_PS4),
-[PS5 HIDAPI driver](https://wiki.libsdl.org/SDL2/SDL_HINT_JOYSTICK_HIDAPI_PS5) and
+[PS5 HIDAPI driver](https://wiki.libsdl.org/SDL2/SDL_HINT_JOYSTICK_HIDAPI_PS5),
+[PS4 rumble reports](https://wiki.libsdl.org/SDL2/SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE),
+[PS5 rumble reports](https://wiki.libsdl.org/SDL2/SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE) and
 [mapping format](https://wiki.libsdl.org/SDL2/SDL_GameControllerAddMapping).

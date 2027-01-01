@@ -787,6 +787,8 @@ final class LauncherModel: ObservableObject {
         env["BOM_BACKGROUND_FPS"] = cap
         // and Battery saver, the step-down when the Mac is hot, and full screen at launch
         env.merge(LauncherPowerSettings.shared.environment) { _, new in new }
+        // and controller vibration (General settings → Controllers)
+        env.merge(LauncherControllerSettings.shared.environment) { _, new in new }
         // and the games' language (General settings → Language)
         task.environment = env
         return task
@@ -2128,6 +2130,7 @@ final class LauncherModel: ObservableObject {
         backgroundFrameCap = true
         backgroundFPS = 30
         LauncherPowerSettings.shared.reset()
+        LauncherControllerSettings.shared.reset()
         tripleBuffering = false
         advancedFreezeDiagnostics = false
         downloadProduct = "standard"

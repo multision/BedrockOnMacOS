@@ -321,19 +321,22 @@ class DungeonsTests(unittest.TestCase):
             self.assertIsNone(dungeons.find_root(root))
 
 
-    def test_dualsense_bluetooth_rumble(self):
+    def test_controller_vibration_preference_reaches_every_dungeons_family_game(self):
         import os
-        hint = 'SDL_JOYSTICK_HIDAPI_PS5_RUMBLE'
-        with patch.dict(os.environ, {}, clear=True), patch('launcher_graphics.apply_environment', return_value={'overrides': []}):
-            for game in ('dungeons', 'dungeons2'):
-                self.assertEqual(dungeons.environment(game, 'd3dmetal', Path('/prefix'))[0][hint], '1')
-            self.assertNotIn(hint, dungeons.environment('legends', 'd3dmetal', Path('/prefix'))[0])
-            # play() reads the games' fatal errors from the log: error boxes and debugger output have to reach it
+        import launcher_controllers
+        with patch.dict(os.environ, {'BOM_CONTROLLER_VIBRATION': '0'}, clear=True), \
+                patch('launcher_graphics.apply_environment', return_value={'overrides': []}), \
+                patch.object(launcher_controllers, 'connected_devices', return_value=set()), \
+                patch.object(launcher_controllers, 'mappings'):
             for game in dungeons.GAMES:
-                channels = dungeons.environment(game, 'd3dmetal', Path('/prefix'))[0]['WINEDEBUG'].split(',')
+                env = dungeons.environment(game, 'd3dmetal', Path('/prefix'))[0]
+                self.assertEqual(env['BOM_CONTROLLER_VIBRATION'], '0')
+                launcher_controllers.environment(env)
+                self.assertEqual(env[launcher_controllers.PS4_RUMBLE_HINT], '0', game)
+                self.assertEqual(env[launcher_controllers.PS5_RUMBLE_HINT], '0', game)
+                # play() reads the games' fatal errors from the log: error boxes and debugger output have to reach it
+                channels = env['WINEDEBUG'].split(',')
                 self.assertLessEqual({'trace+msgbox', 'warn+seh'}, set(channels))
-            os.environ[hint] = '0'
-            self.assertEqual(dungeons.environment('dungeons2', 'd3dmetal', Path('/prefix'))[0][hint], '0')
 
     def test_d3d12_leaves_a_gptk_override_list_for_legends_own_stand_in(self):
         self.assertEqual(dungeons.gptk_without_d3d12('d3d11,d3d12,d3d12core,dxgi=b'), 'd3d11,d3d12core,dxgi=b')

@@ -44,6 +44,25 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(env['SDL_GAMECONTROLLERCONFIG'], 'custom')
         self.assertEqual(env['SDL_JOYSTICK_HIDAPI_XBOX'], '0')
 
+    def test_bluetooth_rumble_is_enabled_by_default_and_follows_the_global_preference(self):
+        for preference, expected in ((None, '1'), ('1', '1'), ('0', '0')):
+            env = {} if preference is None else {controllers.CONTROLLER_VIBRATION_ENV: preference}
+            controllers.environment(env)
+            self.assertEqual(env[controllers.PS4_RUMBLE_HINT], expected)
+            self.assertEqual(env[controllers.PS5_RUMBLE_HINT], expected)
+
+    def test_explicit_playstation_rumble_hints_override_the_global_preference(self):
+        env = {controllers.CONTROLLER_VIBRATION_ENV: '0', controllers.PS4_RUMBLE_HINT: '1'}
+        controllers.environment(env)
+        self.assertEqual(env[controllers.PS4_RUMBLE_HINT], '1')
+        self.assertEqual(env[controllers.PS5_RUMBLE_HINT], '1')
+
+        env = {controllers.CONTROLLER_VIBRATION_ENV: '1', controllers.PS4_RUMBLE_HINT: '0',
+               controllers.PS5_RUMBLE_HINT: '1'}
+        controllers.environment(env)
+        self.assertEqual(env[controllers.PS4_RUMBLE_HINT], '0')
+        self.assertEqual(env[controllers.PS5_RUMBLE_HINT], '1')
+
     def test_nintendo_pads_map_to_xbox_by_position_unless_the_player_wants_labels(self):
         env = {}
         controllers.environment(env)

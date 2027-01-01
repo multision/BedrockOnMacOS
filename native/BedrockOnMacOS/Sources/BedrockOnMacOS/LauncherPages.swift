@@ -219,6 +219,7 @@ struct SettingsPage: View {
                         LanguageSettingsRows()
                     }
                     BackgroundSettingsView()
+                    ControllerSettingsView()
                 }
             } aside: {
                 VStack(spacing: 20) {
@@ -322,6 +323,20 @@ private struct BackgroundSettingsView: View {
             LauncherDivider()
             PowerSettingsRows()
             LauncherNote("For Bedrock Edition, Dungeons, Dungeons II and Legends. Java Edition runs without these, at the limits in its own video settings.")
+        }
+    }
+}
+
+/// General settings → Controllers: the shared SDL rumble preference for Windows games.
+private struct ControllerSettingsView: View {
+    @ObservedObject private var settings = LauncherControllerSettings.shared
+
+    var body: some View {
+        LauncherPanel(title: "CONTROLLERS") {
+            LauncherToggle(title: "Controller vibration",
+                           detail: "Enables SDL’s extended Bluetooth reports for DualShock 4 and DualSense vibration. Applies on the next launch. These reports can affect non-SDL DirectInput apps until you power-cycle the controller.",
+                           isOn: $settings.bluetoothVibration)
+            LauncherNote("Applies to every Windows game version launched by Blockintosh. Java Edition and Minecraft for iOS use different controller systems; other controllers’ vibration is controlled by each game.")
         }
     }
 }

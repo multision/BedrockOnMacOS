@@ -451,6 +451,20 @@ game and profile.
   sign-in, and clears the prepared Wine runtime so first-run setup starts again.
   Worlds, add-ons and world backups are kept. Close Minecraft first.
 
+### Controllers
+
+#### Controller vibration
+
+On by default. Enables SDL's extended Bluetooth reports so Windows games can request vibration from DualShock 4 and
+DualSense controllers. It applies to every Windows game version Blockintosh launches through Wine, including Bedrock
+Release, Preview and Windows 10 Edition, Dungeons, Dungeons II and Legends. The game must request rumble; other
+controllers' vibration remains controlled by each game.
+
+- **Applies:** from the next launch.
+- Turning the setting off does not reset a connected controller. SDL cannot disable extended reports in place; power-cycle
+the controller to restore standard reports. While extended reports are active, they can affect non-SDL DirectInput apps.
+- Java Edition and Minecraft for iOS use different controller systems and are not configured by this SDL setting.
+
 ### Background & battery
 
 #### Lower FPS in background and Background limit

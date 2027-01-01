@@ -35,6 +35,9 @@ MAPPINGS = ROOT / 'assets/controllers/gamecontrollerdb.txt'
 PLAYER_MAPPINGS = DATA / 'controllers/gamecontrollerdb.txt'
 MAPPING_LINE = re.compile(r'^[0-9a-fA-F]{32},[^\n]*$')
 PLATFORM = 'platform:Mac OS X'
+CONTROLLER_VIBRATION_ENV = 'BOM_CONTROLLER_VIBRATION'
+PS4_RUMBLE_HINT = 'SDL_JOYSTICK_HIDAPI_PS4_RUMBLE'
+PS5_RUMBLE_HINT = 'SDL_JOYSTICK_HIDAPI_PS5_RUMBLE'
 # OpenJoystickDriver's command-line tool (Settings > Advanced > Install Command-Line Tool links it here).
 OJD = ('/usr/local/bin/ojd', '/opt/homebrew/bin/ojd')
 
@@ -44,6 +47,7 @@ def environment(env, wine=None):
     # SDL handles USB/Bluetooth report differences and the physical button layout.
     env['SDL_JOYSTICK_HIDAPI_PS4'] = '1'
     env['SDL_JOYSTICK_HIDAPI_PS5'] = '1'
+    rumble_environment(env)
     # Nintendo's pads through SDL's Switch driver too: the Pro Controller, Joy-Con (a left and right pair played as one
     # pad) and the Switch Online controllers.
     env['SDL_JOYSTICK_HIDAPI_SWITCH'] = '1'
@@ -68,6 +72,13 @@ def environment(env, wine=None):
     mappings(env)
     if wine is not None:
         sdl_search_path(env, wine)
+
+
+def rumble_environment(env):
+    """Apply the global preference while preserving each explicit SDL rumble-hint override."""
+    rumble = '0' if env.get(CONTROLLER_VIBRATION_ENV) == '0' else '1'
+    env.setdefault(PS4_RUMBLE_HINT, rumble)
+    env.setdefault(PS5_RUMBLE_HINT, env[PS4_RUMBLE_HINT])
 
 
 def connected_devices():

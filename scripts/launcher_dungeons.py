@@ -479,9 +479,6 @@ def environment(game, backend, prefix):
     plan = dict(graphics.apply_environment(backend, env, RUNTIME_ROOT), backend=backend)
     if not env.get('WINEDLLPATH'):
         env.pop('WINEDLLPATH', None)
-    # SDL2 needs extended Bluetooth reports for DualSense vibration. Respect opt-outs.
-    if game in ('dungeons', 'dungeons2'):
-        env.setdefault('SDL_JOYSTICK_HIDAPI_PS5_RUMBLE', env.get('SDL_JOYSTICK_HIDAPI_PS4_RUMBLE', '1'))
     overrides = list(plan['overrides'])
     if not GAMES[game]['d3d12']:
         # Dungeons renders with D3D11, which the Bedrock lanes turn off (Minecraft is D3D12 only)

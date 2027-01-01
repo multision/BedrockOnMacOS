@@ -34,10 +34,7 @@ class LauncherStringsTests(unittest.TestCase):
         self.assertEqual(folders, LANGS)
         self.assertGreaterEqual(len(LANGS), 30)
 
-    # The 12 help paragraphs found late in the catalog build (they contain semicolons, which the
-    # old extractor wrongly rejected as code). 4 languages got them before the DeepL Developer
-    # quota ran out (a one-time 1M characters — it does not reset); a Google API key run (or a
-    # paid DeepL plan) completes the rest — tighten this list to [] then.
+    # Strings deliberately awaiting translation. Remove each one here when its locale tables are complete.
     RETIRED_TOGGLE_DETAIL = ('Off, the launcher shows exactly what it showed before: your Mac\'s language, '
                              'nothing applied, nothing fetched. On, the App language is applied to the whole app — '
                              'the launcher relaunches onto the Bedrock play screen in that language — strictly '
@@ -78,6 +75,10 @@ class LauncherStringsTests(unittest.TestCase):
         "The runtime applies to every profile, from the next launch. Each runtime keeps its own renderer and graphics settings; worlds and add-ons are shared between them. New players start on FEX on macOS 28 and later, and on Rosetta before that.",
         "They run on Rosetta with GPTK 4, GPTK 3 or Mullion, and on FEX with Mullion when this Blockintosh has the components. They have no ray tracing or DLSS; MetalFX spatial upscaling and the Metal HUD apply.",
         "Windows 10 Edition builds are the Minecraft for Windows releases from before the GDK version, 0.x included. With this on, Install a build shows them under WIN 10. Your Store account must own Minecraft for Windows; they sign in with the profile\u2019s Xbox account.",
+        "CONTROLLERS",
+        "Controller vibration",
+        "Enables SDL’s extended Bluetooth reports for DualShock 4 and DualSense vibration. Applies on the next launch. These reports can affect non-SDL DirectInput apps until you power-cycle the controller.",
+        "Applies to every Windows game version launched by Blockintosh. Java Edition and Minecraft for iOS use different controller systems; other controllers’ vibration is controlled by each game.",
     ]
 
     def test_every_table_supersets_the_human_core(self):
@@ -96,17 +97,19 @@ class LauncherStringsTests(unittest.TestCase):
             self.assertTrue(keys <= allowed, lang + ': no orphan keys beyond the documented retired sets')
         self.assertTrue(english <= set(load('en')[0]), 'the English table covers every UI string and description')
 
-    def test_completed_languages_cover_all_but_the_pending_paragraphs(self):
+    def test_completed_languages_cover_all_but_the_pending_strings(self):
         catalog = set(json.load(open(ROOT / 'scripts' / 'string-catalog.json', encoding='utf-8')))
+        catalog.update(json.load(open(ROOT / 'scripts' / 'english-catalog.json', encoding='utf-8')))
         # every table is complete: DeepL (two Developer keys) finished 31, Argos finished vi/th/hi/ur
         translated = {'de', 'fr', 'es', 'it', 'nl', 'pt-BR', 'ja', 'ko', 'ru', 'pl', 'zh-Hans',
                       'tr', 'cs', 'sv', 'fr-CA', 'es-MX', 'pt', 'sq', 'zh-Hant', 'ar', 'uk',
                       'da', 'nb', 'fi', 'hu', 'ro', 'bg', 'el', 'he', 'id', 'zh-HK',
                       'vi', 'th', 'hi'}
+        pending = set(self.PENDING)
         for lang in sorted(translated):
-            missing = catalog - set(load(lang)[0])
+            missing = catalog - set(load(lang)[0]) - pending
             self.assertEqual(missing, set(), lang + f': {len(missing)} catalog keys missing')
-        full = [lang for lang in sorted(LANGS) if not (catalog - set(load(lang)[0]))]
+        full = [lang for lang in sorted(LANGS) if not (catalog - set(load(lang)[0]) - pending)]
         self.assertGreaterEqual(len(full), 4, 'de, es, fr, it cover everything; en too')
         english, _ = load('en')
         self.assertTrue(catalog <= set(english), 'English identity covers the whole catalog')

@@ -11,7 +11,7 @@ private final class MemoryDefaults: UserDefaults {
         let original: [String: Any] = [
             "profile": "existing-profile", "onboardingCompleted.v1": true,
             "engine": "gamehub-x64", "selectedBuildPath": "/fixture/existing-game",
-            "metalHUD": false, "discordPresence": false,
+            "metalHUD": false, "discordPresence": false, "controllerVibration": false,
             "workspace": "/old/development/checkout", "advancedFreezeDiagnostics": true,
             "credential": "must not copy"
         ]
@@ -19,11 +19,13 @@ private final class MemoryDefaults: UserDefaults {
         precondition(copy["profile"] as? String == "existing-profile")
         precondition(copy["onboardingCompleted.v1"] as? Bool == true)
         precondition(copy["metalHUD"] as? Bool == false)
+        precondition(copy["controllerVibration"] as? Bool == false)
         precondition(copy["workspace"] == nil && copy["credential"] == nil)
         precondition(copy["advancedFreezeDiagnostics"] == nil)
-        let chosen: [String: Any] = ["profile": "debug-choice", "onboardingCompleted.v1": false]
+        let chosen: [String: Any] = ["profile": "debug-choice", "onboardingCompleted.v1": false, "controllerVibration": true]
         let missing = LauncherPreferences.diagnosticAdditions(existing: chosen, normal: original)
         precondition(missing["profile"] == nil && missing["onboardingCompleted.v1"] == nil)
+        precondition(missing["controllerVibration"] == nil)
         precondition(missing["selectedBuildPath"] as? String == "/fixture/existing-game")
         precondition(LauncherPreferences.diagnosticAdditions(existing: copy, normal: original).isEmpty)
         // Reset keeps this marker: an old normal preference must not undo reset.
