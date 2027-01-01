@@ -52,6 +52,16 @@ def winemetalgl_problems(folder, commit):
                     if not (path.parent / name).is_file() or digest(path.parent / name) != sums.get(name)]
 
 
+def copy_localizations(source, resources):
+    """The launcher's translations: macOS reads <lang>.lproj from Contents/Resources. Without them it is English only."""
+    tables = sorted(Path(source).glob('*.lproj/Localizable.strings'))
+    if len(tables) < 2:
+        raise RuntimeError('The launcher translations are missing: ' + str(source))
+    for table in tables:
+        shutil.copytree(table.parent, Path(resources) / table.parent.name, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns('.DS_Store'))
+
+
 def assemble(base, products, archive_directory, output, icon_cache, *, production=False):
     if production:
         record = products / 'production-build.json'
@@ -257,6 +267,7 @@ def assemble(base, products, archive_directory, output, icon_cache, *, productio
         for asset in resources.iterdir():
             if asset.is_file() and asset.name != '.DS_Store':
                 shutil.copy2(asset, contents / 'Resources' / asset.name)
+        copy_localizations(resources / 'localizations', contents / 'Resources')
         # No cache (release CI): compile the Icon Composer source with this Xcode's actool.
         icon_env = {key: value for key, value in os.environ.items() if key != 'BOM_COMPILED_ICON_CACHE'}
         if icon_cache:
