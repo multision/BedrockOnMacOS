@@ -49,6 +49,9 @@ Prefixes live in `dungeons/prefixes/<lane>/<game>/<profile>`. Xbox sign-out scru
   - `patches/gdk/0020`: under `WINEGDK_QUEUE_EVENTS=1`, `XUserAddAsync` with `XUserAddOptions_None` (0) loads the
     signed-in default user instead of returning `E_ABORT` (which caused in-game error 0073 when linking a Microsoft
     account on the Steam edition).
+  - `patches/gdk/0021`: a task queue callback's canceled flag is one byte, as the GDK declares it. Read as four, every
+    event of `0011` could look canceled and never reach the game: with Microsoft's task queue, a test program got 0 of
+    200 before and 200 of 200 after, on FEX and Rosetta.
 
   Dungeons II launches with its own Xbox title (`00000000497C1B94` / `6B9DE498`) and sets both
   `WINEGDK_MINECRAFT_SERVICES_RP` (`rp://api.minecraftservices.com/`) and `WINEGDK_PLAYFAB_RP`

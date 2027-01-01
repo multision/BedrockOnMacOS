@@ -1,0 +1,69 @@
+From: Blockintosh contributors
+Subject: [PATCH] xgameruntime: a task queue callback's canceled flag is one byte
+
+The GDK declares XTaskQueueCallback with a C++ bool. WineGDK's header made it a
+BOOL, so the callbacks read four bytes where Microsoft's task queue, which the
+launcher puts in place of WineGDK's, only sets the lowest. Whatever was in the
+other three could make a callback look canceled. Minecraft Dungeons II waits for
+the signed-in user's event (0011) before it goes online, and that event, or the
+connectivity hint, was then dropped without a word.
+
+Found by BedrockOnLinux in its copy of 0011.
+
+diff --git a/include/xtaskqueue.h b/include/xtaskqueue.h
+--- a/include/xtaskqueue.h
++++ b/include/xtaskqueue.h
+@@ -54,7 +54,7 @@
+     uint64_t token;
+ } XTaskQueueRegistrationToken;
+ 
+-typedef void CALLBACK XTaskQueueCallback(_In_opt_ void* context, _In_ BOOL canceled);
++typedef void CALLBACK XTaskQueueCallback(_In_opt_ void* context, _In_ BOOLEAN canceled);
+ typedef void CALLBACK XTaskQueueMonitorCallback(_In_opt_ void* context, _In_ XTaskQueueHandle queue, _In_ XTaskQueuePort port);
+ typedef void CALLBACK XTaskQueueTerminatedCallback(_In_opt_ void* context);
+ 
+diff --git a/dlls/xgameruntime/GDKComponent/System/Networking/XNetworking.c b/dlls/xgameruntime/GDKComponent/System/Networking/XNetworking.c
+--- a/dlls/xgameruntime/GDKComponent/System/Networking/XNetworking.c
++++ b/dlls/xgameruntime/GDKComponent/System/Networking/XNetworking.c
+@@ -462,7 +462,7 @@
+     IXNetworkingImpl *iface;
+ };
+ 
+-static void CALLBACK deliver_connectivity_hint( void *context, BOOL canceled )
++static void CALLBACK deliver_connectivity_hint( void *context, BOOLEAN canceled )
+ {
+     struct hint_delivery *delivery = context;
+     XNetworkingConnectivityHint hint;
+diff --git a/dlls/xgameruntime/GDKComponent/System/User/XUser.c b/dlls/xgameruntime/GDKComponent/System/User/XUser.c
+--- a/dlls/xgameruntime/GDKComponent/System/User/XUser.c
++++ b/dlls/xgameruntime/GDKComponent/System/User/XUser.c
+@@ -2034,7 +2034,7 @@
+     XUserChangeEventCallback callback;   /* already a function pointer type */
+ };
+ 
+-static void CALLBACK announce_signed_in( void *context, BOOL canceled )
++static void CALLBACK announce_signed_in( void *context, BOOLEAN canceled )
+ {
+     struct change_announcement *announcement = context;
+     struct x_user *user = signed_in_user_snapshot();
+diff --git a/dlls/xgameruntime/GDKComponent/System/Threading/XAsync.c b/dlls/xgameruntime/GDKComponent/System/Threading/XAsync.c
+--- a/dlls/xgameruntime/GDKComponent/System/Threading/XAsync.c
++++ b/dlls/xgameruntime/GDKComponent/System/Threading/XAsync.c
+@@ -592,7 +592,7 @@
+     LeaveCriticalSection( &stateImpl->cs );
+ }
+ 
+-static void CALLBACK CompletionCallback( void* context, BOOL canceled )
++static void CALLBACK CompletionCallback( void* context, BOOLEAN canceled )
+ {
+     IAsyncState *state = (IAsyncState *)context;
+     XAsyncBlock* asyncBlock;
+@@ -656,7 +656,7 @@
+ }
+ 
+ 
+-static void CALLBACK WorkerCallback( PVOID context, BOOL canceled )
++static void CALLBACK WorkerCallback( PVOID context, BOOLEAN canceled )
+ {
+     HRESULT callStatus;
+     IAsyncState *state = (IAsyncState *)context;
