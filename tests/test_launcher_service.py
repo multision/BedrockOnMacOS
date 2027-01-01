@@ -81,6 +81,8 @@ class LauncherTests(unittest.TestCase):
         self.path = Path(self.directory.name) / 'options.txt'
         data = patch.object(service, 'DATA', self.path.parent)
         data.start(); self.addCleanup(data.stop)
+        gptk_data = patch.object(service.gptk_dlss, 'DATA', self.path.parent)
+        gptk_data.start(); self.addCleanup(gptk_data.stop)
         self.original = b'gfx_vsync:1\r\ngfx_max_framerate:0\r\ngfx_max_framerate_advanced:0\r\nkeep:untouched\r\n'
         self.path.write_bytes(self.original)
 
