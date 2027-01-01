@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from sign_release_app import KEYCHAIN_CLIENTS, PYTHON, WINE, entitlements_for, rewrite_inventory
+from sign_release_app import AUDIO, KEYCHAIN_CLIENTS, PYTHON, WINE, entitlements_for, rewrite_inventory
 
 BACKEND = '/Blockintosh.app/Contents/Resources/backend'
 
@@ -42,8 +42,16 @@ class EntitlementTests(unittest.TestCase):
         self.assertEqual(entitlements_for(framework + '/bin/python3.13'), PYTHON)
         self.assertEqual(entitlements_for(framework + '/Resources/Python.app'), PYTHON)
 
+    def test_the_launcher_may_use_the_microphone_for_java_voice_chat(self):
+        # Java voice chat mods open the microphone from the Java process the launcher starts; macOS asks the app, so
+        # its Info.plist carries NSMicrophoneUsageDescription and its signature the hardened runtime's audio input.
+        for name in ('/Blockintosh.app', '/Blockintosh Intel.app'):
+            self.assertEqual(entitlements_for(name), AUDIO, name)
+        self.assertEqual(entitlements_for('/Blockintosh.app/Contents/MacOS/BedrockCredentials'), [])
+        self.assertEqual(entitlements_for('/Blockintosh.app/Contents/Resources/backend/Blockintosh.app'), [])
+
     def test_everything_else_gets_none(self):
-        for relative in ('/Blockintosh.app', '/Blockintosh.app/Contents/MacOS/BedrockCredentials',
+        for relative in ('/Blockintosh.app/Contents/MacOS/BedrockCredentials',
                          BACKEND + '/artifacts/BlockintoshFilePicker.app',
                          BACKEND + '/artifacts/MinecraftFEXGameHost.app',
                          BACKEND + '/upstream/xodus/target/release/xodus-cli',

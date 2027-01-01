@@ -311,6 +311,7 @@
 "ARABIC" = "阿拉伯語";
 "ARCHIVED PROFILES" = "已歸檔的個人檔案";
 "ARKE · GRAPHICS SETTINGS" = "ARKE · 圖形設定";
+"ASIDE" = "撇開";
 "AT" = "AT";
 "AU" = "AU";
 "AUTHORIZE THIS MAC" = "授權這台 Mac";
@@ -339,6 +340,7 @@
 "Add an installation first. Each one keeps its own renderer: WineMetalGL, Vulkan or Apple’s OpenGL." = "首先新增一個安裝項目。每個安裝項目都會保留其專屬的渲染器：WineMetalGL、Vulkan 或 Apple 的 OpenGL。";
 "Add mods to " = "添加模組到 ";
 "Add your Nexus Mods API key on the Mods tab to install files. Nexus Mods needs it for every download." = "請在「Mods」分頁中加入您的 Nexus Mods API 金鑰，以便安裝檔案。Nexus Mods 每次下載時都需要此金鑰。";
+"Add-Ons" = "附加項目";
 "Add-ons" = "附加內容";
 "Added to your library" = "已新增至您的書庫";
 "Adding DLL" = "新增 DLL";
@@ -346,6 +348,7 @@
 "Adds shader pack support and requires Sodium." = "新增對著色器套件的支援，並需安裝 Sodium。";
 "Adds which Windows libraries load to the launch log, to find a component that’s missing or rejected. Rosetta only; leave off for normal play." = "添加哪些 Windows 庫會載入到啟動日誌中，以找到缺失或被拒絕的組件。僅限 Rosetta；正常播放時請關閉。";
 "Advanced compatibility" = "進階相容性";
+"Adventure Maps" = "冒險地圖";
 "Agree & choose image" = "同意並選擇圖片";
 "Agree & install GPTK 3" = "同意並安裝 GPTK 3";
 "All client mods" = "所有客戶端模組";
@@ -889,6 +892,7 @@
 "Graphics" = "圖形";
 "Hardcore" = "硬核";
 "Having trouble signing in?" = "登入時遇到問題嗎？";
+"Header Landmark" = "標題地標";
 "Height" = "高度";
 "Help" = "輔助說明";
 "HiDPI resolution" = "HiDPI 解析度";
@@ -1132,6 +1136,7 @@
 "Loading Xbox friends…" = "正在載入 Xbox 好友……";
 "Loading available files…" = "正在載入可用的檔案……";
 "Loading mod details…" = "正在載入模組詳細資訊……";
+"Loading official Marketplace…" = "正在載入官方市場……";
 "Loading other versions…" = "正在載入其他版本……";
 "Loading project details…" = "正在載入專案詳情……";
 "Loading the LeviMC mod library…" = "正在載入 LeviMC 模組庫……";
@@ -1179,6 +1184,7 @@
 "Manage Devices" = "管理裝置";
 "Manage Profile" = "管理個人資料";
 "Manage Sodium through Blockintosh for improved frame rates." = "透過 Blockintosh 管理 Sodium，以提升幀率。";
+"Manage Xbox accounts" = "管理 Xbox 帳戶";
 "Manage accounts" = "管理帳戶";
 "Manage accounts…" = "管理帳號…";
 "Manage installation" = "管理安裝";
@@ -1189,6 +1195,8 @@
 "Maps" = "地圖";
 "Mark all read" = "將所有訊息標記為已讀";
 "Mark read" = "馬克讀了";
+"Marketplace" = "市場";
+"Mash-Up Packs" = "混合包";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "請將畫面設定調整為與顯示器的刷新率相符。若關閉此設定，iOS 版《Minecraft》將以無幀率限制或達到幀率上限的方式運行：延遲較低，但會消耗更多電力、產生更多熱量，且可能出現畫面撕裂現象。";
 "Memory" = "記憶";
 "Memory from Settings (" = "「設定」中的記憶體 (";
@@ -1260,6 +1268,7 @@
 "Minecraft: Java Edition key art. " = "Minecraft：Java版關鍵藝術品。 ";
 "Minecraft: Java Edition starts and joins the server once it's in." = "《Minecraft：Java 版》啟動後，便會連線至伺服器。";
 "Minecraft’s own newer renderer, on the MoltenVK in Blockintosh Wine. Mojang still calls it experimental, and mods that draw with OpenGL can fail on it." = "《Minecraft》自有的新版渲染器，運行於 Blockintosh Wine 中的 MoltenVK 上。Mojang 仍將其視為實驗性功能，且使用 OpenGL 進行渲染的模組在此環境下可能會無法正常運作。";
+"Mini Games" = "迷你遊戲";
 "Minimize" = "最小化";
 "Minimum Minecraft" = "《Minecraft》最低系統需求";
 "Mod Loader" = "Mod Loader";
@@ -1386,6 +1395,7 @@
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta (GPTK 4, GPTK 3 or Mullion) or FEX (Mullion) and sign in with the profile’s Xbox account." = "請在「安裝版本 (WIN 10)」下提供 GDK 之前的 Windows 10 版本。 您的 Microsoft Store 帳戶必須擁有《Minecraft for Windows》。這些版本在 Rosetta（GPTK 4、GPTK 3 或 Mullion）或 FEX（Mullion）上運行，並需使用該使用者設定檔的 Xbox 帳戶登入。";
 "Offer the pre-GDK Windows 10 Edition builds under Install a build (WIN 10). Your Store account must own Minecraft for Windows. They run on Rosetta and sign in with the profile’s Xbox account." = "請在「安裝版本 (WIN 10)」下提供 GDK 之前的 Windows 10 版建置。您的 Microsoft Store 帳戶必須擁有《Minecraft for Windows》。這些版本會在 Rosetta 上運行，並使用該個人檔案的 Xbox 帳戶登入。";
 "Offer your own Minecraft for iOS under Install a build (iOS). It runs natively with Metal, needs ipsw from Homebrew, and keeps its worlds apart from your Windows builds." = "請在「安裝建置版本 (iOS)」下提供您自己的 iOS 版《Minecraft》。它透過 Metal 原生運行，需要從 Homebrew 取得 ipsw 檔案，且其遊戲世界會與您的 Windows 建置版本分開存放。";
+"Official Minecraft Marketplace" = "官方Minecraft市場";
 "Offline" = "離線";
 "Offline · " = "離線 · ";
 "Old betas and alphas" = "舊版的 Beta 版與 Alpha 版";
@@ -1662,6 +1672,7 @@
 "SAVING" = "儲蓄";
 "SE" = "SE";
 "SEARCH RESULTS" = "搜尋結果";
+"SECTION" = "部分";
 "SELECT" = "SELECT";
 "SELECT " = "選擇 ";
 "SELECT ACCOUNT" = "選擇帳戶";
@@ -1729,6 +1740,7 @@
 "Scripts" = "劇本";
 "Search " = "搜尋 ";
 "Search LeviMC mods" = "搜尋 LeviMC 模組";
+"Search Marketplace" = "搜尋市場";
 "Search add-ons" = "搜尋附加元件";
 "Search installed mods" = "搜尋已安裝的模組";
 "Search installed packs" = "搜尋已安裝的套件";
@@ -1806,6 +1818,7 @@
 "Sign in to Xbox here for online play and friends. Microsoft Store licensing is managed separately for each profile." = "請在此登入 Xbox，以進行線上遊戲和與好友互動。Microsoft Store 的授權是針對每個使用者檔案分別管理的。";
 "Sign in to stay connected" = "登入以保持聯繫";
 "Sign in with the Apple Account that bought Minecraft (for Family Sharing, the buyer's). ipsw keeps the sign-in in its own Keychain item for later downloads; Blockintosh doesn't save it." = "使用購買 Minecraft 的 Apple 帳戶登入（對於家庭共享，則是買家的帳戶）。ipsw 將登入資訊儲存在自己的 Keychain 項目中，以便稍後下載；Blockintosh 不會儲存它。";
+"Sign in with the Microsoft account you use in Minecraft. Checkout stays on Minecraft's official site; Blockintosh never receives payment details. This build's game-side paid-content licensing is unsupported, so purchased items may not be usable here. Payment options, including Apple Pay, are controlled by the official checkout." = "使用您在 Minecraft 中使用的 Microsoft 帳戶登入。結帳仍保留在 Minecraft 的官方網站上；Blockintosh 永遠不會接收付款詳情。此版本不支持遊戲側的付費內容授權，因此購買的商品可能在此無法使用。付款選項，包括 Apple Pay，由官方結帳控制。";
 "Sign out of Java Edition" = "從 Java 版登出";
 "Sign-in & runtime setup" = "登入與執行環境設定";
 "Sign-in, storage, Discord and the launcher’s look are in General settings." = "登入、儲存、Discord 以及啟動器的外觀設定，皆位於「一般設定」中。";
@@ -1816,6 +1829,7 @@
 "Singleplayer" = "單人模式";
 "Singleplayer · IN-GAME" = "單人模式 · 遊戲內";
 "Size" = "尺寸";
+"Skin Packs" = "面膜";
 "Skin pack" = "皮膚包";
 "Skins" = "皮膚";
 "Skip " = "跳 ";
@@ -1863,6 +1877,7 @@
 "Store sign-in needed" = "需在商店登入";
 "Store status unavailable" = "商店狀態無法取得";
 "Style" = "風格";
+"Survival Spawns" = "生存產出";
 "System" = "系統";
 "THIS PROFILE ONLY" = "僅限此個人檔案";
 "TODAY" = "今天";
@@ -1871,6 +1886,7 @@
 "TRY AGAIN" = "請再試一次";
 "TURN ON IRIS" = "開啟 IRIS";
 "Talking to Apple" = "與 Apple 對話";
+"Texture Packs" = "紋理包";
 "Textures" = "紋理";
 "That Nexus Mods link is for another game. Blockintosh installs Minecraft Dungeons II mods." = "那個 Nexus Mods 連結是針對另一款遊戲的。Blockintosh 是用來安裝《Minecraft Dungeons II》模組的。";
 "That doesn’t look like a Nexus Mods API key, or Keychain didn’t save it." = "這看起來不像 Nexus Mods 的 API 金鑰，或者 Keychain 沒有將它儲存下來。";
@@ -1909,6 +1925,7 @@
 "The most memory an installation may use, unless its own settings set it. Blockintosh suggests up to " = "安裝可能使用的最大記憶體，除非其自身的設定設定了它。Blockintosh 建議最多使用";
 "The newest launch’s log stays, for reporting a problem." = "最新版本的日誌仍保留著，以便回報問題。";
 "The newest snapshots" = "最新的快照";
+"The official Marketplace page couldn't be loaded. Check your connection and retry." = "官方市場頁面無法載入。請檢查您的連線並重試。";
 "The one Iris needs" = "艾里斯所需要的那个";
 "The recommended settings help Arke’s shaders render correctly. Changing them may cause missing effects or broken visuals." = "建議的設定有助於 Arke 的著色器正確渲染。若變更這些設定，可能會導致效果缺失或畫面異常。";
 "The runtime applies to every profile, from the next launch. Each runtime keeps its own renderer and graphics settings; worlds and add-ons are shared between them. New players start on FEX on macOS 28 and later, and on Rosetta before that." = "該執行環境將自下次啟動起，套用至每個設定檔。每個執行環境皆保有其專屬的渲染器與圖形設定；而遊戲世界與擴充內容則在各執行環境間共用。新玩家在 macOS 28 及後續版本上將從 FEX 開始遊玩，而在更早的版本上則會透過 Rosetta 運行。";
@@ -2087,6 +2104,7 @@
 "Wallpaper snapshot failed: %@" = "壁紙快照失敗：%@";
 "We found Arke and applied its recommended settings once. Here’s what changed." = "我們找到了 Arke，並按照其建議的設定進行了一次調整。以下是所做的變更。";
 "We found Arke. The settings it needs to render correctly are already on." = "我們找到了 Arke。它要正確渲染所需的設定已經啟用。";
+"Website sign-in is separate" = "網站登入是獨立的";
 "We’ll confirm your sign-in was saved before you continue." = "在您繼續之前，我們將確認您的登入狀態已儲存。";
 "When a different Blockintosh build first opens your data, its launcher state and prefix registries are saved here. Worlds and games are never changed by an update." = "當不同的 Blockintosh 版本首次開啟您的資料時，其啟動器狀態和前綴登錄檔會儲存於此處。世界與遊戲絕不會因更新而受到影響。";
 "Which mods to show" = "要顯示哪些模組";
@@ -2133,6 +2151,7 @@
 "Xbox Game Pass: plays while your membership is active.\n" = "Xbox Game Pass：在您的會員資格活躍時可以玩。\n";
 "Xbox PC" = "Xbox 電腦版";
 "Xbox account" = "Xbox 帳戶";
+"Xbox account not selected" = "未選擇 Xbox 帳戶";
 "Xbox achievements" = "Xbox 成就";
 "Xbox friends could not be loaded. Retrying automatically." = "無法載入 Xbox 好友。將自動重新嘗試。";
 "Xbox gamerpic refreshed." = "Xbox 玩家頭像已更新。";
@@ -2206,6 +2225,7 @@
 "background-main-" = "background-main-";
 "backup-world" = "backup-world";
 "bedrock-servers" = "bedrock-servers";
+"body *" = "身體 *";
 "build-damaged" = "建構受損";
 "by " = "透過 ";
 "cache-clear" = "清除快取";
@@ -2339,6 +2359,7 @@
 "loader game" = "載入遊戲";
 "macOS may ask for an administrator password. Keep Blockintosh open while installation finishes." = "macOS 可能會要求輸入管理員密碼。請在安裝完成前保持 Blockintosh 保持開啟狀態。";
 "macos-too-old" = "macOS 版本過舊";
+"main-content" = "主要內容";
 "manage-devices" = "管理裝置";
 "mcsoda-x64" = "mcsoda-x64";
 "metal3-setting" = "metal3-設定";

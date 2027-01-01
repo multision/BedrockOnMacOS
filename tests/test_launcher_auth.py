@@ -642,6 +642,9 @@ class StoreDeviceTests(unittest.TestCase):
         self.assertIn('account.microsoft.com/devices',
                       auth.store_failure(['x', 'not entitled to this content: Device group is full, please remove a device']))
         self.assertIn('license', auth.store_failure(['not entitled to this content']))
+        revoked = auth.store_failure(['not entitled to this content: The entitlement has been revoked and can no '
+                                      'longer be used to create a Content License.'])
+        self.assertIn('sign out and sign in again', revoked)
         self.assertIsNone(auth.store_failure(['something else']))
 
     def test_redaction(self):

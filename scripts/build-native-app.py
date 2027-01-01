@@ -160,7 +160,11 @@ info = {'CFBundleIdentifier': 'dev.bedrockonmacos.launcher', 'CFBundleDevelopmen
         'CFBundlePackageType': 'APPL', 'CFBundleIconFile': 'BedrockOnMacOS.icns', 'CFBundleShortVersionString': release['version'],
         'CFBundleVersion': release['build'], 'BlockintoshReleaseChannel': 'development' if args.development else release['channel'],
         'LSMinimumSystemVersion': release['minimumMacOS'], 'NSHighResolutionCapable': True,
-        'NSHumanReadableCopyright': COPYRIGHT}
+        'NSHumanReadableCopyright': COPYRIGHT,
+        # Java voice chat mods (Simple Voice Chat and the like) open the microphone from the Java process the launcher
+        # starts, and macOS asks the app that started it for permission: without this key it refuses, and the mod
+        # reports that the launcher doesn't support microphone permissions (#22).
+        'NSMicrophoneUsageDescription': 'Blockintosh uses the microphone for voice chat mods in Minecraft: Java Edition.'}
 if not args.development and not args.diagnostic:
     info['BlockintoshCanonicalAppName'] = 'Blockintosh.app'
 # Updates stay dormant until a feed URL is explicitly supplied at build time.

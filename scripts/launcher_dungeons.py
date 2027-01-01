@@ -44,10 +44,10 @@ GAMES = {
 # The player's own Steam client, when it isn't beside the game's Steam library (locations.json)
 STEAM_KEY = 'steamClient'
 SHIPPING = Path('Dungeons/Binaries/Win64/Dungeons-Win64-Shipping.exe')
+DUNGEONS2_GDK_SHIPPING = Path('Dungeons/Binaries/WinGDK/Dungeons-WinGDK-Shipping.exe')
 # The game's executable in each layout: Steam's (Win64), Dungeons II's Xbox PC / Microsoft Store build (WinGDK), and
 # Dungeons' Xbox PC / Microsoft Store build (Win64\Dungeons.exe, as its MicrosoftGame.config names it)
-SHIPPINGS = (SHIPPING, Path('Dungeons/Binaries/WinGDK/Dungeons-WinGDK-Shipping.exe'),
-             Path('Dungeons/Binaries/Win64/Dungeons.exe'))
+SHIPPINGS = (SHIPPING, DUNGEONS2_GDK_SHIPPING, Path('Dungeons/Binaries/Win64/Dungeons.exe'))
 # Minecraft Legends' executable, at the top of both its builds: the Xbox PC one (whose MicrosoftGame.config names it)
 # and Steam's, which has no MicrosoftGame.config
 LEGENDS_EXECUTABLE = Path('MinecraftLegends.Windows.exe')
@@ -75,9 +75,31 @@ def config_executable(root):
 
 def shipping_of(root):
     """The installation's executable, relative to it: an Unreal layout's, else the one its MicrosoftGame.config names
-    (Minecraft Legends), else Steam's Unreal layout."""
-    return (next((path for path in (*SHIPPINGS, LEGENDS_EXECUTABLE) if (Path(root) / path).is_file()), None)
+    (Minecraft Legends), else Steam's Unreal layout. Dungeons II's GDK package prefers its WinGDK target if it also
+    contains another Unreal platform's shipping executable."""
+    root = Path(root)
+    if identity(root) == 'Microsoft.MinecraftDungeons2' and (root / DUNGEONS2_GDK_SHIPPING).is_file():
+        return DUNGEONS2_GDK_SHIPPING
+    return (next((path for path in (*SHIPPINGS, LEGENDS_EXECUTABLE) if (root / path).is_file()), None)
             or config_executable(root) or SHIPPING)
+
+
+def unreal_bootstrap_arguments(record):
+    """The project-name argument Unreal's root bootstrap passes to an encrypted GDK shipping executable."""
+    if not record.get('encrypted'):
+        return []
+    bootstrap = config_executable(record.get('path', ''))
+    if bootstrap is None or bootstrap.parent != Path('.'):
+        return []
+    executable = Path(record.get('executable') or '')
+    if len(executable.parts) < 4 or executable.parts[-3].lower() != 'binaries':
+        return []
+    project = executable.parts[-4]
+    if not executable.name.lower().startswith(project.lower() + '-'):
+        return []
+    return [project]
+
+
 STATE = DATA / 'dungeons'
 LOCATIONS = STATE / 'locations.json'
 GDK_DLL = ROOT / 'artifacts/gdk-build/xgameruntime.dll'
@@ -457,6 +479,9 @@ def environment(game, backend, prefix):
     plan = dict(graphics.apply_environment(backend, env, RUNTIME_ROOT), backend=backend)
     if not env.get('WINEDLLPATH'):
         env.pop('WINEDLLPATH', None)
+    # SDL2 needs extended Bluetooth reports for DualSense vibration. Respect opt-outs.
+    if game in ('dungeons', 'dungeons2'):
+        env.setdefault('SDL_JOYSTICK_HIDAPI_PS5_RUMBLE', env.get('SDL_JOYSTICK_HIDAPI_PS4_RUMBLE', '1'))
     overrides = list(plan['overrides'])
     if not GAMES[game]['d3d12']:
         # Dungeons renders with D3D11, which the Bedrock lanes turn off (Minecraft is D3D12 only)
@@ -959,6 +984,7 @@ def play(game, profile, engine, backend=None, *, metal_hud=False):
         env['MTL_HUD_ENABLED'] = '1'
     shipping = Path(record['executable'])
     command = hosted(game, profile, env, folder / shipping, backend, Path(record['path']))
+    command.extend(unreal_bootstrap_arguments(record))
     # after the host has stopped the prefix's earlier session: Steam belongs to this one
     steam = start_steam(record, env, backend) if record['steam'] and not skip_steam else None
     if online:
@@ -986,8 +1012,18 @@ def play(game, profile, engine, backend=None, *, metal_hud=False):
         launched.touch()
     except OSError:
         pass
+    # A Store handoff can return zero even when Unreal reports a fatal error.
+    # Metal warnings alone also occur in successful sessions.
+    fatal = None
+    def observe(line):
+        nonlocal fatal
+        if 'Failed to initialize Direct3D 12' in line:
+            fatal = ' could not initialize Direct3D 12. Choose another renderer in Settings → Runtime.'
+        elif not fatal and ('LowLevelFatalError' in line or 'Unhandled Exception: EXCEPTION_ACCESS_VIOLATION' in line):
+            fatal = ' reported a fatal game error. Check Activity for the crash details.'
+
     try:
-        code = run_streamed(command, env=env, cwd=str(folder / shipping.parent))
+        code = run_streamed(command, env=env, cwd=str(folder / shipping.parent), on_line=observe)
     finally:
         launched.unlink(missing_ok=True)
         if renewal is not None:
@@ -1001,5 +1037,7 @@ def play(game, profile, engine, backend=None, *, metal_hud=False):
     if launcher_quit.consume(prefix):
         print(details['name'] + ' quit with the quit shortcut; its Wine session was stopped.', flush=True)
         return 0
+    if fatal:
+        raise RuntimeError(details['name'] + fatal + ' (Process status ' + str(code) + '.)')
     print(details['name'] + ' exited (status ' + str(code) + ').', flush=True)
     return code

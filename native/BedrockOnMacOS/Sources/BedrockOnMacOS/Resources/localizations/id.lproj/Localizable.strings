@@ -2426,6 +2426,8 @@
 "steam-status" = "status-steam";
 "steam-uninstall" = "hapus instalasi melalui Steam";
 "stop-game" = "henti permainan";
+"store-proxy" = "perwakilan toko";
+"store-revoked" = "dibatalkan oleh toko";
 "store-sign-in" = "masuk ke toko";
 "such as skin mods." = "seperti modifikasi kulit.";
 "the installed version" = "versi yang telah diinstal";

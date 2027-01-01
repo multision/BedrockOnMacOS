@@ -2426,6 +2426,8 @@
 "steam-status" = "steam-status";
 "steam-uninstall" = "steam-uninstall";
 "stop-game" = "ゲーム中断";
+"store-proxy" = "ストアプロキシ";
+"store-revoked" = "ストアが取り消した";
 "store-sign-in" = "店舗でのログイン";
 "such as skin mods." = "スキンMODなど。";
 "the installed version" = "インストール済みのバージョン";

@@ -2426,6 +2426,8 @@
 "steam-status" = "status do Steam";
 "steam-uninstall" = "desinstalar do Steam";
 "stop-game" = "interromper o jogo";
+"store-proxy" = "proxy de loja";
+"store-revoked" = "revogado na loja";
 "store-sign-in" = "login na loja";
 "such as skin mods." = "como, por exemplo, mods de skin.";
 "the installed version" = "a versão instalada";

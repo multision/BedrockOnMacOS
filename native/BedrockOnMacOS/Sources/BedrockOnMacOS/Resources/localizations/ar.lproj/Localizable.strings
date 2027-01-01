@@ -2426,6 +2426,8 @@
 "steam-status" = "حالة البخار";
 "steam-uninstall" = "إلغاء التثبيت عبر Steam";
 "stop-game" = "إيقاف اللعبة";
+"store-proxy" = "وكيل المتجر";
+"store-revoked" = "تم إلغاؤه من المتجر";
 "store-sign-in" = "تسجيل الدخول إلى المتجر";
 "such as skin mods." = "مثل تعديلات المظهر.";
 "the installed version" = "الإصدار المثبت";

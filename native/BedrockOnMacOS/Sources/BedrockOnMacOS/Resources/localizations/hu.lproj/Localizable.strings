@@ -2426,6 +2426,8 @@
 "steam-status" = "gőz-állapot";
 "steam-uninstall" = "steam-uninstall";
 "stop-game" = "játék leállítása";
+"store-proxy" = "stor- proxy";
+"store-revoked" = "raktározás visszavonva";
 "store-sign-in" = "bejelentkezés az áruházba";
 "such as skin mods." = "például a skin-módok.";
 "the installed version" = "a telepített verzió";

@@ -2426,6 +2426,8 @@
 "steam-status" = "състояние на Steam";
 "steam-uninstall" = "деинсталиране чрез Steam";
 "stop-game" = "прекратяване на играта";
+"store-proxy" = "съхранителна прокси";
+"store-revoked" = "съхранени";
 "store-sign-in" = "вход в магазина";
 "such as skin mods." = "като например модификации на кожата.";
 "the installed version" = "инсталираната версия";

@@ -2426,6 +2426,8 @@
 "steam-status" = "Steam状态";
 "steam-uninstall" = "steam-uninstall";
 "stop-game" = "暂停比赛";
+"store-proxy" = "商店代理";
+"store-revoked" = "商店被撤销的";
 "store-sign-in" = "店铺登录";
 "such as skin mods." = "例如皮肤模组。";
 "the installed version" = "已安装的版本";

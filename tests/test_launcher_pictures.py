@@ -105,17 +105,17 @@ class PictureTests(unittest.TestCase):
 
     def test_skin_matches_exact_account_pack_and_selected_texture(self):
         folder = self.selected_pack()
-        self.assertEqual(pictures.selected_skin(self.root, '12345'), str(folder / 'chosen.png'))
+        self.assertEqual(pictures.selected_skin(self.root, '12345'), str((folder / 'chosen.png').resolve()))
         self.assertIsNone(pictures.selected_skin(self.root, '99999'))
         self.assertIsNone(pictures.selected_skin(self.root))
         shared = self.selected_pack('Shared')
-        self.assertEqual(pictures.selected_skin(self.root), str(shared / 'chosen.png'))
+        self.assertEqual(pictures.selected_skin(self.root), str((shared / 'chosen.png').resolve()))
 
     def test_local_user_directory_is_bound_by_bedrocks_last_xuid(self):
         folder = self.selected_pack('local-user-id')
         options = folder.parent.parent / 'minecraftpe/options.txt'
         options.write_text(options.read_text() + 'last_xuid:12345\n')
-        self.assertEqual(pictures.selected_skin(self.root, '12345'), str(folder / 'chosen.png'))
+        self.assertEqual(pictures.selected_skin(self.root, '12345'), str((folder / 'chosen.png').resolve()))
         self.assertIsNone(pictures.selected_skin(self.root, '99999'))
         # The folder alone must not override a contradictory account marker.
         numbered = self.selected_pack('99999')

@@ -2426,6 +2426,8 @@
 "steam-status" = "stoomstatus";
 "steam-uninstall" = "steam-verwijderen";
 "stop-game" = "spel stoppen";
+"store-proxy" = "winkelproxy";
+"store-revoked" = "winkel-intrekking";
 "store-sign-in" = "aanmelden bij de winkel";
 "such as skin mods." = "zoals huidmods.";
 "the installed version" = "de geïnstalleerde versie";

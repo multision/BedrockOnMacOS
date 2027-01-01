@@ -80,19 +80,6 @@ PRODUCTS = {'release': ('9NBLGGH2JHXJ', '7792d9ce-355a-493c-afbd-768f4a77c3b0'),
 BUNDLE_PRODUCT = '9NXP44L49SHJ'
 
 
-def game_language(env):
-    """General settings → Language: the games' locale. BOM_GAME_LANG (set by LauncherModel.command,
-    merged from GameLanguageSettings) names the language; without it the environment is untouched.
-    BOM_GAME_LOCALE (the catalog's posix id) becomes LANG/LC_ALL, so games start in that locale and
-    render the languages they ship, the same as on Windows."""
-    tag = env.get('BOM_GAME_LANG', '')
-    if not tag:
-        return env
-    locale = env.get('BOM_GAME_LOCALE', tag.replace('-', '_'))
-    env['LANG'] = env['LC_ALL'] = locale + '.UTF-8'
-    return env
-
-
 def download_options(env, edition, product_id=None, connections=8):
     if type(connections) is not int or not 1 <= connections <= 16:
         raise RuntimeError('Choose between 1 and 16 download connections.')
@@ -188,11 +175,19 @@ def acquire_build(source, destination, env):
     space_failed = False
     devices_full = False
     not_entitled = False
+    revoked = False
+    tunnel_closed = False
     def observe(line):
-        nonlocal authentication_failed, space_failed, devices_full, not_entitled
+        nonlocal authentication_failed, space_failed, devices_full, not_entitled, revoked, tunnel_closed
+        if 'TunnelUnexpectedEof' in line:
+            tunnel_closed = True
+            return
         # Microsoft's device limit reads as a refused license; it is neither a sign-in nor an ownership problem
         if launcher_auth.DEVICE_GROUP_MARKER in line:
             devices_full = True
+        # An entitlement Microsoft has taken away: its own words, and a fresh sign-in is what may restore it
+        elif launcher_auth.REVOKED_MARKER in line:
+            revoked = True
         # The account doesn't own the game. Xodus exits zero after this too, leaving an empty folder
         elif launcher_auth.NOT_ENTITLED_MARKER in line:
             not_entitled = True
@@ -213,15 +208,20 @@ def acquire_build(source, destination, env):
         shutil.rmtree(destination, ignore_errors=True)
         raise
     diagnostics.record_exit('minecraft-download', code, env)
-    if space_failed or devices_full or not_entitled or authentication_failed or code:
+    if space_failed or devices_full or not_entitled or revoked or authentication_failed or code:
         shutil.rmtree(destination, ignore_errors=True)
     if space_failed:
         raise RuntimeError('Minecraft download stopped because there is not enough free space in '
                            + str(destination) + '. Free space on that volume and retry. See the download output for the required size.')
     if devices_full:
         raise RuntimeError(launcher_auth.DEVICE_GROUP_FULL)
+    if revoked:
+        raise RuntimeError(launcher_auth.REVOKED_LICENCE)
     if not_entitled:
         raise RuntimeError(launcher_auth.NOT_ENTITLED_DOWNLOAD)
+    if tunnel_closed and code:
+        raise RuntimeError('Microsoft Store proxy connection closed during the download. Check the HTTPS proxy or '
+                           'content filter with your network administrator, then retry. Your sign-in was kept.')
     if authentication_failed:
         if code:
             raise store_session_rejected(env, 'the download')
@@ -1485,7 +1485,6 @@ def main():
                             env.update(BOM_INPUT_LATENCY_TRACE='1', BOM_METAL_PRESENT_TRACE='1')
                         if args.triple_buffering:
                             env['BOM_METAL_DRAWABLE_COUNT'] = '3'
-                        env = game_language(env)
                         video.configure_launch(args.profile, env)
                         if not INTEL:  # MetalFX, RTX and DLSS are the Apple-silicon renderers' (Blockintosh Intel has none)
                             fex_metalfx.configure_launch(args.profile, env, selected_backend)

@@ -75,6 +75,8 @@ struct FailureAdvice: Equatable {
         "macos-too-old": (nil, .runtimeSettings),
         "device-group-full": (deviceGroupFull.message, .manageDevices),
         "not-entitled": (nil, .storeSignIn),
+        "store-revoked": (nil, .storeSignIn),
+        "store-proxy": (nil, nil),
         "store-sign-in": ("This profile’s Microsoft Store sign-in has expired or is missing.\n\nSign in again with the account that owns Minecraft. Your worlds and settings are kept.", .storeSignIn),
         "xbox-sign-in": ("Your Xbox sign-in needs to be renewed. Sign in again in Accounts.", .xboxSignIn),
         "graphics-missing": ("The graphics option this profile uses isn’t installed. Choose or install one in Settings → Runtime.", .runtimeSettings),

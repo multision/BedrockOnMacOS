@@ -46,6 +46,10 @@ PYTHON = ['com.apple.security.cs.allow-unsigned-executable-memory', 'com.apple.s
           'com.apple.security.cs.allow-dyld-environment-variables']
 # The Blood backend starts Wine too, and gets the service's DYLD_* for it.
 BLOOD = ['com.apple.security.cs.disable-library-validation', 'com.apple.security.cs.allow-dyld-environment-variables']
+# The launcher app itself may use the microphone: Java voice chat mods open it from the Java process the launcher
+# starts, and macOS attributes the request to this app, whose Info.plist carries NSMicrophoneUsageDescription.
+AUDIO = ['com.apple.security.device.audio-input']
+MAIN_APP = re.compile(r'^/[^/]+\.app$')
 
 
 FEX_UWP_HOST = re.compile(r'/artifacts/Minecraft(UWP|Dungeons2?|Legends)FEXGameHost\.app$')
@@ -54,6 +58,8 @@ CROSS_ARCHITECTURE = 'com.apple.developer.cross-architecture-support'
 
 def entitlements_for(relative):
     """Hardened-runtime exceptions by path inside the app; everything else gets none."""
+    if MAIN_APP.match(relative):
+        return AUDIO
     if FEX_UWP_HOST.search(relative):
         return [*WINE, CROSS_ARCHITECTURE]
     if re.search(r'/artifacts/Minecraft(Preview|UWP|Dungeons2?|Legends)?GameHost\.app$', relative):

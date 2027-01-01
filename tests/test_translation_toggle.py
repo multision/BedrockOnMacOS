@@ -1,7 +1,4 @@
-"""The master switch: Translation off = the launcher behaves exactly as it did before the
-language feature existed — no language applied, no table lookups, nothing fetched. On = the
-languages apply strictly from what the app ships (the bundled .lproj tables), and the app
-contains no network translation code at all — the fetching layer was deleted, not disabled."""
+"""The selected app language uses the bundled tables through macOS; no live translation layer."""
 import re
 from pathlib import Path
 import unittest
@@ -11,7 +8,7 @@ SOURCES = ROOT / 'native' / 'BedrockOnMacOS' / 'Sources' / 'BedrockOnMacOS'
 LANG = SOURCES / 'Language.swift'
 
 
-class StrictlyOffTests(unittest.TestCase):
+class OfflineTranslationTests(unittest.TestCase):
     def test_the_fetching_layer_does_not_exist(self):
         self.assertFalse((SOURCES / 'LauncherLive.swift').exists(), 'deleted, not disabled')
         for path in SOURCES.glob('*.swift'):
@@ -21,71 +18,52 @@ class StrictlyOffTests(unittest.TestCase):
                 self.assertNotIn(banned, text, path.name + ': ' + banned)
         self.assertFalse(list(Path(ROOT / 'tests').glob('test_live_translation.py')))
 
-    def test_off_returns_every_literal_untouched(self):
+    def test_lookup_uses_only_the_bundled_table(self):
         text = LANG.read_text(encoding='utf-8')
         self.assertIn('func L(_ key: String) -> String {', text)
-        self.assertIn('guard TranslationSettings.shared.enabled else { return key }', text,
-                      'off: byte-for-byte what the app showed before the feature existed')
-        self.assertIn('Bundle.main.localizedString(forKey: key, value: key, table: nil)', text,
-                      'on: the shipped table answers first — and nothing else exists')
+        self.assertIn('Bundle.main.localizedString(forKey: key, value: key, table: nil)', text)
+        self.assertNotIn('TranslationSettings', text)
 
-    def test_off_scrubs_any_applied_language(self):
+    def test_the_language_choice_applies_without_a_master_switch(self):
         text = LANG.read_text(encoding='utf-8')
-        apply = text.index('func applyChoice')
-        window = text[apply:apply + 900]
-        self.assertIn('guard TranslationSettings.shared.enabled else {', window)
-        self.assertIn('removeObject(forKey: "AppleLanguages")', window)
-        self.assertIn('CFPreferencesSetAppValue(key, nil, kCFPreferencesCurrentApplication)', window,
-                      'the scrub reaches the CFPreferences layer, so nothing survives re-injection')
-        self.assertIn('CFPreferencesAppSynchronize', window)
+        self.assertIn('final class AppLanguageSettings', text)
+        self.assertIn('static let key = "appLanguage"', text)
+        self.assertIn('UserDefaults.standard.set([applied] + system.filter { $0 != applied }, forKey: "AppleLanguages")', text)
+        self.assertIn('func reset() { choice = "" }', text)
+        self.assertIn('relaunchForLanguage()', text)
+        self.assertNotIn('removeObject(forKey: "AppleLanguages")', text)
+        self.assertNotIn('TranslationSettings', text)
 
+    def test_the_language_panel_has_only_the_app_language_choice(self):
+        text = LANG.read_text(encoding='utf-8')
+        rows = text[text.index('struct LanguageSettingsRows'):text.index('enum LauncherLanguageCatalog')]
+        self.assertIn('TText("App language")', rows)
+        self.assertIn('LauncherMenu(title: "", value: app.menuValue)', rows)
+        self.assertNotIn('LauncherToggle(title: "Translation"', rows)
+        self.assertNotIn('Game language', rows)
+        self.assertNotIn('.disabled(!', rows)
 
-class SwitchTests(unittest.TestCase):
-    def setUp(self):
-        self.text = LANG.read_text(encoding='utf-8')
-
-    def test_the_switch_is_its_own_key_and_defaults_off(self):
-        self.assertIn('final class TranslationSettings', self.text)
-        self.assertIn('static let key = "translation"', self.text)
-        self.assertIn('enabled = UserDefaults.standard.bool(forKey: Self.key)', self.text,
-                      'no key = false = strictly off, like before')
-
-    def test_flipping_the_switch_refreshes_the_language(self):
-        self.assertIn('AppLanguageSettings.shared.applyChoice()  // on: put the choice in place; off: scrub it',
-                      self.text, 'on: the saved choice is written the System-Settings way immediately; off: scrubbed')
-
-    def test_the_panel_leads_with_the_switch_and_gates_the_menu(self):
-        rows = self.text[self.text.index('struct LanguageSettingsRows'):]
-        self.assertIn('LauncherToggle(title: "Translation",', rows)
-        self.assertIn('isOn: $translation.enabled', rows)
-        toggle = rows.index('LauncherToggle(title: "Translation",')
-        app_row = rows.index('TText("App language")')
-        self.assertLess(toggle, app_row, 'the switch comes first in the panel')
-        self.assertIn('.disabled(!translation.enabled)', rows,
-                      'with Translation off, the App language menu has nothing to do')
-
-    def test_reset_returns_to_exactly_before(self):
-        self.assertIn('func reset() { enabled = false }', self.text)
+    def test_reset_returns_to_english(self):
+        text = LANG.read_text(encoding='utf-8')
+        self.assertIn('func reset() { choice = "" }', text)
         model = (SOURCES / 'LauncherModel.swift').read_text(encoding='utf-8')
-        self.assertIn('TranslationSettings.shared.reset()', model)
-        self.assertNotIn('LiveTranslation', model)
+        self.assertIn('AppLanguageSettings.shared.reset()', model)
+        self.assertNotIn('GameLanguageSettings', model)
+        self.assertNotIn('TranslationSettings', model)
 
-    def test_the_docs_say_strictly(self):
-        for name in ('SettingsHelp.swift',):
-            text = (SOURCES / name).read_text(encoding='utf-8')
-            self.assertIn('Translation is off by default: off, the launcher is exactly what it was before', text)
-            self.assertIn('strictly using the translations the launcher ships; nothing is downloaded', text)
+    def test_the_docs_describe_the_current_control(self):
         docs = (ROOT / 'docs' / 'settings.md').read_text(encoding='utf-8')
-        self.assertIn('**Translation** is the master switch and is off by default', docs)
+        self.assertIn("**App language** sets the language for Blockintosh's interface", docs)
+        self.assertNotIn('**Translation** is the master switch', docs)
+        self.assertNotIn('**Game language**', docs)
 
 
 class GateSweepTests(unittest.TestCase):
-    def test_the_gated_lookup_is_still_everywhere(self):
-        total = 0
-        for path in SOURCES.glob('*.swift'):
-            total += path.read_text(encoding='utf-8').count('TText(')
-        self.assertGreaterEqual(total, 150,
-                                'every literal renders through the gated TText, so off = before, on = shipped table')
+    def test_ttext_uses_the_bundled_lookup_across_the_ui(self):
+        total = sum(path.read_text(encoding='utf-8').count('TText(') for path in SOURCES.glob('*.swift'))
+        self.assertGreaterEqual(total, 150, 'the whole interface continues to use the localized Text wrapper')
+        self.assertIn('Bundle.main.localizedString(forKey: key, value: key, table: nil)',
+                      LANG.read_text(encoding='utf-8'))
 
     def test_ttext_never_enters_text_concatenation(self):
         for path in SOURCES.glob('*.swift'):

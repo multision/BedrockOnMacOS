@@ -40,6 +40,8 @@ CLASSES = {
     'app-location': (None, None),
     'device-group-full': (None, MANAGE_DEVICES),
     'not-entitled': (None, STORE_SIGN_IN),
+    'store-revoked': (None, STORE_SIGN_IN),
+    'store-proxy': (None, None),
     'store-sign-in': ('This profile’s Microsoft Store sign-in has expired or is missing. Sign in again with the '
                       'account that owns Minecraft. Your worlds and settings are kept.', STORE_SIGN_IN),
     'xbox-sign-in': ('Your Xbox sign-in needs to be renewed. Sign in again in Accounts.', XBOX_SIGN_IN),
@@ -59,6 +61,8 @@ MARKERS = (
     ('already-running', ('Another launcher operation is already running', 'Close the current Minecraft session',
                          'is running with Blockintosh')),
     ('device-group-full', ('Device group is full', 'Too many devices are linked')),
+    ('store-revoked', ('entitlement has been revoked',)),
+    ('store-proxy', ('TunnelUnexpectedEof', 'Store proxy connection closed')),
     ('not-entitled', ('not entitled to this content', 'no Minecraft for Windows license',
                       'doesn’t own Minecraft for Windows')),
     ('store-sign-in', ('Microsoft Store sign-in is still required', 'saved Microsoft Store sign-in',

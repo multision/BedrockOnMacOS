@@ -259,7 +259,11 @@ def main():
                 'LSMinimumSystemVersion': minimum, 'LSArchitecturePriority': [ARCHITECTURE],
                 'NSHighResolutionCapable': True, 'NSHumanReadableCopyright': COPYRIGHT,
                 'NSBluetoothAlwaysUsageDescription': 'Blockintosh uses Bluetooth to find your phone when you sign in '
-                                                     'to Microsoft with a passkey saved on it.'}
+                                                     'to Microsoft with a passkey saved on it.',
+                # Java voice chat mods open the microphone from the Java process the launcher starts, and macOS asks
+                # the app that started it for permission (multision/blockintosh-releases#22).
+                'NSMicrophoneUsageDescription': 'Blockintosh uses the microphone for voice chat mods in Minecraft: '
+                                                'Java Edition.'}
         configure_updater(info, ROOT / 'artifacts/sparkle/public-key.txt', args.feed)
         info.update(plistlib.loads((work / 'icon.plist').read_bytes()))
         info['CFBundleIconFile'] = 'BedrockOnMacOS.icns'

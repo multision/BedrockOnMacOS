@@ -2426,6 +2426,8 @@
 "steam-status" = "buhar durumu";
 "steam-uninstall" = "steam-kaldır";
 "stop-game" = "oyunu durdur";
+"store-proxy" = "depo-proxy";
+"store-revoked" = "mağaza tarafından iptal edildi";
 "store-sign-in" = "mağazaya giriş";
 "such as skin mods." = "örneğin cilt modları gibi.";
 "the installed version" = "yüklü sürüm";

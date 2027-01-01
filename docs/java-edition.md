@@ -154,6 +154,20 @@ leaves no installation behind.
 - Removing a file moves it to `java/removed-content`. Nothing is deleted
   outright.
 
+## Microphone
+
+Voice chat mods (Simple Voice Chat, Plasmo Voice) open the microphone from the
+Java process the launcher starts, and macOS asks the app that started it for
+permission. Blockintosh carries `NSMicrophoneUsageDescription` in its
+`Info.plist` and the hardened runtime's `com.apple.security.device.audio-input`
+entitlement
+(`scripts/build-native-app.py`, `scripts/sign_release_app.py`), so macOS shows
+its permission prompt the first time a mod asks instead of refusing and
+reporting that the launcher doesn't support microphone permissions
+([#22](https://github.com/multision/blockintosh-releases/issues/22)). Check
+System Settings → Privacy & Security → Microphone if access was denied,
+then restart the game after changing the permission.
+
 ## Launching
 
 The command follows Mojang's version JSON as the Modrinth App does, with the

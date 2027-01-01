@@ -27,6 +27,9 @@ extension LauncherPage {
 
 struct LauncherSidebar: View {
     @EnvironmentObject private var model: LauncherModel
+    // The sidebar's own way to get the next version, as asked in multision/blockintosh-releases#9: never download the
+    // whole app again by hand.
+    @ObservedObject private var updater = LauncherUpdater.shared
     let page: LauncherPage
     let game: LauncherGame
     let select: (LauncherGame) -> Void
@@ -56,6 +59,7 @@ struct LauncherSidebar: View {
                     Text(destination.tabTitle.uppercased()).font(.system(size: 11, weight: .heavy))
                 }
             }
+            if updater.announcedVersion != nil || updater.downloadedVersion != nil { updateItem }
             Text(LauncherRelease.label).font(.system(size: 9, weight: .medium, design: .monospaced))
                 .foregroundStyle(LauncherTheme.muted).lineLimit(1).minimumScaleFactor(0.7)
                 .padding(.horizontal, 14).padding(.vertical, 10)
@@ -64,6 +68,23 @@ struct LauncherSidebar: View {
         .background(LauncherTheme.sidebar)
         .launcherGlass(cornerRadius: 0)
         .overlay(alignment: .trailing) { Rectangle().fill(Color.black.opacity(LauncherGlass.on ? 0.15 : 0.45)).frame(width: 1) }
+    }
+
+    /// The next version, in one click from the sidebar (multision/blockintosh-releases#9), shown once there is one:
+    /// the same action as General settings' button, which also installs an update that already downloaded.
+    private var updateItem: some View {
+        item(selected: false, label: updater.downloadedVersion == nil ? "Check for updates" : "Restart to update",
+             action: { updater.check() }) {
+            Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 15, weight: .medium))
+                .frame(width: 26, height: 26)
+            Text((updater.downloadedVersion == nil ? "Check for updates" : "Restart to update").uppercased())
+                .font(.system(size: 11, weight: .heavy))
+            Spacer(minLength: 0)
+            if updater.announcedVersion != nil {
+                Circle().fill(Color.white.opacity(0.7)).frame(width: 6, height: 6)
+            }
+        }
+        .disabled(!updater.canCheck)
     }
 
     /// Our hosting partner (VoltraPartner), laid out as a game's row. The arrow says it leaves the launcher.

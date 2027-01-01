@@ -136,6 +136,25 @@ class DungeonsTests(unittest.TestCase):
         self.assertFalse((mirror / 'Dungeons/Binaries/WinGDK').is_symlink())
         self.assertTrue((mirror / record['executable']).is_file())
 
+    def test_encrypted_dungeons2_bootstrap_uses_the_gdk_target_and_project_argument(self):
+        root = self.folder / 'encrypted-store'
+        gdk = root / dungeons.DUNGEONS2_GDK_SHIPPING
+        win64 = root / dungeons.SHIPPING
+        gdk.parent.mkdir(parents=True)
+        win64.parent.mkdir(parents=True)
+        gdk.write_bytes(b'encrypted GDK executable')
+        win64.write_bytes(b'encrypted Win64 executable')
+        (root / 'Dungeons.exe').write_bytes(b'encrypted bootstrap')
+        config = (CONFIG % 'Microsoft.MinecraftDungeons2').replace(
+            '</Game>', '<Executable Name="Dungeons.exe" TargetDeviceFamily="PC" /></Game>')
+        (root / 'MicrosoftGame.config').write_text(config)
+        record = {'path': str(root), 'executable': dungeons.shipping_of(root).as_posix(), 'encrypted': True}
+
+        self.assertEqual(record['executable'], dungeons.DUNGEONS2_GDK_SHIPPING.as_posix())
+        self.assertEqual(dungeons.unreal_bootstrap_arguments(record), ['Dungeons'])
+        record['encrypted'] = False
+        self.assertEqual(dungeons.unreal_bootstrap_arguments(record), [])
+
     def test_the_xbox_pc_build_of_dungeons_is_found(self):
         root = self.folder / 'lovika'
         binaries = root / 'Dungeons/Binaries/Win64'
@@ -211,7 +230,7 @@ class DungeonsTests(unittest.TestCase):
         steam.mkdir(parents=True)
         (steam / 'Steam.exe').write_bytes(b'MZ')
         record = dungeons.inspect('dungeons2', root)
-        self.assertEqual((record['steamClient'], record['steamAppId']), (str(steam / 'Steam.exe'), '1912410'))
+        self.assertEqual((record['steamClient'], record['steamAppId']), (str((steam / 'Steam.exe').resolve()), '1912410'))
         # outside a Steam library, with no located Steam, there is nothing to find
         self.assertEqual(dungeons.steam_install(installation(self.folder / 'copy', 'Microsoft.MinecraftDungeons2')),
                          {'client': None, 'appId': None})
@@ -302,6 +321,16 @@ class DungeonsTests(unittest.TestCase):
             self.assertIsNone(dungeons.find_root(root))
 
 
+    def test_dualsense_bluetooth_rumble(self):
+        import os
+        hint = 'SDL_JOYSTICK_HIDAPI_PS5_RUMBLE'
+        with patch.dict(os.environ, {}, clear=True), patch('launcher_graphics.apply_environment', return_value={'overrides': []}):
+            for game in ('dungeons', 'dungeons2'):
+                self.assertEqual(dungeons.environment(game, 'd3dmetal', Path('/prefix'))[0][hint], '1')
+            self.assertNotIn(hint, dungeons.environment('legends', 'd3dmetal', Path('/prefix'))[0])
+            os.environ[hint] = '0'
+            self.assertEqual(dungeons.environment('dungeons2', 'd3dmetal', Path('/prefix'))[0][hint], '0')
+
     def test_d3d12_leaves_a_gptk_override_list_for_legends_own_stand_in(self):
         self.assertEqual(dungeons.gptk_without_d3d12('d3d11,d3d12,d3d12core,dxgi=b'), 'd3d11,d3d12core,dxgi=b')
         self.assertEqual(dungeons.gptk_without_d3d12('d3d12=b'), '')
@@ -353,7 +382,8 @@ class DungeonsTests(unittest.TestCase):
             captured['defer_title'] = defer_title
             return dict(env), True
 
-        def fake_run(command, env=None, cwd=None):
+        def fake_run(command, env=None, cwd=None, on_line=None):
+            on_line(captured.get('output', 'AGX: exceeded compiled variants footprint limit'))
             captured['env'] = dict(env or {})
             return 0
 
@@ -385,6 +415,12 @@ class DungeonsTests(unittest.TestCase):
             for item in patches:
                 stack.enter_context(item)
             self.assertEqual(dungeons.play('dungeons2', 'default', 'mcsoda-x64', 'd3dmetal'), 0)
+
+            for output, message in [('LowLevelFatalError', 'fatal game error'),
+                                    ('Failed to initialize Direct3D 12', 'another renderer')]:
+                captured['output'] = output
+                with self.assertRaisesRegex(RuntimeError, message):
+                    dungeons.play('dungeons2', 'default', 'mcsoda-x64', 'd3dmetal')
 
         self.assertEqual(captured['title'], 'dungeons2')
         self.assertTrue(captured['defer_title'])

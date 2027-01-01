@@ -2426,6 +2426,8 @@
 "steam-status" = "หมุน & 90";
 "steam-uninstall" = "ติดตั้งไม่มีไอน้ํา";
 "stop-game" = "เกมหยุด";
+"store-proxy" = "store-proxy";
+"store-revoked" = "ถูกยกเลิกโดยร้านค้า";
 "store-sign-in" = "ป้ายเข้าร้าน";
 "such as skin mods." = "เช่นหนังสัตว์";
 "the installed version" = "รุ่นที่ติดตั้ง";

@@ -31,6 +31,11 @@ DEVICE_GROUP_FULL = ('Too many devices are linked to this Microsoft account, so 
                      'to this Mac. Remove a device you no longer use at https://account.microsoft.com/devices/content, '
                      'then try again.')
 NOT_ENTITLED_MARKER = 'not entitled to this content'
+# A revoked entitlement doesn't prove the player doesn't own the game (#84).
+REVOKED_MARKER = 'entitlement has been revoked'
+REVOKED_LICENCE = ('Microsoft says this entitlement has been revoked. Check the account that owns Minecraft for Windows. '
+                   'If you use unified sign-in, try turning off “One sign-in for Store + Xbox” in General settings. '
+                   'In Accounts, sign out and sign in again to the Microsoft Store separately, then retry.')
 # The same refusal for a download, where there is no Play to press again
 NOT_ENTITLED_DOWNLOAD = ('This Microsoft account doesn’t own Minecraft for Windows, so it can’t be downloaded.\n\n'
                          'If you bought it with a different account, sign in again with that one. Otherwise, buy '
@@ -38,6 +43,7 @@ NOT_ENTITLED_DOWNLOAD = ('This Microsoft account doesn’t own Minecraft for Win
                          'for a phone, tablet or console doesn’t include the Windows version.')
 STORE_FAILURES = (
     (DEVICE_GROUP_MARKER, DEVICE_GROUP_FULL),
+    (REVOKED_MARKER, REVOKED_LICENCE),
     (NOT_ENTITLED_MARKER, 'Microsoft found no Minecraft for Windows license this account can use here. '
      'Check that this account owns Minecraft for Windows, then press Play again.'),
 )

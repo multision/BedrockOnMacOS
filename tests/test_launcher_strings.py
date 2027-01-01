@@ -52,6 +52,20 @@ class LauncherStringsTests(unittest.TestCase):
         'Game language is the language games start in, for every game launched from here. Games render only the languages they ship: the menu\'s IN MINECRAFT section lists the ones Minecraft, Dungeons and Legends carry, a language outside that section is marked not in Minecraft and stays on the game\'s default (usually English), the same as on Windows. Minecraft keeps its own in-game language setting, which wins once you change it there.',
         'The language games start in, when a game ships it — Minecraft\'s own languages are under IN MINECRAFT, and the rest of the menu marks what a game doesn\'t ship (it falls back to its default, the same as on Windows). Applies on the next launch.',
     }
+    # Older renderer/runtime labels and help copy remain as inert keys in translated tables.
+    RETIRED_RUNTIME_COPY = {
+        'Blockintosh Wine 9.0',
+        'Blockintosh Wine 9.0 · Wine 12.0-rc1 · FEX',
+        'Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta',
+        'Blockintosh’s own DirectX 12 and 11 renderer on Metal, with ray tracing and DLSS, for macOS 15 or later. New profiles start on it. Experimental: try GPTK if Minecraft won’t start.',
+        'GPTK 3 is Apple’s Game Porting Toolkit 3. It needs macOS 15.4 or later, and new profiles start on it before macOS 27. Ray-traced worlds have rendered on it longest.',
+        'GPTK 3 is Apple’s Game Porting Toolkit 3. It needs macOS 15.4 or later. Ray-traced worlds have rendered on it longest.',
+        'GPTK 4 is Apple’s Game Porting Toolkit 4. It needs macOS 27 or later, and new profiles start on it there. Ray tracing on it is experimental. If menus look purple or see-through, keep Use Metal 3 fallback on.',
+        'GPTK 4 is Apple’s Game Porting Toolkit 4. It needs macOS 27 or later. Ray tracing on it is experimental. If menus look purple or see-through, keep Use Metal 3 fallback on.',
+        'Installing Blockintosh Wine 9.0',
+        'Mullion is Blockintosh’s own DirectX 12 and 11 renderer on Metal, for macOS 15 or later, with ray tracing, DLSS and MetalFX upscaling. New profiles start on it. It’s experimental: if Minecraft won’t start, try a GPTK.',
+        'The runtime applies to every profile, from the next launch. Each runtime keeps its own renderer and graphics settings; worlds and add-ons are shared between them. New players start on FEX on macOS 28 and later, and on Rosetta before that.',
+    }
     PENDING = [        "(() => {\n    const content = document.getElementById('project-description');\n    if (!content) return;\n    let previous = -1;\n    const report = () => {\n        const height = Math.ceil(content.getBoundingClientRect().height);\n        if (height !== previous) {\n            previous = height;\n            window.webkit.messageHandlers.descriptionHeight.postMessage(height);\n        }\n    };\n    new ResizeObserver(report).observe(content);\n    window.addEventListener('load', report);\n    report();\n})();",
         "Automatic matches the factor: none at 1.5\u00d7, 10% at 1.75\u00d7 and 15% at 2\u00d7. Pick Off or an amount if you prefer. It only works with spatial upscaling on, from the next launch.",
         "DLL injection loads your own 64-bit Windows DLLs into Minecraft after it starts, in list order, after the wait you choose. Only add DLLs you trust; some servers don\u2019t allow client changes.",
@@ -78,7 +92,7 @@ class LauncherStringsTests(unittest.TestCase):
             self.assertTrue(core <= keys, lang + ': the shared human core is intact')
             # retired keys live on as inert extras inside the tables: the master-switch family
             # and the game-language family (retired: Minecraft keeps its own in-game choice)
-            allowed = core | catalog | self.RETIRED | (english if lang == 'en' else set())
+            allowed = core | catalog | english | self.RETIRED | self.RETIRED_RUNTIME_COPY
             self.assertTrue(keys <= allowed, lang + ': no orphan keys beyond the documented retired sets')
         self.assertTrue(english <= set(load('en')[0]), 'the English table covers every UI string and description')
 

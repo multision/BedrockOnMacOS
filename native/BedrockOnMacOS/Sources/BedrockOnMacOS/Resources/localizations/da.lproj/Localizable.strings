@@ -2426,6 +2426,8 @@
 "steam-status" = "dampstatus";
 "steam-uninstall" = "afinstallation via Steam";
 "stop-game" = "stop-spil";
+"store-proxy" = "butiksproxy";
+"store-revoked" = "butiks-ophævet";
 "store-sign-in" = "login til butikken";
 "such as skin mods." = "såsom hudmodifikationer.";
 "the installed version" = "den installerede version";

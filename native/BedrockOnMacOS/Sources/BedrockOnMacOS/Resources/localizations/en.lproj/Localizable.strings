@@ -2411,6 +2411,8 @@
 "steam-status" = "steam-status";
 "steam-uninstall" = "steam-uninstall";
 "stop-game" = "stop-game";
+"store-proxy" = "store-proxy";
+"store-revoked" = "store-revoked";
 "store-sign-in" = "store-sign-in";
 "such as skin mods." = "such as skin mods.";
 "the installed version" = "the installed version";

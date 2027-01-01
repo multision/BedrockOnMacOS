@@ -2426,6 +2426,8 @@
 "steam-status" = "스팀 상태";
 "steam-uninstall" = "steam-uninstall";
 "stop-game" = "게임 중지";
+"store-proxy" = "스토어 프록시";
+"store-revoked" = "매장 취소됨";
 "store-sign-in" = "매장 로그인";
 "such as skin mods." = "예를 들어 스킨 모드 등.";
 "the installed version" = "설치된 버전";

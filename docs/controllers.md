@@ -10,6 +10,12 @@ through Apple's GameController framework.
 Connect or pair the controller before pressing Play. Plugging it in while the game runs works too, but Wine can drop
 the first moment of input after a hot plug.
 
+Dungeons and Dungeons II request SDL’s extended Bluetooth reports for DualSense vibration.
+If Steam intercepts vibration, try Steam → Library → the game → Properties → Controller → Disable Steam Input,
+then restart the game. This does not enable adaptive triggers. Extended reports can affect non-SDL DirectInput
+apps until the controller is turned off and on. To opt out, quit Blockintosh and run
+`open -a Blockintosh --env SDL_JOYSTICK_HIDAPI_PS5_RUMBLE=0`.
+
 ## Which controllers
 
 SDL finds a pad in this order, and the first that takes it wins:

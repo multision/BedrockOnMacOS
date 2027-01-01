@@ -2426,6 +2426,8 @@
 "steam-status" = "κατάσταση ατμού";
 "steam-uninstall" = "απεγκατάσταση μέσω Steam";
 "stop-game" = "διακοπή παιχνιδιού";
+"store-proxy" = "προσομοιωτή αποθήκης";
+"store-revoked" = "αποθηκευμένη";
 "store-sign-in" = "σύνδεση στο κατάστημα";
 "such as skin mods." = "όπως οι τροποποιήσεις του δέρματος.";
 "the installed version" = "η εγκατεστημένη έκδοση";

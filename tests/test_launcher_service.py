@@ -219,6 +219,32 @@ class LauncherTests(unittest.TestCase):
                     service.download_build('preview', 'latest', {}, side_by_side=side_by_side)
                 verify.assert_not_called()
 
+    def test_a_revoked_entitlement_says_to_sign_in_again_even_when_xodus_exits_zero(self):
+        # #84: a refusal is not proof of missing ownership.
+        def download(command, *, on_line, **kwargs):
+            on_line('not entitled to this content: The entitlement has been revoked and can no longer be used to '
+                    'create a Content License.\n')
+            return 0
+        with patch.object(service, 'ARTIFACTS', self.path.parent), \
+                patch.object(service, 'run_streamed', side_effect=download), \
+                patch.object(service, 'game_record') as verify, \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(RuntimeError) as caught:
+                service.download_build('release', 'latest', {})
+        message = str(caught.exception)
+        self.assertIn('revoked', message)
+        self.assertIn('sign out and sign in again', message)
+        verify.assert_not_called()
+
+    def test_proxy_disconnect_preserves_store_session(self):
+        def download(command, *, on_line, **kwargs):
+            on_line('Failed to get exchange MS token: Connect, TunnelUnexpectedEof')
+            return 101
+        with patch.object(service, 'run_streamed', side_effect=download), patch.object(service.accounts, 'store_forget') as forget:
+            with self.assertRaisesRegex(RuntimeError, 'HTTPS proxy'):
+                service.acquire_build('product', self.path.parent / 'staging', {})
+            forget.assert_not_called()
+
     def test_zero_exit_after_disk_space_failure_does_not_reach_verification(self):
         def download(command, *, on_line, **kwargs):
             on_line('not enough free disk space on /test: need 100 bytes, have 0 bytes\n')

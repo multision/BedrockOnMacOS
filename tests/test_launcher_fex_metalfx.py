@@ -70,7 +70,8 @@ class FEXMetalFXTests(unittest.TestCase):
             self.assertEqual(env[metalfx.ENVIRONMENT], '2')
             self.assertEqual(env[features.ENVIRONMENT['rtx']], '1')
             env = {}
-            metalfx.configure_launch(identifier, env, 'fex-mullion')
+            with patch.object(metalfx, 'fanless_macbook_air', return_value=False):
+                metalfx.configure_launch(identifier, env, 'fex-mullion')
             self.assertEqual(env[metalfx.ENVIRONMENT], 'off')
             self.assertEqual(env[features.ENVIRONMENT['rtx']], '0')
             # turning DLSS on turns the lane's spatial scaler off, as on FEX

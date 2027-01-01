@@ -9,7 +9,9 @@ files. Only these are swapped in, beside the executable:
 - VKD3D-Proton's `d3d12`, `d3d12core` and `dxgi` on FEX.
 
 Unreal starts from `Dungeons.exe`, a small bootstrap. Blockintosh runs the game itself:
-`Dungeons/Binaries/Win64/Dungeons-Win64-Shipping.exe`.
+`Dungeons/Binaries/Win64/Dungeons-Win64-Shipping.exe`. For an encrypted Microsoft Store Dungeons II package, it runs the
+WinGDK shipping executable directly with Unreal's project-name argument: the bootstrap cannot `CreateProcess` the
+ciphertext still on disk, while Xodus has decrypted the game's image into the launch mirror on a RAM disk.
 
 | | Minecraft Dungeons | Minecraft Dungeons II |
 |---|---|---|

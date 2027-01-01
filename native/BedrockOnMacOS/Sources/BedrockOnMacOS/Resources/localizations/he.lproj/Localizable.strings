@@ -2426,6 +2426,8 @@
 "steam-status" = "סטטוס-steam";
 "steam-uninstall" = "הסרת התקנה באמצעות Steam";
 "stop-game" = "הפסקת המשחק";
+"store-proxy" = "פרוקסי חנות";
+"store-revoked" = "בוטל בחנות";
 "store-sign-in" = "כניסה לחנות";
 "such as skin mods." = "כגון שינויים בעיצוב העור.";
 "the installed version" = "הגרסה המותקנת";

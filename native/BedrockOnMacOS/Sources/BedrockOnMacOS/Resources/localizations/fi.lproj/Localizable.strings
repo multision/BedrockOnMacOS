@@ -2426,6 +2426,8 @@
 "steam-status" = "höyryn tila";
 "steam-uninstall" = "poista Steam-asennus";
 "stop-game" = "pelin keskeyttäminen";
+"store-proxy" = "kaupan välityspalvelin";
+"store-revoked" = "kaupan peruutettu";
 "store-sign-in" = "kirjautuminen-kauppaan";
 "such as skin mods." = "kuten ihon muokkaukset.";
 "the installed version" = "asennettu versio";

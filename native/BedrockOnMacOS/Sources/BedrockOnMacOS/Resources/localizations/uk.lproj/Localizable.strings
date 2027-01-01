@@ -2426,6 +2426,8 @@
 "steam-status" = "статус Steam";
 "steam-uninstall" = "видалення з Steam";
 "stop-game" = "припинення гри";
+"store-proxy" = "магазин-проксі";
+"store-revoked" = "скасовано в магазині";
 "store-sign-in" = "вхід у магазин";
 "such as skin mods." = "наприклад, модифікації зовнішнього вигляду.";
 "the installed version" = "встановлена версія";

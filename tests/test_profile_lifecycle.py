@@ -24,8 +24,8 @@ class LifecycleTests(unittest.TestCase):
         integrity.start(); self.addCleanup(integrity.stop)
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.data = Path(temporary.name) / 'data'
-        self.exports = Path(temporary.name) / 'exports'
+        self.data = (Path(temporary.name) / 'data').resolve()
+        self.exports = (Path(temporary.name) / 'exports').resolve()
         for module in (profiles, accounts, service, xbox):
             scope = patch.object(module, 'DATA', self.data)
             scope.start(); self.addCleanup(scope.stop)
