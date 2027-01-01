@@ -426,6 +426,10 @@ BOOL bom_is_wine_layer(CAMetalLayer *layer) { return is_wine_layer(layer); }
 void bom_spatial_prepare(CAMetalLayer *layer, BOOL wine);
 id<CAMetalDrawable> bom_spatial_drawable(CAMetalLayer *layer, id<CAMetalDrawable> drawable, BOOL wine);
 
+/* Newest-frame presentation (metal_newest_frame.m) */
+BOOL bom_newest_frame_enabled(void);
+id<CAMetalDrawable> bom_newest_frame_drawable(CAMetalLayer *layer, id<CAMetalDrawable> (^acquire)(CAMetalLayer *));
+
 /* A display with a camera housing: macOS's own full screen keeps windows below it and draws the strip beside it
  * black, whatever the app asks for. */
 static BOOL screen_has_camera_housing(NSScreen *screen)
@@ -885,7 +889,9 @@ static NSUInteger drawable_count(CAMetalLayer *layer, BOOL vsync, unsigned long 
         if (trace) { remember_device(self.device); start_freeze_watchdog(); }
         double latencyAcquire = latencyTrace ? CACurrentMediaTime() : 0;
         bom_spatial_prepare(self, wine);
-        id<CAMetalDrawable> drawable = [self bom_nextDrawable];
+        id<CAMetalDrawable> drawable = wine && bom_newest_frame_enabled()
+            ? bom_newest_frame_drawable(self, ^id<CAMetalDrawable>(CAMetalLayer *layer) { return [layer bom_nextDrawable]; })
+            : [self bom_nextDrawable];
         /* BOM_METAL_PRESENT_TRACE 1: one summary per second. 2: raw per-frame lines for probe-input-latency.py. */
         BOOL rawPresent = c->present_trace == 2;
         if (drawable && latencyTrace && c->present_trace) {

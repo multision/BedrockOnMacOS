@@ -133,3 +133,27 @@ Xodus and the native picker remain outside the injection boundary.
 Real D3D12 swapchain probes through the ARM64 host are recorded in
 `docs/fex-host-parity.md`. The FEX tests use a three-second warmup to avoid
 counting initial Vulkan swapchain/cache setup as steady pacing.
+
+## Newest-frame presentation
+
+`native/metal_newest_frame.m` gives the renderer a texture of ours as its
+drawable and keeps one of the layer's drawables ready. A finished frame is
+copied into it if it is there, otherwise the next frame takes its place. At most
+three frames are queued on the GPU.
+
+- The copy runs in a queue of its own, after the frame's drawing is done.
+- On Metal 4, the renderer gets a residency set with our textures instead of the
+  layer's. It can't be swapped back while the game runs, so the choice is made
+  once, at launch.
+
+It applies to D3DMetal (`d3dmetal` and `fex-d3dmetal`) with VSync off, the limit
+at Unlimited and no MetalFX spatial upscaling or sharpening, and only when the
+helper is inside Blockintosh's own app (`dev.bedrockonmacos.launcher`, or a debug
+or development build of it). In a source checkout it is off. The background cap,
+Battery saver and the step-down when hot still apply.
+`BOM_METAL_NEWEST_FRAME=0` turns it off. `BOM_METAL_NEWEST_FRAME_TRACE=1` logs
+rendered and shown frames each second; the Metal HUD counts shown frames.
+
+`tests/metal_newest_frame_probe.m` presents the way D3DMetal does, on Metal 3
+and Metal 4. Its `check` mode compares each frame's colour, and `resize` changes
+the drawable size while frames are in flight.
