@@ -16,6 +16,8 @@ changed what.
 - Shine Leaf, from the Blockintosh Discord (the `_pipe2` bypass that lets Blockintosh
   Intel's Wine start on the Macs where it crashed; `patches/mcsoda/0015` and
   `scripts/intel_pipe2.py`)
+- [ZexonFeng](https://github.com/ZexonFeng) (the inspiration for the launcher's
+  languages, and its Simplified Chinese translation)
 
 To add yourself, include your name in this list in your pull request. Listing
 is optional. Your commits credit you either way.

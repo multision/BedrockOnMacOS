@@ -10,7 +10,7 @@
 
 - Blockintosh updates itself when no game is running. You can turn that off.
 
-- The launcher is available in more than 30 languages.
+- The launcher is available in more than 30 languages. Thanks to ZexonFeng, who inspired it and translated it into Simplified Chinese.
 
 - Blockintosh Wine 10.0 on both FEX and Rosetta, and new players start on Apple's GPTK.
 
@@ -38,6 +38,10 @@
 
 - An expired device session is renewed instead of stopping a download or a launch.
 
+- If Microsoft says your entitlement was revoked, the launcher tells you to sign in to the Store separately, which got the download going for the player who reported it. Dungeons downloads say so too.
+
+- When a proxy or content filter cuts off a download, the launcher says that, and keeps your sign-in.
+
 - On Rosetta, Minecraft stays in its Game Mode host, so Game Mode, the overlay and the quit shortcuts work.
 
 ## Java Edition
@@ -56,6 +60,8 @@
 
 - Distant Horizons renders on a Mac, without blocks of sky in the terrain. WineMetalGL is now 4.10.0.
 
+- Voice chat mods such as Simple Voice Chat can ask for your microphone. macOS asks you the first time.
+
 ## Minecraft for iOS (experimental)
 
 - The scroll wheel works. Chat opens ready to type, remembers sent messages with Up and Down, and Left and Right move the caret.
@@ -72,19 +78,27 @@
 
 - Dungeons II from Steam links your Microsoft account and syncs cross-saves, instead of error 0073.
 
+- Dungeons II is told that you're signed in and online. That message used to get lost before it reached the game.
+
+- Dungeons II from the Microsoft Store starts the game directly, as its own starter can't open the protected files.
+
+- DualSense controllers can rumble over Bluetooth in Dungeons and Dungeons II. If Steam gets in the way, turn off Steam Input for the game.
+
+- When Dungeons, Dungeons II or Legends shows a Direct3D 12 error or reports a fatal error, the launcher says so and what to try, instead of a normal exit.
+
 - The fix for Dungeons' looping Microsoft sign-in now covers FEX and Intel Macs too.
 
 ## Launcher and settings
 
-- Updates download in the background and install when no game or task is running, or when you quit. A five-second countdown comes first, and Later puts it off. Turn off Install updates automatically in General settings to choose for yourself, or use Check for updates there.
+- Updates download in the background and install when no game or task is running, or when you quit. A five-second countdown comes first, and Later puts it off. Turn off Install updates automatically in General settings to choose for yourself. When there is a new version, the sidebar has a button for it too.
 
-- Setup starts by asking for your language, and Translation in General settings changes it. The separate Game language setting is gone: Minecraft has its own.
+- Setup starts by asking for your language, and App language in General settings changes it. The separate Game language setting is gone: Minecraft has its own.
 
 - New players start on Rosetta with GPTK 4 on macOS 27 and later, or GPTK 3 before that. If you already play, your profiles keep their runtime and renderer.
 
 - The Xbox Elite Series 2 controller works without extra steps, and the controller database is newer.
 
-- Blockintosh Intel's Wine no longer fails where macOS lacks a system call it used (pipe2).
+- Blockintosh Intel's Wine no longer fails where macOS lacks a system call it used (pipe2). Thanks to Shine Leaf, who found the fix.
 
 ## Requirements
 

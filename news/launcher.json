@@ -24,7 +24,7 @@
     },
     {
       "kind": "bullet",
-      "text": "The launcher is available in more than 30 languages."
+      "text": "The launcher is available in more than 30 languages. Thanks to ZexonFeng, who inspired it and translated it into Simplified Chinese."
     },
     {
       "kind": "bullet",
@@ -80,6 +80,14 @@
     },
     {
       "kind": "bullet",
+      "text": "If Microsoft says your entitlement was revoked, the launcher tells you to sign in to the Store separately, which got the download going for the player who reported it. Dungeons downloads say so too."
+    },
+    {
+      "kind": "bullet",
+      "text": "When a proxy or content filter cuts off a download, the launcher says that, and keeps your sign-in."
+    },
+    {
+      "kind": "bullet",
       "text": "On Rosetta, Minecraft stays in its Game Mode host, so Game Mode, the overlay and the quit shortcuts work."
     },
     {
@@ -115,6 +123,10 @@
       "text": "Distant Horizons renders on a Mac, without blocks of sky in the terrain. WineMetalGL is now 4.10.0."
     },
     {
+      "kind": "bullet",
+      "text": "Voice chat mods such as Simple Voice Chat can ask for your microphone. macOS asks you the first time."
+    },
+    {
       "kind": "heading",
       "text": "Minecraft for iOS (experimental)"
     },
@@ -148,6 +160,22 @@
     },
     {
       "kind": "bullet",
+      "text": "Dungeons II is told that you're signed in and online. That message used to get lost before it reached the game."
+    },
+    {
+      "kind": "bullet",
+      "text": "Dungeons II from the Microsoft Store starts the game directly, as its own starter can't open the protected files."
+    },
+    {
+      "kind": "bullet",
+      "text": "DualSense controllers can rumble over Bluetooth in Dungeons and Dungeons II. If Steam gets in the way, turn off Steam Input for the game."
+    },
+    {
+      "kind": "bullet",
+      "text": "When Dungeons, Dungeons II or Legends shows a Direct3D 12 error or reports a fatal error, the launcher says so and what to try, instead of a normal exit."
+    },
+    {
+      "kind": "bullet",
       "text": "The fix for Dungeons' looping Microsoft sign-in now covers FEX and Intel Macs too."
     },
     {
@@ -156,11 +184,11 @@
     },
     {
       "kind": "bullet",
-      "text": "Updates download in the background and install when no game or task is running, or when you quit. A five-second countdown comes first, and Later puts it off. Turn off Install updates automatically in General settings to choose for yourself, or use Check for updates there."
+      "text": "Updates download in the background and install when no game or task is running, or when you quit. A five-second countdown comes first, and Later puts it off. Turn off Install updates automatically in General settings to choose for yourself. When there is a new version, the sidebar has a button for it too."
     },
     {
       "kind": "bullet",
-      "text": "Setup starts by asking for your language, and Translation in General settings changes it. The separate Game language setting is gone: Minecraft has its own."
+      "text": "Setup starts by asking for your language, and App language in General settings changes it. The separate Game language setting is gone: Minecraft has its own."
     },
     {
       "kind": "bullet",
@@ -172,7 +200,7 @@
     },
     {
       "kind": "bullet",
-      "text": "Blockintosh Intel's Wine no longer fails where macOS lacks a system call it used (pipe2)."
+      "text": "Blockintosh Intel's Wine no longer fails where macOS lacks a system call it used (pipe2). Thanks to Shine Leaf, who found the fix."
     },
     {
       "kind": "heading",
