@@ -93,6 +93,29 @@ class UploadTests(unittest.TestCase):
         self.assertEqual([body for body, _ in self.sent][0], [body for body, _ in self.sent][1])
         self.assertEqual(json.loads(self.sent[1][0].decode().splitlines()[0])['seqNum'], 1)
 
+    def test_incomplete_success_acknowledgement_keeps_the_batch_pending(self):
+        self.session.write_text(record() + record('ItemAcquired'))
+        uploader = self.uploader()
+        uploader._send = self.send(answer={'acc': 1, 'rej': 0})
+        self.assertFalse(uploader.flush())
+        self.assertEqual(uploader.state['offset'], 0)
+        self.assertEqual(uploader.state.get('sent', 0), 0)
+
+        uploader._send = self.send(200)
+        self.assertTrue(uploader.flush())
+        self.assertEqual(len(self.sent), 2)
+        self.assertEqual([json.loads(line)['seqNum'] for line in self.sent[0][0].decode().splitlines()], [1, 2])
+        self.assertEqual([json.loads(line)['seqNum'] for line in self.sent[1][0].decode().splitlines()], [1, 2])
+
+    def test_fully_acknowledged_rejections_are_counted_and_skipped(self):
+        self.session.write_text(record())
+        uploader = self.uploader()
+        uploader._send = self.send(answer={'acc': 0, 'rej': 1})
+        self.assertTrue(uploader.flush())
+        self.assertEqual(uploader.state['sent'], 0)
+        self.assertEqual(uploader.state['refused'], 1)
+        self.assertGreater(uploader.state['offset'], 0)
+
     def test_a_line_still_being_written_waits(self):
         self.session.write_text(record() + record('ItemAcquired')[:-10])
         uploader = self.uploader()

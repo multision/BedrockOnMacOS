@@ -89,8 +89,10 @@ Live results, main account:
 Accounts before 0.7.1), per profile, off by default. When opted in, the launch refreshes the selected Xbox account's event
 tickets independently from Microsoft Store sign-in. Upload starts only for an online session with
 a verified Xbox XUID, and the uploader refuses events for any other XUID. It sends only the game's
-own events, exactly as recorded, in order; its position in the file advances only after the
-collector answers 200, so nothing accepted is resent, and failures retry later as XSAPI does. It
+own events, exactly as recorded, in order; its position in the file advances only after a 200 response
+accounts for the whole batch as accepted or refused. Incomplete acknowledgments retry later instead
+of silently dropping events. The uploader rechecks still-valid tickets in its five-minute pre-expiry
+window but cannot extend Xbox-issued ticket lifetime. Xbox still controls server-side granting. It
 uploads during play and once more after the game exits. `BOM_XBOX_EVENTS_DRY_RUN=1` builds requests
 without sending.
 

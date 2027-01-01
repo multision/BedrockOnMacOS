@@ -686,8 +686,10 @@ def event_tickets(identifier):
     if (payload.get('xbl_xuid') != xuid
             or not preauth._cached_account_matches(payload, epoch)):
         raise RuntimeError('Xbox event tickets do not match the selected Xbox account. Sign in again.')
+    # The uploader rechecks cached tickets five minutes before expiry. Do not
+    # reject a still-valid ticket during that recheck window.
     valid = preauth._validated_event_ticket_fields(
-        payload, min_ttl=300, expected_xuid=xuid)
+        payload, min_ttl=0, expected_xuid=xuid)
     if not valid:
         raise RuntimeError('Xbox Live has not issued event tickets for this Xbox account yet. Try again.')
     tickets = {}

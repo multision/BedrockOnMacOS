@@ -1,13 +1,4 @@
 /* ro — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
-"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh adaugă acest build în MarkClient pentru tine, deci nu ai nevoie de funcția „Import”. Injectarea DLL-urilor rămâne oprită cât timp MarkClient este pornit.";
-"Some servers don’t allow client mods." = "Unele servere nu permit moduri de client.";
-"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Instalarea descarcă și Microsoft WebView2 (aproximativ 280 MB) și necesită aproximativ 1,5 GB de spațiu liber.";
-"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial sau MarkClient";
-"MarkClient" = "MarkClient";
-"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient este un client Minecraft contra cost, cu propriul lansator, descărcat de pe markclient.com și instalat în acest profil. Lansatorul său se ocupă de conectare, verifică MarkClient Plus și pornește Minecraft. Este un proiect separat, cu propriile condiții. Unele servere nu permit moduri de client.";
-"MarkClient is off: this build launches without it." = "MarkClient este oprit: acest build pornește fără el.";
-"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient se deschide când apeși „Joacă”. Conectează-te acolo, apoi apasă butonul „Launch” pentru a porni Minecraft. Necesită MarkClient Plus.";
-"MarkClient’s website" = "Site-ul MarkClient";
 "\n\nSee Activity for details." = "Vezi Activitatea pentru detalii.";
 "\n\nUsed by: " = "Utilizat de:";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "Lumile voastre, add-on-uri, piei și semn-in-uri sunt păstrate.";
@@ -385,6 +376,7 @@
 "Apple’s Game Porting Toolkit 4 for Apple silicon, with DirectX 12 and 11, ray tracing and DLSS. It keeps the same settings as GPTK 4 on Rosetta. Experimental: try Mullion if Minecraft won’t start." = "Game Porting Toolkit 4 de la Apple pentru Apple Silicon, cu DirectX 12 și 11, ray tracing și DLSS. Păstrează aceleași setări ca GPTK 4 pe Rosetta. Experimental: încearcă Mullion dacă Minecraft nu pornește.";
 "Apple’s Game Porting Toolkit 4, with ray tracing and DLSS; needs macOS 27. New profiles start on it there." = "Apple Noi profiluri încep acolo.";
 "Applies to" = "Se aplică în cazul";
+"Applies to every Windows game version launched by Blockintosh. Java Edition and Minecraft for iOS use different controller systems; other controllers’ vibration is controlled by each game." = "Se aplică la fiecare versiune de joc Windows lansată de Blockintosh. Java Edition şi Minecraft pentru iOS folosesc diferite sisteme de controler; alte office vibraţii este controlat de fiecare joc.";
 "Apply frame pacing" = "Aplică sincronizarea cadru cu cadru";
 "Applying" = "Aplicare";
 "Approve in the administrator dialog" = "Aprobați în fereastra de dialog a administratorului";
@@ -452,6 +444,7 @@
 "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta" = "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta";
 "Blockintosh Wine Intel 7.0" = "Blockintosh Wine Intel 7.0";
 "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64" = "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64";
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh adaugă acest build în MarkClient pentru tine, deci nu ai nevoie de funcția „Import”. Injectarea DLL-urilor rămâne oprită cât timp MarkClient este pornit.";
 "Blockintosh can show your wallpaper, including live wallpaper apps, behind its blurred background instead of its default artwork. macOS requires Screen Recording access for this. Only the wallpaper is captured, with no app windows, desktop icons or cursor. Snapshots stay in memory on your Mac. You can change this in Settings." = "Blockintosh poate afișa imaginea de fundal, inclusiv aplicațiile cu imagini de fundal dinamice, în spatele fundalului său estompat, în locul imaginii implicite. Pentru aceasta, macOS necesită acces la funcția de înregistrare a ecranului. Se capturează doar imaginea de fundal, fără ferestre de aplicații, pictograme de pe desktop sau cursor. Instantaneele rămân în memoria Mac-ului tău. Poți modifica această setare din Setări.";
 "Blockintosh couldn’t finish that" = "Blockintosh n-a reușit să termine asta";
 "Blockintosh downloads Steam for Windows from Valve and installs it in its own data folder. " = "Blockintosh descarcă Steam pentru Windows din Valve și îl instalează în propriul dosar de date.";
@@ -513,6 +506,7 @@
 "CONNECTED" = "CONECTAT";
 "CONTINUE" = "CONTINUĂ";
 "CONTINUE TO " = "Continuă să";
+"CONTROLLERS" = "CONTROLORI";
 "COPY LOG" = "JURNAL DE COPII";
 "COULDN’T CHECK ENHANCEMENTS" = "NU S-AU PUTUT VERIFICA ÎMBUNĂTĂȚIRILE";
 "CREATE" = "CREAȚI";
@@ -632,6 +626,7 @@
 "Contacting Microsoft for Xbox sign-in…" = "Contactarea Microsoft pentru autentificarea pe Xbox…";
 "Content type" = "Tipul conținutului";
 "Content-Security-Policy" = "Politica de securitate a conținutului";
+"Controller vibration" = "Vibrații ale controlorului";
 "Converting to a Mac app, once per version" = "Conversia într-o aplicație pentru Mac, o dată pe versiune";
 "Copied into profiles at launch. Click to stop." = "Se copiază în profiluri la lansare. Faceți clic pentru a opri.";
 "Copies the treatment cache workaround made. Minecraft downloads these caches again." = "Copiază soluția provizorie aplicată cache-ului de procesare. Minecraft descarcă din nou aceste cache-uri.";
@@ -781,6 +776,7 @@
 "Enable experimental DLSS via MetalFX for GPTK on the next launch." = "Activează DLSS experimental prin MetalFX pentru GPTK la următoarea lansare.";
 "Enable experimental DLSS via MetalFX for Mullion on the next launch." = "Activați DLSS experimental prin MetalFX pentru Mullion la următoarea lansare.";
 "Enable experimental RTX for Mullion on the next launch." = "Activează funcția experimentală RTX pentru Mullion la următoarea pornire.";
+"Enables SDL’s extended Bluetooth reports for DualShock 4 and DualSense vibration. Applies on the next launch. These reports can affect non-SDL DirectInput apps until you power-cycle the controller." = "Activează rapoartele Bluetooth extinse pentru DualShock 4 și DualSense vibration. Se aplică la următoarea lansare. Aceste rapoarte pot afecta aplicații non-SDL DirectInput până când puterea-ciclu controler.";
 "Enabling" = "Activare";
 "Endorsements" = "Recomandări";
 "English" = "Engleză";
@@ -1027,6 +1023,7 @@
 "Installing Rosetta…" = "Se instalează Rosetta…";
 "Installing a " = "Instalarea unui";
 "Installing a Minecraft Dungeons II mod from Nexus Mods" = "Instalarea unui mod pentru Minecraft Dungeons II de pe Nexus Mods";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Instalarea descarcă și Microsoft WebView2 (aproximativ 280 MB) și necesită aproximativ 1,5 GB de spațiu liber.";
 "Installing ipsw from blacktop/tap" = "Instalarea fișierului ipsw din blacktop/tap";
 "Installing mod" = "Instalarea modului";
 "Installing the latest Minecraft" = "Instalarea celei mai recente versiuni de Minecraft";
@@ -1128,6 +1125,7 @@
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina este dezactivată: această versiune se lansează fără ea și fără niciun mod. Modurile tale rămân instalate.";
 "LeviLamina version" = "Versiunea LeviLamina";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial sau MarkClient";
 "Library/Application Support" = "Bibliotecă/Suport pentru aplicații";
 "Licensed main image staged on verified RAM disk" = "Imaginea principală licențiată este stocată pe un disc RAM verificat";
 "Licensed main image staged on verified RAM disk." = "Imaginea principală licențiată este stocată pe un disc RAM verificat.";
@@ -1203,6 +1201,11 @@
 "Maps" = "Hărți";
 "Mark all read" = "Marchează toate ca citite";
 "Mark read" = "Mark a citit";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient este un client Minecraft contra cost, cu propriul lansator, descărcat de pe markclient.com și instalat în acest profil. Lansatorul său se ocupă de conectare, verifică MarkClient Plus și pornește Minecraft. Este un proiect separat, cu propriile condiții. Unele servere nu permit moduri de client.";
+"MarkClient is off: this build launches without it." = "MarkClient este oprit: acest build pornește fără el.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient se deschide când apeși „Joacă”. Conectează-te acolo, apoi apasă butonul „Launch” pentru a porni Minecraft. Necesită MarkClient Plus.";
+"MarkClient’s website" = "Site-ul MarkClient";
 "Marketplace" = "Piață";
 "Mash-Up Packs" = "Pachete Mash-up";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "Adaptați setările la rata de reîmprospătare a ecranului. Opțiunea „Off” rulează Minecraft pentru iOS fără limită de cadre sau la limita maximă de cadre: latență mai mică, dar cu un consum mai mare de energie și o temperatură mai ridicată, precum și posibile efecte de „tearing”.";
@@ -1852,6 +1855,7 @@
 "Some Minecraft builds stop at launch because they ask for a newer Gaming Services than Blockintosh provides. With this on, Blockintosh starts that build once more, telling it the newer version is there." = "Unele proiecte Minecraft se opresc la lansare deoarece necesită o versiune mai nouă a Gaming Services decât cea oferită de Blockintosh. Cu această opțiune activată, Blockintosh pornește din nou proiectul respectiv, indicându-i că versiunea mai nouă este disponibilă.";
 "Some client DLLs draw their menu through DirectX 11 and don’t show on DirectX 12. This setting starts Minecraft with DirectX 11 while DLLs load. Ray tracing, DLSS, MetalFX and shader packs stay off while it’s on." = "Unele DLL-uri ale clienților își afișează meniul prin DirectX 11 și nu se afișează în DirectX 12. Această setare pornește Minecraft cu DirectX 11 în timp ce se încarcă DLL-urile. Ray tracing-ul, DLSS, MetalFX și pachetele de shadere rămân dezactivate cât timp această setare este activă.";
 "Some of this mod’s files are missing from its folder. Remove it and install it again." = "Unele dintre fișierele acestui mod lipsesc din folderul său. Șterge-l și instalează-l din nou.";
+"Some servers don’t allow client mods." = "Unele servere nu permit moduri de client.";
 "Sort add-ons" = "Sortează suplimentele";
 "Sort mods" = "Sortează modurile";
 "Source" = "Sursă";

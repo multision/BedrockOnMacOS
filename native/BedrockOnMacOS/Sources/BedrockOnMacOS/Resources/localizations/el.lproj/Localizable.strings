@@ -1,13 +1,4 @@
 /* el — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
-"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Το Blockintosh προσθέτει αυτό το build στο MarkClient για εσάς, οπότε δεν χρειάζεστε το «Import» του. Η εισαγωγή DLL μένει ανενεργή όσο το MarkClient είναι ενεργό.";
-"Some servers don’t allow client mods." = "Ορισμένοι διακομιστές δεν επιτρέπουν mod προγράμματος-πελάτη.";
-"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Η εγκατάσταση κατεβάζει και το Microsoft WebView2 (περίπου 280 MB) και χρειάζεται περίπου 1,5 GB ελεύθερου χώρου.";
-"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial ή MarkClient";
-"MarkClient" = "MarkClient";
-"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "Το MarkClient είναι ένας επί πληρωμή client του Minecraft με δικό του launcher, που λαμβάνεται από το markclient.com και εγκαθίσταται σε αυτό το προφίλ. Ο launcher του αναλαμβάνει τη σύνδεση, ελέγχει το MarkClient Plus και ξεκινά το Minecraft. Είναι ξεχωριστό έργο με δικούς του όρους. Ορισμένοι διακομιστές δεν επιτρέπουν mod προγράμματος-πελάτη.";
-"MarkClient is off: this build launches without it." = "Το MarkClient είναι ανενεργό: αυτό το build ξεκινά χωρίς αυτό.";
-"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "Το MarkClient ανοίγει όταν πατάτε «Παίξε». Συνδεθείτε εκεί και πατήστε το κουμπί «Launch» για να ξεκινήσει το Minecraft. Απαιτείται MarkClient Plus.";
-"MarkClient’s website" = "Ιστότοπος του MarkClient";
 "\n\nSee Activity for details." = "Βλέπε Δραστηριότητα για λεπτομέρειες.";
 "\n\nUsed by: " = "Χρησιμοποιείται από:";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "Οι κόσμοι, τα πρόσθετα, τα δέρματα και τα διακριτικά σας διατηρούνται.";
@@ -385,6 +376,7 @@
 "Apple’s Game Porting Toolkit 4 for Apple silicon, with DirectX 12 and 11, ray tracing and DLSS. It keeps the same settings as GPTK 4 on Rosetta. Experimental: try Mullion if Minecraft won’t start." = "Το Game Porting Toolkit 4 της Apple για Apple silicon, με DirectX 12 και 11, ray tracing και DLSS. Διατηρεί τις ίδιες ρυθμίσεις με το GPTK 4 στο Rosetta. Πειραματικό: δοκιμάστε το Mullion αν το Minecraft δεν ξεκινά.";
 "Apple’s Game Porting Toolkit 4, with ray tracing and DLSS; needs macOS 27. New profiles start on it there." = "Το Game Porting Toolkit της Apple 4, με ανίχνευση ακτίνων και DLSS, χρειάζεται macOS 27. Τα νέα προφίλ ξεκινούν από εκεί.";
 "Applies to" = "Ισχύει για";
+"Applies to every Windows game version launched by Blockintosh. Java Edition and Minecraft for iOS use different controller systems; other controllers’ vibration is controlled by each game." = "Ισχύει για κάθε έκδοση παιχνιδιού των Windows που ξεκίνησε από το Blockintosh. Η Java Edition και το Minecraft για iOS χρησιμοποιούν διαφορετικά συστήματα ελέγχου.";
 "Apply frame pacing" = "Εφαρμογή ρυθμιστικού ερεθίσματος";
 "Applying" = "Υποβολή αίτησης";
 "Approve in the administrator dialog" = "Εγκρίνετε στο παράθυρο διαλόγου διαχειριστή";
@@ -452,6 +444,7 @@
 "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta" = "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta";
 "Blockintosh Wine Intel 7.0" = "Blockintosh Wine Intel 7.0";
 "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64" = "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64";
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Το Blockintosh προσθέτει αυτό το build στο MarkClient για εσάς, οπότε δεν χρειάζεστε το «Import» του. Η εισαγωγή DLL μένει ανενεργή όσο το MarkClient είναι ενεργό.";
 "Blockintosh can show your wallpaper, including live wallpaper apps, behind its blurred background instead of its default artwork. macOS requires Screen Recording access for this. Only the wallpaper is captured, with no app windows, desktop icons or cursor. Snapshots stay in memory on your Mac. You can change this in Settings." = "Το Blockintosh μπορεί να εμφανίζει την ταπετσαρία σας, συμπεριλαμβανομένων των εφαρμογών ζωντανής ταπετσαρίας, πίσω από το θολωμένο φόντο του, αντί για την προεπιλεγμένη εικόνα του. Το macOS απαιτεί πρόσβαση στη λειτουργία «Εγγραφή οθόνης» για αυτό. Καταγράφεται μόνο η ταπετσαρία, χωρίς παράθυρα εφαρμογών, εικονίδια επιφάνειας εργασίας ή δρομέα. Τα στιγμιότυπα παραμένουν στη μνήμη του Mac σας. Μπορείτε να αλλάξετε αυτή τη ρύθμιση στις «Ρυθμίσεις».";
 "Blockintosh couldn’t finish that" = "Ο Blockintosh δεν μπόρεσε να το ολοκληρώσει αυτό";
 "Blockintosh downloads Steam for Windows from Valve and installs it in its own data folder. " = "Το Blockintosh κατεβάζει το Steam για Windows από την Valve και το εγκαθιστά στο δικό του φάκελο δεδομένων.";
@@ -513,6 +506,7 @@
 "CONNECTED" = "ΣΥΝΔΕΔΕΜΕΝΟΙ";
 "CONTINUE" = "ΣΥΝΕΧΕΙΑ";
 "CONTINUE TO " = "ΣΥΝΕΧΙΖΕΤΑΙ";
+"CONTROLLERS" = "ΕΛΕΓΧΟΙ";
 "COPY LOG" = "ΑΡΧΕΙΟ ΑΝΤΙΓΡΑΦΩΝ";
 "COULDN’T CHECK ENHANCEMENTS" = "ΔΕΝ ΜΠΟΡΟΥΣΑ ΝΑ ΕΛΕΓΞΩ ΤΙΣ ΒΕΛΤΙΩΣΕΙΣ";
 "CREATE" = "ΔΗΜΙΟΥΡΓΙΑ";
@@ -632,6 +626,7 @@
 "Contacting Microsoft for Xbox sign-in…" = "Επικοινωνία με τη Microsoft σχετικά με τη σύνδεση στο Xbox…";
 "Content type" = "Τύπος περιεχομένου";
 "Content-Security-Policy" = "Πολιτική ασφάλειας περιεχομένου";
+"Controller vibration" = "Δόνηση ελεγκτή";
 "Converting to a Mac app, once per version" = "Μετατροπή σε εφαρμογή για Mac, μία φορά ανά έκδοση";
 "Copied into profiles at launch. Click to stop." = "Αντιγράφεται στα προφίλ κατά την εκκίνηση. Κάντε κλικ για να σταματήσετε.";
 "Copies the treatment cache workaround made. Minecraft downloads these caches again." = "Αντιγράφει την προσωρινή λύση που εφαρμόστηκε στην προσωρινή μνήμη επεξεργασίας. Το Minecraft κατεβάζει ξανά αυτές τις προσωρινές μνήμες.";
@@ -781,6 +776,7 @@
 "Enable experimental DLSS via MetalFX for GPTK on the next launch." = "Ενεργοποίηση της πειραματικής λειτουργίας DLSS μέσω MetalFX για το GPTK στην επόμενη εκκίνηση.";
 "Enable experimental DLSS via MetalFX for Mullion on the next launch." = "Ενεργοποιήστε το πειραματικό DLSS μέσω του MetalFX για το Mullion στην επόμενη έκδοση.";
 "Enable experimental RTX for Mullion on the next launch." = "Ενεργοποιήστε την πειραματική έκδοση του RTX για το Mullion κατά την επόμενη εκκίνηση.";
+"Enables SDL’s extended Bluetooth reports for DualShock 4 and DualSense vibration. Applies on the next launch. These reports can affect non-SDL DirectInput apps until you power-cycle the controller." = "Ενεργοποιεί τις εκτεταμένες αναφορές Bluetooth της SDL για το DualShock 4 και το DualSense δόνηση. Ισχύει για την επόμενη εκτόξευση. Αυτές οι αναφορές μπορούν να επηρεάσουν τις εφαρμογές non-SDL DirectInput μέχρι να κάνετε τον κύκλο ισχύος του ελεγκτή.";
 "Enabling" = "Ενεργοποίηση";
 "Endorsements" = "Συστάσεις";
 "English" = "Αγγλικά";
@@ -1027,6 +1023,7 @@
 "Installing Rosetta…" = "Εγκατάσταση του Rosetta…";
 "Installing a " = "Εγκατάσταση";
 "Installing a Minecraft Dungeons II mod from Nexus Mods" = "Εγκατάσταση ενός mod για το Minecraft Dungeons II από το Nexus Mods";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Η εγκατάσταση κατεβάζει και το Microsoft WebView2 (περίπου 280 MB) και χρειάζεται περίπου 1,5 GB ελεύθερου χώρου.";
 "Installing ipsw from blacktop/tap" = "Εγκατάσταση του ipsw από το blacktop/tap";
 "Installing mod" = "Εγκατάσταση mod";
 "Installing the latest Minecraft" = "Εγκατάσταση της πιο πρόσφατης έκδοσης του Minecraft";
@@ -1128,6 +1125,7 @@
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "Το LeviLamina είναι απενεργοποιημένο: αυτή η έκδοση κυκλοφορεί χωρίς αυτό ή οποιαδήποτε άλλα mods. Τα mods σας παραμένουν εγκατεστημένα.";
 "LeviLamina version" = "Έκδοση LeviLamina";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial ή MarkClient";
 "Library/Application Support" = "Βιβλιοθήκη/Υποστήριξη Εφαρμογών";
 "Licensed main image staged on verified RAM disk" = "Η κύρια εικόνα με άδεια χρήσης έχει τοποθετηθεί σε επαληθευμένο δίσκο RAM";
 "Licensed main image staged on verified RAM disk." = "Η κύρια εικόνα με άδεια χρήσης έχει τοποθετηθεί σε επαληθευμένο δίσκο RAM.";
@@ -1203,6 +1201,11 @@
 "Maps" = "Χάρτες";
 "Mark all read" = "Επιλογή «Όλα ως αναγνωσμένα»";
 "Mark read" = "Ο Μαρκ διάβασε";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "Το MarkClient είναι ένας επί πληρωμή client του Minecraft με δικό του launcher, που λαμβάνεται από το markclient.com και εγκαθίσταται σε αυτό το προφίλ. Ο launcher του αναλαμβάνει τη σύνδεση, ελέγχει το MarkClient Plus και ξεκινά το Minecraft. Είναι ξεχωριστό έργο με δικούς του όρους. Ορισμένοι διακομιστές δεν επιτρέπουν mod προγράμματος-πελάτη.";
+"MarkClient is off: this build launches without it." = "Το MarkClient είναι ανενεργό: αυτό το build ξεκινά χωρίς αυτό.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "Το MarkClient ανοίγει όταν πατάτε «Παίξε». Συνδεθείτε εκεί και πατήστε το κουμπί «Launch» για να ξεκινήσει το Minecraft. Απαιτείται MarkClient Plus.";
+"MarkClient’s website" = "Ιστότοπος του MarkClient";
 "Marketplace" = "Αγορά";
 "Mash-Up Packs" = "Πακέτα Mash-Up";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "Προσαρμόστε την παρουσίαση στο ρυθμό ανανέωσης της οθόνης σας. Η επιλογή «Off» εκτελεί το Minecraft για iOS χωρίς περιορισμό στα καρέ ή στο ανώτατο όριο καρέ: χαμηλότερη καθυστέρηση, με μεγαλύτερη κατανάλωση ενέργειας και θερμότητα, καθώς και πιθανό φαινόμενο «tearing».";
@@ -1852,6 +1855,7 @@
 "Some Minecraft builds stop at launch because they ask for a newer Gaming Services than Blockintosh provides. With this on, Blockintosh starts that build once more, telling it the newer version is there." = "Ορισμένες εκδόσεις του Minecraft σταματούν κατά την εκκίνηση, επειδή απαιτούν νεότερη έκδοση των Gaming Services από αυτή που παρέχει το Blockintosh. Όταν αυτή η επιλογή είναι ενεργοποιημένη, το Blockintosh ξεκινά ξανά την εκδοχή αυτή, υποδεικνύοντάς της ότι η νεότερη έκδοση είναι διαθέσιμη.";
 "Some client DLLs draw their menu through DirectX 11 and don’t show on DirectX 12. This setting starts Minecraft with DirectX 11 while DLLs load. Ray tracing, DLSS, MetalFX and shader packs stay off while it’s on." = "Ορισμένα DLL πελατών σχεδιάζουν το μενού τους μέσω του DirectX 11 και δεν εμφανίζονται στο DirectX 12. Αυτή η ρύθμιση εκκινεί το Minecraft με το DirectX 11 κατά τη διάρκεια της φόρτωσης των DLL. Οι λειτουργίες ray tracing, DLSS, MetalFX και τα πακέτα shader παραμένουν απενεργοποιημένα όσο είναι ενεργοποιημένη αυτή η ρύθμιση.";
 "Some of this mod’s files are missing from its folder. Remove it and install it again." = "Ορισμένα αρχεία αυτού του mod λείπουν από το φάκελό του. Διαγράψτε το και εγκαταστήστε το ξανά.";
+"Some servers don’t allow client mods." = "Ορισμένοι διακομιστές δεν επιτρέπουν mod προγράμματος-πελάτη.";
 "Sort add-ons" = "Ταξινόμηση πρόσθετων";
 "Sort mods" = "Ταξινόμηση mods";
 "Source" = "Πηγή";

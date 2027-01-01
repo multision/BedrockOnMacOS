@@ -162,6 +162,27 @@ class XboxEventTicketTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'selected Xbox account'):
                 auth.event_tickets('default')
 
+    def test_event_tickets_remain_usable_inside_the_uploader_refresh_margin(self):
+        import time
+        from datetime import datetime, timezone
+
+        expiry = datetime.fromtimestamp(time.time() + 240, timezone.utc).isoformat()
+        payload = {'xbl_xuid': '123'}
+        for kind in ('device', 'user'):
+            payload.update({
+                f'event_{kind}_token': f'{kind}-ticket',
+                f'event_{kind}_uhs': f'{kind}-hash',
+                f'event_{kind}_xuid': '123',
+                f'event_{kind}_expiry': expiry,
+            })
+        with patch.object(accounts, 'metadata', return_value={'xuid': '123'}), \
+                patch.object(xbox, 'account_folder', return_value=Path('/selected-account')), \
+                patch.object(preauth, '_load_online_preauth', return_value=payload), \
+                patch.object(preauth, '_account_cache_epoch', return_value='legacy'):
+            tickets = auth.event_tickets('default')
+        self.assertEqual(tickets['device'][:2], ('device-hash', 'device-ticket'))
+        self.assertEqual(tickets['user'][:2], ('user-hash', 'user-ticket'))
+
 
 class TransactionTests(unittest.TestCase):
     def setUp(self):

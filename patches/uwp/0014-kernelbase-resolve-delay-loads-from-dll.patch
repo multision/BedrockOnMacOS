@@ -1,0 +1,138 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Blockintosh <noreply@blockintosh.invalid>
+Date: Fri, 1 Jan 2027 00:00:00 -0500
+Subject: [PATCH] kernelbase: resolve delay imports for a named DLL
+
+Implement the Windows 8+ ResolveDelayLoadsFromDll API for the parent
+module's delay-import descriptors, resolving each thunk through the
+loader and retaining the loaded module handle. Export it from kernelbase
+and forward the kernel32 entrypoint there, instead of aborting on Wine's
+unimplemented stub.
+---
+ dlls/kernel32/kernel32.spec    |  1 +
+ dlls/kernelbase/kernelbase.spec |  2 +-
+ dlls/kernelbase/loader.c       | 86 +++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 87 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/kernelbase/loader.c b/dlls/kernelbase/loader.c
+--- a/dlls/kernelbase/loader.c
++++ b/dlls/kernelbase/loader.c
+@@ -216,7 +216,93 @@ FARPROC WINAPI DECLSPEC_HOTPATCH DelayLoadFailureHook( LPCSTR name, LPCSTR function )
+     return NULL;
+ }
+ 
++static void *delay_load_pointer( HMODULE base, ULONG_PTR value, BOOL rva_based )
++{
++    return rva_based ? (char *)base + value : (void *)value;
++}
++
++static BOOL delay_load_dll_name_equal( const char *name, const char *target )
++{
++    while (*name && *target)
++    {
++        unsigned char a = *name++, b = *target++;
++
++        if (a >= 'A' && a <= 'Z') a += 'a' - 'A';
++        if (b >= 'A' && b <= 'Z') b += 'a' - 'A';
++        if (a != b) return FALSE;
++    }
++    return !*name && !*target;
++}
++
++/***********************************************************************
++ *      ResolveDelayLoadsFromDll   (kernelbase.@)
++ */
++NTSTATUS WINAPI ResolveDelayLoadsFromDll( PVOID parent_base, LPCSTR target_dll_name, ULONG flags )
++{
++    PIMAGE_DELAYLOAD_DESCRIPTOR descriptor;
++    ULONG directory_size, remaining;
++    BOOL found = FALSE;
++
++    if (!parent_base || !target_dll_name || flags) return STATUS_INVALID_PARAMETER;
++    if (!(descriptor = RtlImageDirectoryEntryToData( parent_base, TRUE, IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT,
++                                                     &directory_size ))) return STATUS_SUCCESS;
++
++    for (remaining = directory_size; remaining >= sizeof(*descriptor); remaining -= sizeof(*descriptor), descriptor++)
++    {
++        BOOL rva_based;
++        LPCSTR dll_name;
++        HMODULE *module_handle, module;
++        PIMAGE_THUNK_DATA iat, name_table;
++        NTSTATUS status;
++
++        if (!descriptor->DllNameRVA)
++            return found ? STATUS_SUCCESS : STATUS_DLL_NOT_FOUND;
++
++        rva_based = descriptor->Attributes.RvaBased;
++        dll_name = delay_load_pointer( parent_base, descriptor->DllNameRVA, rva_based );
++        if (!delay_load_dll_name_equal( dll_name, target_dll_name )) continue;
++        found = TRUE;
++
++        if (!descriptor->ModuleHandleRVA || !descriptor->ImportAddressTableRVA || !descriptor->ImportNameTableRVA)
++            return STATUS_INVALID_IMAGE_FORMAT;
++
++        module_handle = delay_load_pointer( parent_base, descriptor->ModuleHandleRVA, rva_based );
++        if (!(module = *module_handle))
++        {
++            UNICODE_STRING module_name;
++
++            if (!RtlCreateUnicodeStringFromAsciiz( &module_name, dll_name )) return STATUS_NO_MEMORY;
++            status = LdrLoadDll( NULL, NULL, &module_name, &module );
++            RtlFreeUnicodeString( &module_name );
++            if (status) return status;
++            *module_handle = module;
++        }
++
++        iat = delay_load_pointer( parent_base, descriptor->ImportAddressTableRVA, rva_based );
++        name_table = delay_load_pointer( parent_base, descriptor->ImportNameTableRVA, rva_based );
++        for (; name_table->u1.AddressOfData; iat++, name_table++)
++        {
++            FARPROC proc;
++
++            if (IMAGE_SNAP_BY_ORDINAL( name_table->u1.Ordinal ))
++                status = LdrGetProcedureAddress( module, NULL, IMAGE_ORDINAL( name_table->u1.Ordinal ), (void **)&proc );
++            else
++            {
++                PIMAGE_IMPORT_BY_NAME import = delay_load_pointer( parent_base, name_table->u1.AddressOfData, rva_based );
++                ANSI_STRING function_name;
++
++                RtlInitAnsiString( &function_name, (PCSZ)import->Name );
++                status = LdrGetProcedureAddress( module, &function_name, 0, (void **)&proc );
++            }
++            if (status) return status;
++            iat->u1.Function = (ULONG_PTR)proc;
++        }
++    }
++
++    return STATUS_INVALID_IMAGE_FORMAT;
++}
++
+ 
+ /****************************************************************************
+  *	DisableThreadLibraryCalls   (kernelbase.@)
+  */
+diff --git a/dlls/kernelbase/kernelbase.spec b/dlls/kernelbase/kernelbase.spec
+--- a/dlls/kernelbase/kernelbase.spec
++++ b/dlls/kernelbase/kernelbase.spec
+@@ -1406,7 +1406,7 @@
+ @ stdcall ResetWriteWatch(ptr long)
+ @ stdcall ResizePseudoConsole(ptr long)
+ @ stdcall -import ResolveDelayLoadedAPI(ptr ptr ptr ptr ptr long) LdrResolveDelayLoadedAPI
+-# @ stub ResolveDelayLoadsFromDll
++@ stdcall ResolveDelayLoadsFromDll(ptr str long)
+ @ stdcall ResolveLocaleName(wstr ptr long)
+ @ stdcall RestoreLastError(long) ntdll.RtlRestoreLastWin32Error
+ @ stdcall ResumeThread(long)
+diff --git a/dlls/kernel32/kernel32.spec b/dlls/kernel32/kernel32.spec
+--- a/dlls/kernel32/kernel32.spec
++++ b/dlls/kernel32/kernel32.spec
+@@ -1342,6 +1342,7 @@
+ @ stdcall -import ResetWriteWatch(ptr long)
+ @ stdcall -import ResizePseudoConsole(ptr long)
+ @ stdcall ResolveDelayLoadedAPI(ptr ptr ptr ptr ptr long) NTDLL.LdrResolveDelayLoadedAPI
++@ stdcall ResolveDelayLoadsFromDll(ptr str long) kernelbase.ResolveDelayLoadsFromDll
+ @ stdcall -import ResolveLocaleName(wstr ptr long)
+ @ stdcall RestoreLastError(long) NTDLL.RtlRestoreLastWin32Error
+ @ stdcall -import ResumeThread(long)
+-- 
+2.45.2

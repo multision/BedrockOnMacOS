@@ -1,13 +1,4 @@
 /* th — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
-"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh เพิ่มบิลด์นี้ลงใน MarkClient ให้คุณ จึงไม่ต้องใช้ “Import” ของโปรแกรม การฉีด DLL จะปิดอยู่ขณะที่ MarkClient เปิดใช้งาน";
-"Some servers don’t allow client mods." = "เซิร์ฟเวอร์บางตัวไม่อนุญาตให้ผู้ใช้ทำการแก้ไขโมดสำหรับลูกค้า";
-"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "การติดตั้งจะดาวน์โหลด Microsoft WebView2 ด้วย (ประมาณ 280 MB) และต้องมีพื้นที่ว่างประมาณ 1.5 GB";
-"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial หรือ MarkClient";
-"MarkClient" = "MarkClient";
-"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient เป็นไคลเอนต์ Minecraft แบบเสียเงินที่มีตัวเปิดเกมของตัวเอง ดาวน์โหลดจาก markclient.com และติดตั้งในโปรไฟล์นี้ ตัวเปิดเกมจะจัดการการลงชื่อเข้าใช้ ตรวจสอบ MarkClient Plus และเริ่ม Minecraft เป็นโครงการแยกต่างหากที่มีข้อกำหนดของตัวเอง เซิร์ฟเวอร์บางตัวไม่อนุญาตให้ผู้ใช้ทำการแก้ไขโมดสำหรับลูกค้า";
-"MarkClient is off: this build launches without it." = "MarkClient ปิดใช้งาน: การอัปเดตนี้จะเปิดใช้งานโดยไม่มีมัน";
-"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient จะเปิดขึ้นเมื่อคุณกด “เล่น” ลงชื่อเข้าใช้ที่นั่น แล้วกดปุ่ม “Launch” เพื่อเริ่ม Minecraft ต้องมี MarkClient Plus";
-"MarkClient’s website" = "เว็บไซต์ของ MarkClient";
 "\n\nSee Activity for details." = "\n\nดูกิจกรรมสำหรับรายละเอียดเพิ่มเติม";
 "\n\nUsed by: " = "\n\nใช้โดย: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nโลกของคุณ เพิ่มเติม สกิน และการลงชื่อเข้าใช้ของคุณจะถูกเก็บรักษาไว้";
@@ -385,6 +376,7 @@
 "Apple’s Game Porting Toolkit 4 for Apple silicon, with DirectX 12 and 11, ray tracing and DLSS. It keeps the same settings as GPTK 4 on Rosetta. Experimental: try Mullion if Minecraft won’t start." = "เกม แอปเปิล ของ เกม พอร์ท เกต 4 สําหรับ แอปเปิล ซิลิคอน โดย มี เครื่อง กํากับ X 12 และ 11 ตามรอยรังสี และ DLS. มันเก็บการตั้งค่าเช่น GPK 4 บน Rosetta การ ทดสอบ: ลอง ใช้ วิธี การ พึมพํา ถ้า ไม่ เริ่ม ใช้.";
 "Apple’s Game Porting Toolkit 4, with ray tracing and DLSS; needs macOS 27. New profiles start on it there." = "Apple’s Game Porting Toolkit 4 พร้อมการระบายแสงและ DLSS; ต้องการ macOS 27 โปรไฟล์ใหม่จะเริ่มทำงานบนนั้น";
 "Applies to" = "ร้องขอ";
+"Applies to every Windows game version launched by Blockintosh. Java Edition and Minecraft for iOS use different controller systems; other controllers’ vibration is controlled by each game." = "ใช้ได้กับทุกเวอร์ชันของเกม Windows ที่เปิดตัวโดย Blockintosh เวอร์ชัน Java และ Minecraft สำหรับ iOS ใช้ระบบคอนโทรลเลอร์ที่แตกต่างกัน; การสั่นของคอนโทรลเลอร์อื่น ๆ ถูกควบคุมโดยแต่ละเกม.";
 "Apply frame pacing" = "ปรับตั้งเฟรมภาพ";
 "Applying" = "กําลังปรับใช้";
 "Approve in the administrator dialog" = "การยอมรับในกล่องโต้ตอบผู้ดูแลระบบ";
@@ -452,6 +444,7 @@
 "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta" = "Blogintosh ไวน์ 9.0. สืบค้นเมื่อ 12-0-Rc1 สืบค้นเมื่อ 27 ธันวาคม พ.ศ.";
 "Blockintosh Wine Intel 7.0" = "บล็อกอินทอชไวน์อินเทล 7.0";
 "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64" = "Blogintosh Wine Intel 7.0. สืบค้นเมื่อ 11 December 11-20 สืบค้นเมื่อ 27 พฤษภาคม พ.ศ.";
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh เพิ่มบิลด์นี้ลงใน MarkClient ให้คุณ จึงไม่ต้องใช้ “Import” ของโปรแกรม การฉีด DLL จะปิดอยู่ขณะที่ MarkClient เปิดใช้งาน";
 "Blockintosh can show your wallpaper, including live wallpaper apps, behind its blurred background instead of its default artwork. macOS requires Screen Recording access for this. Only the wallpaper is captured, with no app windows, desktop icons or cursor. Snapshots stay in memory on your Mac. You can change this in Settings." = "บล็อกอินทอชสามารถแสดงวอลเปเปอร์ของคุณได้ รวมถึงโปรแกรมวอลเปเปอร์ที่มีชีวิต อยู่เบื้องหลังพื้นหลังที่ไม่ชัดเจนของมัน MacOS ต้องการการบันทึกหน้าจอสําหรับสิ่งนี้ ปูมบันทึกของเฟรมเกอร์เท่านั้น ซึ่งไม่มีหน้าต่างของโปรแกรม, ไอคอนของพื้นที่ทํางาน หรือเคอร์เซอร์ การบันทึกความทรงจําเกี่ยวกับแมคของคุณ คุณสามารถเปลี่ยนมันได้ในการตั้งค่า";
 "Blockintosh couldn’t finish that" = "บล็อกอินทอชทําไม่เสร็จ";
 "Blockintosh downloads Steam for Windows from Valve and installs it in its own data folder. " = "Blockintosh ดาวน์โหลด Steam สำหรับ Windows จาก Valve และติดตั้งในโฟลเดอร์ข้อมูลของตัวเอง. ";
@@ -513,6 +506,7 @@
 "CONNECTED" = "เชื่อมโยง";
 "CONTINUE" = "Continue";
 "CONTINUE TO " = "ดำเนินการต่อไป ";
+"CONTROLLERS" = "ตัวควบคุม";
 "COPY LOG" = "ตํารวจ";
 "COULDN’T CHECK ENHANCEMENTS" = "ไม่ อาจ มอง ข้าม ความ ยาก ลําบาก";
 "CREATE" = "สร้าง";
@@ -632,6 +626,7 @@
 "Contacting Microsoft for Xbox sign-in…" = "กําลังเชื่อมต่อไมโครซอฟท์สําหรับ Signbox ใน...";
 "Content type" = "ประเภทเนื้อหา";
 "Content-Security-Policy" = "การตรวจสอบเนื้อหา";
+"Controller vibration" = "การสั่นสะเทือนของตัวควบคุม";
 "Converting to a Mac app, once per version" = "แปลงเป็นโปรแกรม Mac หนึ่งรุ่น";
 "Copied into profiles at launch. Click to stop." = "พบรายละเอียดตอนเปิดตัว คลิกเพื่อหยุด";
 "Copies the treatment cache workaround made. Minecraft downloads these caches again." = "ทําสําเนาระบบแคชรักษา เหมืองดาวน์โหลดแคชเหล่านี้อีกครั้ง";
@@ -781,6 +776,7 @@
 "Enable experimental DLSS via MetalFX for GPTK on the next launch." = "เปิดใช้งานการทดลอง DLSS ผ่าน MayFX สําหรับ GPTK ในการเปิดตัวครั้งต่อไป";
 "Enable experimental DLSS via MetalFX for Mullion on the next launch." = "เปิดการทดลอง DLSS ผ่าน MagineFX สําหรับ mullion ในการเปิดตัวครั้งต่อไป";
 "Enable experimental RTX for Mullion on the next launch." = "เปิดการทดลอง RTX สําหรับ mullion ในการเปิดตัวครั้งต่อไป";
+"Enables SDL’s extended Bluetooth reports for DualShock 4 and DualSense vibration. Applies on the next launch. These reports can affect non-SDL DirectInput apps until you power-cycle the controller." = "เปิดใช้งานรายงานบลูทูธแบบขยายของ SDL สำหรับ DualShock 4 และการสั่นสะเทือน DualSense จะใช้งานได้ในการเปิดตัวครั้งต่อไป รายงานเหล่านี้อาจส่งผลกระทบต่อแอปที่ไม่รองรับ SDL DirectInput จนกว่าคุณจะรีสตาร์ทคอนโทรลเลอร์";
 "Enabling" = "กําลังเปิดใช้งาน";
 "Endorsements" = "ส่วนท้าย";
 "English" = "อังกฤษ";
@@ -1027,6 +1023,7 @@
 "Installing Rosetta…" = "ติดตั้งโรสต้า...";
 "Installing a " = "การติดตั้ง ";
 "Installing a Minecraft Dungeons II mod from Nexus Mods" = "การติดตั้งเหมืองแร่ ดันเจซองที่ 2 โมดจาก Naxus Mods";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "การติดตั้งจะดาวน์โหลด Microsoft WebView2 ด้วย (ประมาณ 280 MB) และต้องมีพื้นที่ว่างประมาณ 1.5 GB";
 "Installing ipsw from blacktop/tap" = "กําลังติดตั้ง ppsw จาก Blacktop/tap";
 "Installing mod" = "กําลังติดตั้ง mod";
 "Installing the latest Minecraft" = "การ ติด ตั้ง เหมือง ล่า สุด";
@@ -1128,6 +1125,7 @@
 "LeviLamina" = "ลีไว ลา มี นา";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "Levilamina ถูกปิด : อาคารนี้เปิดตัวโดยไม่ต้องมันหรือ mod ใด ๆ โมดของคุณยังคงติดตั้ง";
 "LeviLamina version" = "Levilamina รุ่น";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial หรือ MarkClient";
 "Library/Application Support" = "รองรับไลบรารี/ โปรแกรมName";
 "Licensed main image staged on verified RAM disk" = "ทําการสร้างอิมเมจหลักบนแผ่น RAM";
 "Licensed main image staged on verified RAM disk." = "ทําการสร้างรูปภาพหลักบนแผ่น RAM";
@@ -1203,6 +1201,11 @@
 "Maps" = "แผนที่";
 "Mark all read" = "ทําเครื่องหมายอ่านทั้งหมด";
 "Mark read" = "อ่านจดหมายร่าง";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient เป็นไคลเอนต์ Minecraft แบบเสียเงินที่มีตัวเปิดเกมของตัวเอง ดาวน์โหลดจาก markclient.com และติดตั้งในโปรไฟล์นี้ ตัวเปิดเกมจะจัดการการลงชื่อเข้าใช้ ตรวจสอบ MarkClient Plus และเริ่ม Minecraft เป็นโครงการแยกต่างหากที่มีข้อกำหนดของตัวเอง เซิร์ฟเวอร์บางตัวไม่อนุญาตให้ผู้ใช้ทำการแก้ไขโมดสำหรับลูกค้า";
+"MarkClient is off: this build launches without it." = "MarkClient ปิดใช้งาน: การอัปเดตนี้จะเปิดใช้งานโดยไม่มีมัน";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient จะเปิดขึ้นเมื่อคุณกด “เล่น” ลงชื่อเข้าใช้ที่นั่น แล้วกดปุ่ม “Launch” เพื่อเริ่ม Minecraft ต้องมี MarkClient Plus";
+"MarkClient’s website" = "เว็บไซต์ของ MarkClient";
 "Marketplace" = "ตลาด";
 "Mash-Up Packs" = "แพ็คมัสช์อัพ";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "ให้ ตรง กับ การ ฉาย ของ คุณ. การ ออก แบบ แบบ กับ ระเบิด สําหรับ โครง สร้าง ไอ โอเอส ที่ ไม่ มี ขอบ เขต จํากัด หรือ จํากัด ขอบ เขต ของ โครง สร้าง: ความ เร็ว ต่ํา มี พลัง และ ความ ร้อน มาก ขึ้น และ อาจ ทํา ให้ ขาด ได้.";
@@ -1852,6 +1855,7 @@
 "Some Minecraft builds stop at launch because they ask for a newer Gaming Services than Blockintosh provides. With this on, Blockintosh starts that build once more, telling it the newer version is there." = "การ ทํา เหมือง บาง อย่าง ทํา ให้ เกิด การ เปิดตัว เพราะ พวก เขา ขอ บริการ ที่ ใหม่ กว่า การ ให้ บล็อก อิน ทอช. ด้วยสิ่งนี้ บล็อกอินทอชก็เริ่มสร้างอีกครั้ง บอกว่ามันใหม่กว่าจะมี";
 "Some client DLLs draw their menu through DirectX 11 and don’t show on DirectX 12. This setting starts Minecraft with DirectX 11 while DLLs load. Ray tracing, DLSS, MetalFX and shader packs stay off while it’s on." = "ลูก ค้า บาง คน DLLS วาดเมนู ผ่าน โดยตรง X 11 และ ไม่ แสดง บน กํากับ X 12. การตั้งค่านี้เริ่มต้นเหมืองแร่ด้วย โดยตรง 11 ในขณะที่ DLLLSโหลด เรย์ ตามรอย DLS, ไมโครซอฟต์เอกซ์ และชุดกันแดดไว้ ในขณะที่มันเปิดอยู่";
 "Some of this mod’s files are missing from its folder. Remove it and install it again." = "แฟ้ม ของ ม็อด เหล่า นี้ บาง แฟ้ม ไม่ มี อยู่ ใน แฟ้ม. เอาออกแล้วติดตั้งใหม่";
+"Some servers don’t allow client mods." = "เซิร์ฟเวอร์บางตัวไม่อนุญาตให้ผู้ใช้ทำการแก้ไขโมดสำหรับลูกค้า";
 "Sort add-ons" = "เรียงลําดับตัวเพิ่ม";
 "Sort mods" = "เรียงลําดับแฟ้ม";
 "Source" = "แหล่ง";

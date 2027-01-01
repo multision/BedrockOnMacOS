@@ -346,12 +346,23 @@ class Uploader:
                 return False
             if status != 200:
                 return False
-            accepted, refused = len(lines), 0
             try:
                 value = json.loads(answer)
-                accepted, refused = int(value.get('acc', accepted)), int(value.get('rej', 0))
+                if not isinstance(value, dict):
+                    return False
+                accepted, refused = value.get('acc'), value.get('rej', 0)
+                if (isinstance(accepted, bool) or not isinstance(accepted, (int, str))
+                        or isinstance(refused, bool) or not isinstance(refused, (int, str))):
+                    return False
+                if isinstance(accepted, str) and not re.fullmatch(r'[0-9]+', accepted):
+                    return False
+                if isinstance(refused, str) and not re.fullmatch(r'[0-9]+', refused):
+                    return False
+                accepted, refused = int(accepted), int(refused)
+                if accepted + refused != len(lines):
+                    return False
             except (ValueError, TypeError, AttributeError):
-                pass
+                return False
             self.state.update(offset=end, seq=sequence, sent=self.state.get('sent', 0) + accepted,
                               refused=self.state.get('refused', 0) + refused,
                               awarded=self.state.get('awarded', 0) + awarded)

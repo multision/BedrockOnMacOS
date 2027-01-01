@@ -1,13 +1,4 @@
 /* ko — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
-"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh가 이 빌드를 MarkClient에 추가해 주므로 MarkClient의 ‘Import’는 필요하지 않습니다. MarkClient가 켜져 있는 동안 DLL 주입은 꺼져 있습니다.";
-"Some servers don’t allow client mods." = "일부 서버는 클라이언트 모드를 허용하지 않습니다.";
-"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "설치 시 Microsoft WebView2(약 280MB)도 다운로드되며 약 1.5GB의 여유 공간이 필요합니다.";
-"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial 또는 MarkClient";
-"MarkClient" = "MarkClient";
-"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient는 자체 런처가 있는 유료 Minecraft 클라이언트로, markclient.com에서 다운로드되어 이 프로필에 설치됩니다. 런처가 로그인을 처리하고 MarkClient Plus를 확인한 뒤 Minecraft를 시작합니다. 자체 약관이 있는 별도의 프로젝트입니다. 일부 서버는 클라이언트 모드를 허용하지 않습니다.";
-"MarkClient is off: this build launches without it." = "MarkClient가 꺼져 있습니다. 이 빌드는 MarkClient 없이 실행됩니다.";
-"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "‘플레이’를 누르면 MarkClient가 열립니다. 거기서 로그인한 다음 ‘Launch’ 버튼을 눌러 Minecraft를 시작하세요. MarkClient Plus가 필요합니다.";
-"MarkClient’s website" = "MarkClient 웹사이트";
 "\n\nSee Activity for details." = "\n\n자세한 내용은 활동을 참조하십시오.";
 "\n\nUsed by: " = "\n\n사용자: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\n당신의 세계, 추가 기능, 스킨 및 로그인 정보가 유지됩니다.";
@@ -385,6 +376,7 @@
 "Apple’s Game Porting Toolkit 4 for Apple silicon, with DirectX 12 and 11, ray tracing and DLSS. It keeps the same settings as GPTK 4 on Rosetta. Experimental: try Mullion if Minecraft won’t start." = "Apple 실리콘용 Apple Game Porting Toolkit 4로, DirectX 12 및 11, 레이 트레이싱, DLSS를 지원합니다. 로제타(Rosetta) 환경의 GPTK 4와 동일한 설정을 유지합니다. 실험적 기능: 마인크래프트가 실행되지 않으면 Mullion을 사용해 보세요.";
 "Apple’s Game Porting Toolkit 4, with ray tracing and DLSS; needs macOS 27. New profiles start on it there." = "Apple의 게임 포팅 툴킷 4, 레이 트레이싱 및 DLSS 포함; macOS 27이 필요합니다. 새로운 프로필이 거기서 시작됩니다.";
 "Applies to" = "적용 대상";
+"Applies to every Windows game version launched by Blockintosh. Java Edition and Minecraft for iOS use different controller systems; other controllers’ vibration is controlled by each game." = "Blockintosh가 출시한 모든 Windows 게임 버전에 적용됩니다. Java 에디션과 iOS용 Minecraft는 서로 다른 컨트롤러 시스템을 사용합니다; 다른 컨트롤러의 진동은 각 게임에 의해 제어됩니다.";
 "Apply frame pacing" = "프레임 페이싱 적용";
 "Applying" = "신청하기";
 "Approve in the administrator dialog" = "관리자 대화 상자에서 승인하기";
@@ -452,6 +444,7 @@
 "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta" = "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta";
 "Blockintosh Wine Intel 7.0" = "Blockintosh Wine Intel 7.0";
 "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64" = "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64";
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh가 이 빌드를 MarkClient에 추가해 주므로 MarkClient의 ‘Import’는 필요하지 않습니다. MarkClient가 켜져 있는 동안 DLL 주입은 꺼져 있습니다.";
 "Blockintosh can show your wallpaper, including live wallpaper apps, behind its blurred background instead of its default artwork. macOS requires Screen Recording access for this. Only the wallpaper is captured, with no app windows, desktop icons or cursor. Snapshots stay in memory on your Mac. You can change this in Settings." = "Blockintosh는 기본 배경 화면 대신 흐릿한 배경 뒤에 라이브 배경 화면 앱을 포함한 배경 화면을 표시할 수 있습니다. 이 기능을 사용하려면 macOS에서 ‘화면 녹화’ 권한이 필요합니다. 앱 창, 바탕 화면 아이콘, 커서는 제외하고 배경 화면만 캡처됩니다. 캡처된 화면은 Mac의 메모리에 저장됩니다. 이 설정은 ‘설정’에서 변경할 수 있습니다.";
 "Blockintosh couldn’t finish that" = "블록인토시는 그걸 끝내지 못했어";
 "Blockintosh downloads Steam for Windows from Valve and installs it in its own data folder. " = "Blockintosh는 Valve에서 Steam을 Windows용으로 다운로드하고 자체 데이터 폴더에 설치합니다. ";
@@ -513,6 +506,7 @@
 "CONNECTED" = "연결됨";
 "CONTINUE" = "계속";
 "CONTINUE TO " = "계속하다 ";
+"CONTROLLERS" = "컨트롤러";
 "COPY LOG" = "복사 로그";
 "COULDN’T CHECK ENHANCEMENTS" = "개선 사항을 확인할 수 없었습니다";
 "CREATE" = "만들기";
@@ -632,6 +626,7 @@
 "Contacting Microsoft for Xbox sign-in…" = "Xbox 로그인 관련 문의: Microsoft에 문의하기…";
 "Content type" = "콘텐츠 유형";
 "Content-Security-Policy" = "콘텐츠 보안 정책";
+"Controller vibration" = "컨트롤러 진동";
 "Converting to a Mac app, once per version" = "Mac 앱으로 변환: 버전당 한 번";
 "Copied into profiles at launch. Click to stop." = "시작 시 프로필에 복사됩니다. 중지하려면 클릭하세요.";
 "Copies the treatment cache workaround made. Minecraft downloads these caches again." = "생성된 처리 캐시 우회 방법을 복사합니다. 마인크래프트는 이 캐시들을 다시 다운로드합니다.";
@@ -781,6 +776,7 @@
 "Enable experimental DLSS via MetalFX for GPTK on the next launch." = "다음 출시 시 GPTK용 MetalFX를 통해 실험적 DLSS 기능을 활성화합니다.";
 "Enable experimental DLSS via MetalFX for Mullion on the next launch." = "다음 출시 시, Mullion용 MetalFX를 통해 실험적 DLSS 기능을 활성화합니다.";
 "Enable experimental RTX for Mullion on the next launch." = "다음 실행 시 Mullion에 대한 실험용 RTX 기능을 활성화하세요.";
+"Enables SDL’s extended Bluetooth reports for DualShock 4 and DualSense vibration. Applies on the next launch. These reports can affect non-SDL DirectInput apps until you power-cycle the controller." = "DualShock 4 및 DualSense 진동에 대한 SDL의 확장된 Bluetooth 보고서를 활성화합니다. 다음 출시 시 적용됩니다. 이러한 보고서는 컨트롤러를 재시동할 때까지 SDL DirectInput 앱이 아닌 앱에 영향을 미칠 수 있습니다.";
 "Enabling" = "활성화";
 "Endorsements" = "추천사";
 "English" = "영어";
@@ -1027,6 +1023,7 @@
 "Installing Rosetta…" = "로제타 설치 중…";
 "Installing a " = "설치하는 ";
 "Installing a Minecraft Dungeons II mod from Nexus Mods" = "Nexus Mods에서 마인크래프트 던전즈 II 모드 설치하기";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "설치 시 Microsoft WebView2(약 280MB)도 다운로드되며 약 1.5GB의 여유 공간이 필요합니다.";
 "Installing ipsw from blacktop/tap" = "blacktop/tap에서 ipsw 설치하기";
 "Installing mod" = "모드 설치하기";
 "Installing the latest Minecraft" = "최신 버전의 마인크래프트 설치하기";
@@ -1128,6 +1125,7 @@
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina가 비활성화되었습니다: 이 빌드는 LeviLamina나 다른 모드 없이 실행됩니다. 설치된 모드는 그대로 유지됩니다.";
 "LeviLamina version" = "LeviLamina 버전";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial 또는 MarkClient";
 "Library/Application Support" = "라이브러리/애플리케이션 지원";
 "Licensed main image staged on verified RAM disk" = "검증된 RAM 디스크에 로드된 라이선스 적용 메인 이미지";
 "Licensed main image staged on verified RAM disk." = "인증된 RAM 디스크에 배치된 라이선스 적용 메인 이미지.";
@@ -1203,6 +1201,11 @@
 "Maps" = "지도";
 "Mark all read" = "모두 읽음으로 표시";
 "Mark read" = "마크가 읽었다";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient는 자체 런처가 있는 유료 Minecraft 클라이언트로, markclient.com에서 다운로드되어 이 프로필에 설치됩니다. 런처가 로그인을 처리하고 MarkClient Plus를 확인한 뒤 Minecraft를 시작합니다. 자체 약관이 있는 별도의 프로젝트입니다. 일부 서버는 클라이언트 모드를 허용하지 않습니다.";
+"MarkClient is off: this build launches without it." = "MarkClient가 꺼져 있습니다. 이 빌드는 MarkClient 없이 실행됩니다.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "‘플레이’를 누르면 MarkClient가 열립니다. 거기서 로그인한 다음 ‘Launch’ 버튼을 눌러 Minecraft를 시작하세요. MarkClient Plus가 필요합니다.";
+"MarkClient’s website" = "MarkClient 웹사이트";
 "Marketplace" = "판매 시장";
 "Mash-Up Packs" = "믹스업 팩";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "디스플레이의 재생 빈도에 맞춰 설정하세요. ‘Off’로 설정하면 iOS용 마인크래프트가 프레임 제한 없이 또는 프레임 제한 내에서 실행됩니다. 이 경우 지연 시간은 줄어들지만, 전력 소모와 발열이 증가하며 화면 찢어짐 현상이 발생할 수 있습니다.";
@@ -1852,6 +1855,7 @@
 "Some Minecraft builds stop at launch because they ask for a newer Gaming Services than Blockintosh provides. With this on, Blockintosh starts that build once more, telling it the newer version is there." = "일부 마인크래프트 빌드는 Blockintosh가 제공하는 것보다 더 최신 버전의 게이밍 서비스를 요구하기 때문에 실행 시 중단되기도 합니다. 이 기능을 켜두면 Blockintosh는 더 최신 버전이 준비되어 있음을 빌드에 알리며 해당 빌드를 다시 시작합니다.";
 "Some client DLLs draw their menu through DirectX 11 and don’t show on DirectX 12. This setting starts Minecraft with DirectX 11 while DLLs load. Ray tracing, DLSS, MetalFX and shader packs stay off while it’s on." = "일부 클라이언트 DLL은 DirectX 11을 통해 메뉴를 렌더링하기 때문에 DirectX 12에서는 메뉴가 표시되지 않습니다. 이 설정을 활성화하면 DLL이 로드되는 동안 마인크래프트가 DirectX 11로 실행됩니다. 이 설정이 활성화된 동안 레이 트레이싱, DLSS, MetalFX 및 셰이더 팩은 비활성화된 상태로 유지됩니다.";
 "Some of this mod’s files are missing from its folder. Remove it and install it again." = "이 모드의 폴더에서 일부 파일이 누락되었습니다. 모드를 삭제한 후 다시 설치하십시오.";
+"Some servers don’t allow client mods." = "일부 서버는 클라이언트 모드를 허용하지 않습니다.";
 "Sort add-ons" = "추가 기능 정렬";
 "Sort mods" = "모드 정렬";
 "Source" = "출처";

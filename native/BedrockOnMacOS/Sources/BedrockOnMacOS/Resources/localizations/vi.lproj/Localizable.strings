@@ -1,13 +1,4 @@
 /* vi — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
-"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh tự thêm bản dựng này vào MarkClient, nên bạn không cần dùng “Import” của nó. Tính năng chèn DLL sẽ tắt khi MarkClient đang bật.";
-"Some servers don’t allow client mods." = "Một số máy chủ không cho phép người dùng chỉnh sửa máy chủ.";
-"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Quá trình cài đặt cũng tải Microsoft WebView2 (khoảng 280 MB) và cần khoảng 1,5 GB dung lượng trống.";
-"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial hoặc MarkClient";
-"MarkClient" = "MarkClient";
-"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient là một ứng dụng khách Minecraft trả phí có trình khởi chạy riêng, được tải từ markclient.com và cài vào hồ sơ này. Trình khởi chạy của nó xử lý việc đăng nhập, kiểm tra MarkClient Plus và khởi động Minecraft. Đây là một dự án riêng với các điều khoản riêng. Một số máy chủ không cho phép người dùng chỉnh sửa máy chủ.";
-"MarkClient is off: this build launches without it." = "MarkClient đã tắt: bản dựng này khởi chạy mà không có nó.";
-"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient mở ra khi bạn nhấn “Chơi”. Đăng nhập tại đó, rồi nhấn nút “Launch” để khởi động Minecraft. Cần có MarkClient Plus.";
-"MarkClient’s website" = "Trang web của MarkClient";
 "\n\nSee Activity for details." = "\n\nXem Hoạt động để biết chi tiết.";
 "\n\nUsed by: " = "\n\nĐược sử dụng bởi: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nThế giới, các tiện ích bổ sung, lớp da và đăng nhập của bạn được giữ lại.";
@@ -385,6 +376,7 @@
 "Apple’s Game Porting Toolkit 4 for Apple silicon, with DirectX 12 and 11, ray tracing and DLSS. It keeps the same settings as GPTK 4 on Rosetta. Experimental: try Mullion if Minecraft won’t start." = "Bộ công cụ cổng của Apple 4 cho Apple silicon, với DirectX 12 và 11, theo dõi tia và hệ thống DSS. Nó giữ thiết lập tương tự như GPTK 4 trên Rosetta. Thí nghiệm: Hãy thử Mulion nếu Minecraft không bắt đầu.";
 "Apple’s Game Porting Toolkit 4, with ray tracing and DLSS; needs macOS 27. New profiles start on it there." = "Công cụ Porting Game của Apple 4, với tính năng ray tracing và DLSS; cần macOS 27. Các hồ sơ mới sẽ bắt đầu hoạt động trên đó.";
 "Applies to" = "Ứng dụng cho";
+"Applies to every Windows game version launched by Blockintosh. Java Edition and Minecraft for iOS use different controller systems; other controllers’ vibration is controlled by each game." = "Áp dụng cho mọi phiên bản trò chơi Windows được Blockintosh phát hành. Phiên bản Java và Minecraft cho iOS sử dụng các hệ thống điều khiển khác nhau; độ rung của các bộ điều khiển khác nhau được kiểm soát bởi từng trò chơi.";
 "Apply frame pacing" = "Áp dụng tốc độ khung";
 "Applying" = "Đang áp dụng";
 "Approve in the administrator dialog" = "Chấp nhận trong hộp thoại quản trị";
@@ -452,6 +444,7 @@
 "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta" = "Vô tuyến rượu mạnh 9.0 · Wine 12. 0-c1 . Rosetta";
 "Blockintosh Wine Intel 7.0" = "Chặn thông tin tình báo rượu vang 7.0";
 "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64" = "Chặn thông tin về rượu vang 7.0 · Wine 11.20 · x86 64";
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh tự thêm bản dựng này vào MarkClient, nên bạn không cần dùng “Import” của nó. Tính năng chèn DLL sẽ tắt khi MarkClient đang bật.";
 "Blockintosh can show your wallpaper, including live wallpaper apps, behind its blurred background instead of its default artwork. macOS requires Screen Recording access for this. Only the wallpaper is captured, with no app windows, desktop icons or cursor. Snapshots stay in memory on your Mac. You can change this in Settings." = "Blocktosh có thể hiển thị giấy dán tường của bạn, bao gồm các ứng dụng giấy dán tường trực tiếp, đằng sau nền mờ thay vì tác phẩm nghệ thuật mặc định của nó. MacOS yêu cầu thu hình màn hình cho việc này. Chỉ có giấy dán tường được chụp, không có cửa sổ ứng dụng, biểu tượng màn hình hay con chạy. Hình ảnh lưu trong trí nhớ của Mac. Bạn có thể thay đổi điều này trong Thiết lập.";
 "Blockintosh couldn’t finish that" = "Blocktosh không thể hoàn tất điều đó";
 "Blockintosh downloads Steam for Windows from Valve and installs it in its own data folder. " = "Blockintosh tải xuống Steam cho Windows từ Valve và cài đặt nó vào thư mục dữ liệu riêng của nó. ";
@@ -513,6 +506,7 @@
 "CONNECTED" = "ĐÃ ĐÃ";
 "CONTINUE" = "Tạm dừng";
 "CONTINUE TO " = "TIẾP TỤC ";
+"CONTROLLERS" = "BỘ ĐIỀU KHIỂN";
 "COPY LOG" = "Cảnh sát Los Angeles";
 "COULDN’T CHECK ENHANCEMENTS" = "NHỮNG ĐIỀU CÂU HỎI";
 "CREATE" = "CREATE";
@@ -632,6 +626,7 @@
 "Contacting Microsoft for Xbox sign-in…" = "Liên lạc Microsoft để tìm dấu hiệu trong Xbox...";
 "Content type" = "Kiểu nội dung";
 "Content-Security-Policy" = "Công cụ nội dung";
+"Controller vibration" = "Chấn động bộ điều khiển";
 "Converting to a Mac app, once per version" = "Chuyển đổi sang ứng dụng Mac, từng phiên bản";
 "Copied into profiles at launch. Click to stop." = "Bị bắt vào hồ sơ khi phóng. Nhấn vào để dừng lại.";
 "Copies the treatment cache workaround made. Minecraft downloads these caches again." = "Sao chép các bộ nhớ tạm điều trị được thực hiện. Minecraft lại tải những bộ nhớ tạm này.";
@@ -781,6 +776,7 @@
 "Enable experimental DLSS via MetalFX for GPTK on the next launch." = "Bật thử nghiệm DLS thông qua MetalFX cho GPTK trong lần phóng tiếp theo.";
 "Enable experimental DLSS via MetalFX for Mullion on the next launch." = "Cho phép thử nghiệm DLS thông qua MetalFX cho Mulion trong lần phóng tiếp theo.";
 "Enable experimental RTX for Mullion on the next launch." = "Bật thử nghiệm RTX cho Mulion trong lần phóng tiếp theo.";
+"Enables SDL’s extended Bluetooth reports for DualShock 4 and DualSense vibration. Applies on the next launch. These reports can affect non-SDL DirectInput apps until you power-cycle the controller." = "Cho phép các báo cáo Bluetooth mở rộng của SDL cho DualShock 4 và rung động DualSense. Áp dụng khi ra mắt tiếp theo. Các báo cáo này có thể ảnh hưởng đến các ứng dụng không phải SDL DirectInput cho đến khi bạn khởi động lại bộ điều khiển.";
 "Enabling" = "Đang bật";
 "Endorsements" = "Nội dung";
 "English" = "Tiếng Anh";
@@ -1027,6 +1023,7 @@
 "Installing Rosetta…" = "Cài đặt Rosetta...";
 "Installing a " = "Cài đặt một ";
 "Installing a Minecraft Dungeons II mod from Nexus Mods" = "Cài đặt một bản tóm tắt Dungeons II từ Nexus Mods";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Quá trình cài đặt cũng tải Microsoft WebView2 (khoảng 280 MB) và cần khoảng 1,5 GB dung lượng trống.";
 "Installing ipsw from blacktop/tap" = "Cài đặt ipsw từ Blacktop/tap";
 "Installing mod" = "Đang cài đặt";
 "Installing the latest Minecraft" = "Cài đặt mỏ mới nhất";
@@ -1128,6 +1125,7 @@
 "LeviLamina" = "Name";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina đã tắt: tòa nhà này khởi động mà không có nó hay bất kỳ bản chỉnh sửa nào. Bản chỉnh sửa của anh vẫn được cài đặt.";
 "LeviLamina version" = "Name";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial hoặc MarkClient";
 "Library/Application Support" = "Hỗ trợ thư viện/ Ứng dụng";
 "Licensed main image staged on verified RAM disk" = "Đã cấp bằng ảnh chính được sắp xếp trên đĩa RAM đã kiểm tra";
 "Licensed main image staged on verified RAM disk." = "Đã cấp bằng ảnh chính được sắp xếp trên đĩa RAM đã kiểm tra.";
@@ -1203,6 +1201,11 @@
 "Maps" = "Bản đồ";
 "Mark all read" = "Đánh dấu tất cả đọc";
 "Mark read" = "Đọc dấu";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient là một ứng dụng khách Minecraft trả phí có trình khởi chạy riêng, được tải từ markclient.com và cài vào hồ sơ này. Trình khởi chạy của nó xử lý việc đăng nhập, kiểm tra MarkClient Plus và khởi động Minecraft. Đây là một dự án riêng với các điều khoản riêng. Một số máy chủ không cho phép người dùng chỉnh sửa máy chủ.";
+"MarkClient is off: this build launches without it." = "MarkClient đã tắt: bản dựng này khởi chạy mà không có nó.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient mở ra khi bạn nhấn “Chơi”. Đăng nhập tại đó, rồi nhấn nút “Launch” để khởi động Minecraft. Cần có MarkClient Plus.";
+"MarkClient’s website" = "Trang web của MarkClient";
 "Marketplace" = "Thị trường";
 "Mash-Up Packs" = "Gói kết hợp";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "Phù hợp với mức độ tươi mát của màn hình. Tắt Minecraft cho khung của iOS không bị bao vây, hoặc ở mức giới hạn khung: tiết kiệm năng lượng, nhiều sức nóng và có thể bị rách.";
@@ -1852,6 +1855,7 @@
 "Some Minecraft builds stop at launch because they ask for a newer Gaming Services than Blockintosh provides. With this on, Blockintosh starts that build once more, telling it the newer version is there." = "Một số Minecraft đã dừng lại khi phóng vì họ yêu cầu một dịch vụ trò chơi mới hơn là Blocktosh cung cấp. Với cái này, Blocktosh bắt đầu xây dựng nó một lần nữa, nói rằng phiên bản mới hơn là ở đó.";
 "Some client DLLs draw their menu through DirectX 11 and don’t show on DirectX 12. This setting starts Minecraft with DirectX 11 while DLLs load. Ray tracing, DLSS, MetalFX and shader packs stay off while it’s on." = "Một số khách hàng lấy thực đơn qua DirectX 11 và không xuất hiện trên DirectX 12. Thiết lập này bắt đầu Minecraft với DirectX 11 trong khi DLs tải. Ray theo dõi, DSS, MetalFX và bóng râm không được hoạt động.";
 "Some of this mod’s files are missing from its folder. Remove it and install it again." = "Một số tập tin của bộ sửa đổi này bị thiếu trong thư mục. Gỡ bỏ nó và cài đặt lại.";
+"Some servers don’t allow client mods." = "Một số máy chủ không cho phép người dùng chỉnh sửa máy chủ.";
 "Sort add-ons" = "Sắp xếp add-ons";
 "Sort mods" = "Sửa đổi:";
 "Source" = "Nguồn";

@@ -1,13 +1,4 @@
 /* sv — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
-"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh lägger till den här versionen i MarkClient åt dig, så du behöver inte dess ”Import”. DLL-injektion är av medan MarkClient är på.";
-"Some servers don’t allow client mods." = "Vissa servrar tillåter inte klientmoddar.";
-"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Installationen hämtar även Microsoft WebView2 (cirka 280 MB) och kräver cirka 1,5 GB ledigt utrymme.";
-"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial eller MarkClient";
-"MarkClient" = "MarkClient";
-"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient är en betald Minecraft-klient med en egen startare, som hämtas från markclient.com och installeras i den här profilen. Startaren sköter inloggningen, kontrollerar MarkClient Plus och startar Minecraft. Det är ett separat projekt med egna villkor. Vissa servrar tillåter inte klientmoddar.";
-"MarkClient is off: this build launches without it." = "MarkClient är avstängd: den här versionen startar utan den.";
-"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient öppnas när du trycker på ”Spela”. Logga in där och tryck sedan på knappen ”Launch” för att starta Minecraft. MarkClient Plus krävs.";
-"MarkClient’s website" = "MarkClients webbplats";
 "\n\nSee Activity for details." = "\n\nSe aktiviteten för detaljer.";
 "\n\nUsed by: " = "\n\nAnvänds av: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nDina världar, tillägg, skins och inloggningar sparas.";
@@ -385,6 +376,7 @@
 "Apple’s Game Porting Toolkit 4 for Apple silicon, with DirectX 12 and 11, ray tracing and DLSS. It keeps the same settings as GPTK 4 on Rosetta. Experimental: try Mullion if Minecraft won’t start." = "Apples Game Porting Toolkit 4 för Apple Silicon, med DirectX 12 och 11, strålspårning och DLSS. Det använder samma inställningar som GPTK 4 på Rosetta. Experimentellt: prova Mullion om Minecraft inte startar.";
 "Apple’s Game Porting Toolkit 4, with ray tracing and DLSS; needs macOS 27. New profiles start on it there." = "Apple's Game Porting Toolkit 4, med ray tracing och DLSS; kräver macOS 27. Nya profiler börjar där.";
 "Applies to" = "Gäller för";
+"Applies to every Windows game version launched by Blockintosh. Java Edition and Minecraft for iOS use different controller systems; other controllers’ vibration is controlled by each game." = "Gäller för varje Windows-spelversion som lanseras av Blockintosh. Java-utgåvan och Minecraft för iOS använder olika kontrollersystem; vibrationen från andra kontroller styrs av varje spel.";
 "Apply frame pacing" = "Använd ramstyrning";
 "Applying" = "Ansökan";
 "Approve in the administrator dialog" = "Godkänn i administratörsdialogrutan";
@@ -452,6 +444,7 @@
 "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta" = "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta";
 "Blockintosh Wine Intel 7.0" = "Blockintosh Wine Intel 7.0";
 "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64" = "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64";
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh lägger till den här versionen i MarkClient åt dig, så du behöver inte dess ”Import”. DLL-injektion är av medan MarkClient är på.";
 "Blockintosh can show your wallpaper, including live wallpaper apps, behind its blurred background instead of its default artwork. macOS requires Screen Recording access for this. Only the wallpaper is captured, with no app windows, desktop icons or cursor. Snapshots stay in memory on your Mac. You can change this in Settings." = "Blockintosh kan visa din bakgrundsbild – inklusive appar med levande bakgrundsbilder – bakom den suddiga bakgrunden istället för standardbilden. För detta krävs behörighet till skärminspelning i macOS. Endast bakgrundsbilden spelas in, utan appfönster, skrivbordsikoner eller markör. Skärmdumparna sparas i minnet på din Mac. Du kan ändra detta i Inställningar.";
 "Blockintosh couldn’t finish that" = "Blockintosh kunde inte avsluta det där";
 "Blockintosh downloads Steam for Windows from Valve and installs it in its own data folder. " = "Blockintosh laddar ner Steam för Windows från Valve och installerar det i sin egen datalåda. ";
@@ -513,6 +506,7 @@
 "CONNECTED" = "ANSLUTEN";
 "CONTINUE" = "Fortsätt";
 "CONTINUE TO " = "FORTSÄTT ATT ";
+"CONTROLLERS" = "KONTROLLÖRER";
 "COPY LOG" = "KOPIERINGSLOGG";
 "COULDN’T CHECK ENHANCEMENTS" = "KUNDE INTE KONTROLLERA FÖRBÄTTRINGARNA";
 "CREATE" = "SKAPA";
@@ -632,6 +626,7 @@
 "Contacting Microsoft for Xbox sign-in…" = "Kontakta Microsoft angående inloggning på Xbox…";
 "Content type" = "Innehållstyp";
 "Content-Security-Policy" = "Content-Security-Policy";
+"Controller vibration" = "Kontrollerad vibration";
 "Converting to a Mac app, once per version" = "Konvertering till en Mac-app, en gång per version";
 "Copied into profiles at launch. Click to stop." = "Kopieras till profilerna vid start. Klicka för att avbryta.";
 "Copies the treatment cache workaround made. Minecraft downloads these caches again." = "Kopierar den tillfälliga lösningen som skapats för behandlingscachen. Minecraft hämtar dessa cacher på nytt.";
@@ -781,6 +776,7 @@
 "Enable experimental DLSS via MetalFX for GPTK on the next launch." = "Aktivera experimentell DLSS via MetalFX för GPTK vid nästa lansering.";
 "Enable experimental DLSS via MetalFX for Mullion on the next launch." = "Aktivera experimentell DLSS via MetalFX för Mullion vid nästa lansering.";
 "Enable experimental RTX for Mullion on the next launch." = "Aktivera experimentell RTX för Mullion vid nästa start.";
+"Enables SDL’s extended Bluetooth reports for DualShock 4 and DualSense vibration. Applies on the next launch. These reports can affect non-SDL DirectInput apps until you power-cycle the controller." = "Ger möjlighet till SDL:s utökade Bluetooth-rapporter för DualShock 4 och DualSense-vibrationer. Tillämpas vid nästa lansering. Dessa rapporter kan påverka appar som inte använder SDL DirectInput tills du startar om kontrollern.";
 "Enabling" = "Aktivera";
 "Endorsements" = "Rekommendationer";
 "English" = "Engelska";
@@ -1027,6 +1023,7 @@
 "Installing Rosetta…" = "Installerar Rosetta…";
 "Installing a " = "Installation av en ";
 "Installing a Minecraft Dungeons II mod from Nexus Mods" = "Så här installerar du en Minecraft Dungeons II-mod från Nexus Mods";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Installationen hämtar även Microsoft WebView2 (cirka 280 MB) och kräver cirka 1,5 GB ledigt utrymme.";
 "Installing ipsw from blacktop/tap" = "Installera ipsw från blacktop/tap";
 "Installing mod" = "Installera mod";
 "Installing the latest Minecraft" = "Så här installerar du den senaste versionen av Minecraft";
@@ -1128,6 +1125,7 @@
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina är inaktiverat: den här versionen släpps utan det och utan några mods. Dina mods förblir installerade.";
 "LeviLamina version" = "LeviLamina-versionen";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial eller MarkClient";
 "Library/Application Support" = "Bibliotek/Programstöd";
 "Licensed main image staged on verified RAM disk" = "Licensierad huvudbild som körs på en verifierad RAM-disk";
 "Licensed main image staged on verified RAM disk." = "Licensierad huvudbild installerad på en verifierad RAM-disk.";
@@ -1203,6 +1201,11 @@
 "Maps" = "Kartor";
 "Mark all read" = "Markera alla som lästa";
 "Mark read" = "Mark läste";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient är en betald Minecraft-klient med en egen startare, som hämtas från markclient.com och installeras i den här profilen. Startaren sköter inloggningen, kontrollerar MarkClient Plus och startar Minecraft. Det är ett separat projekt med egna villkor. Vissa servrar tillåter inte klientmoddar.";
+"MarkClient is off: this build launches without it." = "MarkClient är avstängd: den här versionen startar utan den.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient öppnas när du trycker på ”Spela”. Logga in där och tryck sedan på knappen ”Launch” för att starta Minecraft. MarkClient Plus krävs.";
+"MarkClient’s website" = "MarkClients webbplats";
 "Marketplace" = "torg";
 "Mash-Up Packs" = "Mash-up-paket";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "Anpassa inställningarna efter skärmens uppdateringsfrekvens. Om funktionen är avstängd körs Minecraft för iOS utan bildfrekvensbegränsning eller med den inställda gränsen: lägre latens, men med högre strömförbrukning och värmeutveckling samt risk för bildavbrott.";
@@ -1852,6 +1855,7 @@
 "Some Minecraft builds stop at launch because they ask for a newer Gaming Services than Blockintosh provides. With this on, Blockintosh starts that build once more, telling it the newer version is there." = "Vissa Minecraft-byggprojekt avbryts vid start eftersom de kräver en nyare version av Gaming Services än den som Blockintosh tillhandahåller. När den här funktionen är aktiverad startar Blockintosh byggprojektet på nytt och meddelar att den nyare versionen finns tillgänglig.";
 "Some client DLLs draw their menu through DirectX 11 and don’t show on DirectX 12. This setting starts Minecraft with DirectX 11 while DLLs load. Ray tracing, DLSS, MetalFX and shader packs stay off while it’s on." = "Vissa klient-DLL:er ritar sina menyer med DirectX 11 och visas inte med DirectX 12. Den här inställningen startar Minecraft med DirectX 11 medan DLL:erna laddas. Ray tracing, DLSS, MetalFX och shaderpaket förblir avstängda så länge inställningen är aktiverad.";
 "Some of this mod’s files are missing from its folder. Remove it and install it again." = "Vissa av modens filer saknas i mappen. Ta bort modet och installera det på nytt.";
+"Some servers don’t allow client mods." = "Vissa servrar tillåter inte klientmoddar.";
 "Sort add-ons" = "Sortera tillägg";
 "Sort mods" = "Sortera mods";
 "Source" = "Källa";

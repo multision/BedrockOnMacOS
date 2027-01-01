@@ -1,13 +1,4 @@
 /* zh-Hans — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
-"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh 会替你把此版本添加到 MarkClient，因此无需使用它的“Import”。MarkClient 开启时，DLL 注入保持关闭。";
-"Some servers don’t allow client mods." = "一些服务器不允许客户端修改。";
-"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "安装时还会下载 Microsoft WebView2（约 280 MB），需要约 1.5 GB 可用空间。";
-"LeviLamina, Flarial or MarkClient" = "LeviLamina、Flarial或MarkClient";
-"MarkClient" = "MarkClient";
-"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient 是一款付费的 Minecraft 客户端，带有自己的启动器，从 markclient.com 下载并安装到此配置文件中。它的启动器负责登录、检查 MarkClient Plus 并启动 Minecraft。它是一个独立的项目，有自己的条款。一些服务器不允许客户端修改。";
-"MarkClient is off: this build launches without it." = "MarkClient 关闭：此版本在没有它的情况下启动。";
-"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "按下“开始游戏”时会打开 MarkClient。在其中登录，然后按它的“Launch”按钮启动 Minecraft。需要 MarkClient Plus。";
-"MarkClient’s website" = "MarkClient的网站";
 "\n\nSee Activity for details." = "\n\n查看活动以获取详细信息。";
 "\n\nUsed by: " = "\n\n使用： ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\n您的世界、附加组件、皮肤和登录信息都保留在里面。";
@@ -385,6 +376,7 @@
 "Apple’s Game Porting Toolkit 4 for Apple silicon, with DirectX 12 and 11, ray tracing and DLSS. It keeps the same settings as GPTK 4 on Rosetta. Experimental: try Mullion if Minecraft won’t start." = "适用于 Apple 硅的 Apple Game Porting Toolkit 4，支持 DirectX 12 和 11、光线追踪以及 DLSS。其设置与 Rosetta 上的 GPTK 4 保持一致。实验性功能：如果《我的世界》无法启动，请尝试使用 Mullion。";
 "Apple’s Game Porting Toolkit 4, with ray tracing and DLSS; needs macOS 27. New profiles start on it there." = "Apple的游戏移植工具包4，带有光线追踪和DLSS；需要macOS 27。新的配置文件将在那里开始使用。";
 "Applies to" = "适用于";
+"Applies to every Windows game version launched by Blockintosh. Java Edition and Minecraft for iOS use different controller systems; other controllers’ vibration is controlled by each game." = "适用于由Blockintosh推出的所有Windows游戏版本。Java版和iOS上的Minecraft使用不同的控制器系统；其他控制器的振动由每个游戏控制。";
 "Apply frame pacing" = "应用帧同步";
 "Applying" = "申请";
 "Approve in the administrator dialog" = "在管理员对话框中批准";
@@ -452,6 +444,7 @@
 "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta" = "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta";
 "Blockintosh Wine Intel 7.0" = "Blockintosh Wine Intel 7.0";
 "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64" = "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64";
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh 会替你把此版本添加到 MarkClient，因此无需使用它的“Import”。MarkClient 开启时，DLL 注入保持关闭。";
 "Blockintosh can show your wallpaper, including live wallpaper apps, behind its blurred background instead of its default artwork. macOS requires Screen Recording access for this. Only the wallpaper is captured, with no app windows, desktop icons or cursor. Snapshots stay in memory on your Mac. You can change this in Settings." = "Blockintosh 可以在其模糊的背景后显示您的壁纸（包括动态壁纸应用），而非默认的背景图。macOS 需要“屏幕录制”权限才能实现此功能。仅会捕获壁纸，不会捕获应用窗口、桌面图标或光标。快照会保存在 Mac 的内存中。您可以在“设置”中更改此选项。";
 "Blockintosh couldn’t finish that" = "Blockintosh 没能完成那件事";
 "Blockintosh downloads Steam for Windows from Valve and installs it in its own data folder. " = "Blockintosh从Valve下载Steam用于Windows系统，并将其安装在自己的数据文件夹中。 ";
@@ -513,6 +506,7 @@
 "CONNECTED" = "CONNECTED";
 "CONTINUE" = "继续";
 "CONTINUE TO " = "继续 ";
+"CONTROLLERS" = "控制器";
 "COPY LOG" = "复制日志";
 "COULDN’T CHECK ENHANCEMENTS" = "无法检查增强功能";
 "CREATE" = "CREATE";
@@ -632,6 +626,7 @@
 "Contacting Microsoft for Xbox sign-in…" = "正在联系微软以处理 Xbox 登录问题……";
 "Content type" = "内容类型";
 "Content-Security-Policy" = "内容安全策略";
+"Controller vibration" = "控制器振动";
 "Converting to a Mac app, once per version" = "转换为 Mac 应用，每个版本一次";
 "Copied into profiles at launch. Click to stop." = "启动时已复制到个人资料中。点击停止。";
 "Copies the treatment cache workaround made. Minecraft downloads these caches again." = "复制已创建的处理缓存临时解决方案。Minecraft 将重新下载这些缓存。";
@@ -781,6 +776,7 @@
 "Enable experimental DLSS via MetalFX for GPTK on the next launch." = "在下次发布时，通过 MetalFX 为 GPTK 启用实验性 DLSS。";
 "Enable experimental DLSS via MetalFX for Mullion on the next launch." = "在下次发布时，通过 MetalFX 为 Mullion 启用实验性的 DLSS 功能。";
 "Enable experimental RTX for Mullion on the next launch." = "在下一次启动时，为 Mullion 启用实验性 RTX 功能。";
+"Enables SDL’s extended Bluetooth reports for DualShock 4 and DualSense vibration. Applies on the next launch. These reports can affect non-SDL DirectInput apps until you power-cycle the controller." = "启用 SDL 对 DualShock 4 和 DualSense 震动的扩展蓝牙报告。将在下次发布时应用。在重新启动控制器之前，这些报告可能会影响非 SDL DirectInput 应用程序。";
 "Enabling" = "启用";
 "Endorsements" = "推荐语";
 "English" = "英语";
@@ -1027,6 +1023,7 @@
 "Installing Rosetta…" = "正在安装 Rosetta……";
 "Installing a " = "安装一个 ";
 "Installing a Minecraft Dungeons II mod from Nexus Mods" = "从 Nexus Mods 安装《我的世界：地牢 II》模组";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "安装时还会下载 Microsoft WebView2（约 280 MB），需要约 1.5 GB 可用空间。";
 "Installing ipsw from blacktop/tap" = "从 blacktop/tap 安装 ipsw";
 "Installing mod" = "安装模组";
 "Installing the latest Minecraft" = "安装最新版《我的世界》";
@@ -1128,6 +1125,7 @@
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina 已禁用：此版本发布时不包含该插件或任何其他模组。您的模组仍会保留。";
 "LeviLamina version" = "LeviLamina 版本";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina、Flarial或MarkClient";
 "Library/Application Support" = "库/应用程序支持";
 "Licensed main image staged on verified RAM disk" = "在经过验证的RAM磁盘上加载的授权主图像";
 "Licensed main image staged on verified RAM disk." = "已授权的主图在经过验证的RAM磁盘上进行布景。";
@@ -1203,6 +1201,11 @@
 "Maps" = "地图";
 "Mark all read" = "将所有邮件标记为已读";
 "Mark read" = "马克读道";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient 是一款付费的 Minecraft 客户端，带有自己的启动器，从 markclient.com 下载并安装到此配置文件中。它的启动器负责登录、检查 MarkClient Plus 并启动 Minecraft。它是一个独立的项目，有自己的条款。一些服务器不允许客户端修改。";
+"MarkClient is off: this build launches without it." = "MarkClient 关闭：此版本在没有它的情况下启动。";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "按下“开始游戏”时会打开 MarkClient。在其中登录，然后按它的“Launch”按钮启动 Minecraft。需要 MarkClient Plus。";
+"MarkClient’s website" = "MarkClient的网站";
 "Marketplace" = "市场";
 "Mash-Up Packs" = "混合包";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "请将画面设置与显示器的刷新率相匹配。关闭该选项后，《我的世界》iOS版将以无帧率限制或达到帧率上限的方式运行：延迟更低，但功耗和发热量更大，且可能出现画面撕裂。";
@@ -1852,6 +1855,7 @@
 "Some Minecraft builds stop at launch because they ask for a newer Gaming Services than Blockintosh provides. With this on, Blockintosh starts that build once more, telling it the newer version is there." = "某些《我的世界》模组在启动时会失败，因为它们要求使用比 Blockintosh 提供的更新的 Gaming Services 版本。启用此功能后，Blockintosh 会重新启动该模组，并告知其已有更新版本可用。";
 "Some client DLLs draw their menu through DirectX 11 and don’t show on DirectX 12. This setting starts Minecraft with DirectX 11 while DLLs load. Ray tracing, DLSS, MetalFX and shader packs stay off while it’s on." = "某些客户端 DLL 通过 DirectX 11 绘制菜单，但在 DirectX 12 环境下无法显示。启用此设置后，在 DLL 加载期间，《我的世界》将以 DirectX 11 模式启动。启用该设置期间，光线追踪、DLSS、MetalFX 和着色器包将保持关闭状态。";
 "Some of this mod’s files are missing from its folder. Remove it and install it again." = "该模组的文件夹中缺少部分文件。请将其删除后重新安装。";
+"Some servers don’t allow client mods." = "一些服务器不允许客户端修改。";
 "Sort add-ons" = "按插件排序";
 "Sort mods" = "按模组排序";
 "Source" = "来源";

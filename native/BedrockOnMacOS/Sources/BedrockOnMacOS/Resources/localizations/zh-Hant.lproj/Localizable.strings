@@ -1,13 +1,4 @@
 /* zh-Hant — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
-"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh 會替你把此版本加入 MarkClient，因此不需要使用它的「Import」。MarkClient 開啟時，DLL 注入保持關閉。";
-"Some servers don’t allow client mods." = "有些伺服器不允許客戶端模組。";
-"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "安裝時還會下載 Microsoft WebView2（約 280 MB），需要約 1.5 GB 可用空間。";
-"LeviLamina, Flarial or MarkClient" = "LeviLamina、Flarial或MarkClient";
-"MarkClient" = "MarkClient";
-"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient 是一款付費的 Minecraft 用戶端，帶有自己的啟動器，從 markclient.com 下載並安裝到此設定檔中。它的啟動器負責登入、檢查 MarkClient Plus 並啟動 Minecraft。它是一個獨立的專案，有自己的條款。有些伺服器不允許客戶端模組。";
-"MarkClient is off: this build launches without it." = "MarkClient 已關閉：此版本在沒有它的情況下即可啟動。";
-"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "按下「開始遊戲」時會開啟 MarkClient。在其中登入，然後按它的「Launch」按鈕啟動 Minecraft。需要 MarkClient Plus。";
-"MarkClient’s website" = "MarkClient的網站";
 "\n\nSee Activity for details." = "\n\n查看活動以獲取詳細資訊。";
 "\n\nUsed by: " = "\n\n使用者： ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\n您的世界、附加元件、皮膚和登入都保留在裡面。";
@@ -385,6 +376,7 @@
 "Apple’s Game Porting Toolkit 4 for Apple silicon, with DirectX 12 and 11, ray tracing and DLSS. It keeps the same settings as GPTK 4 on Rosetta. Experimental: try Mullion if Minecraft won’t start." = "適用於 Apple 矽晶片的 Apple Game Porting Toolkit 4，支援 DirectX 12 與 11、光線追蹤及 DLSS。其設定與 Rosetta 上的 GPTK 4 相同。實驗性功能：若《Minecraft》無法啟動，請嘗試使用 Mullion。";
 "Apple’s Game Porting Toolkit 4, with ray tracing and DLSS; needs macOS 27. New profiles start on it there." = "Apple 的遊戲移植工具包 4，支援光線追蹤和 DLSS；需要 macOS 27。新配置文件將在那裡開始使用。";
 "Applies to" = "適用於";
+"Applies to every Windows game version launched by Blockintosh. Java Edition and Minecraft for iOS use different controller systems; other controllers’ vibration is controlled by each game." = "適用於由 Blockintosh 發行的所有 Windows 遊戲版本。Java 版和 iOS 版的 Minecraft 使用不同的控制器系統；其他控制器的震動由每個遊戲自行控制。";
 "Apply frame pacing" = "套用幀調控";
 "Applying" = "申請";
 "Approve in the administrator dialog" = "在管理員對話方塊中核准";
@@ -452,6 +444,7 @@
 "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta" = "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta";
 "Blockintosh Wine Intel 7.0" = "Blockintosh 葡萄酒情報 7.0";
 "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64" = "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64";
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh 會替你把此版本加入 MarkClient，因此不需要使用它的「Import」。MarkClient 開啟時，DLL 注入保持關閉。";
 "Blockintosh can show your wallpaper, including live wallpaper apps, behind its blurred background instead of its default artwork. macOS requires Screen Recording access for this. Only the wallpaper is captured, with no app windows, desktop icons or cursor. Snapshots stay in memory on your Mac. You can change this in Settings." = "Blockintosh 可在其模糊的背景後方顯示您的桌布（包括動態桌布應用程式），而非預設的背景圖。macOS 需要「螢幕錄製」權限才能執行此功能。僅會擷取桌布，不會包含應用程式視窗、桌面圖示或游標。快照會保留在您的 Mac 記憶體中。您可以在「設定」中變更此設定。";
 "Blockintosh couldn’t finish that" = "Blockintosh 沒能完成那件事";
 "Blockintosh downloads Steam for Windows from Valve and installs it in its own data folder. " = "Blockintosh 從 Valve 下載 Steam 供 Windows 使用，並將其安裝在自己的資料夾中。 ";
@@ -513,6 +506,7 @@
 "CONNECTED" = "CONNECTED";
 "CONTINUE" = "繼續";
 "CONTINUE TO " = "繼續做 ";
+"CONTROLLERS" = "控制器";
 "COPY LOG" = "複製日誌";
 "COULDN’T CHECK ENHANCEMENTS" = "無法檢查增強功能";
 "CREATE" = "CREATE";
@@ -632,6 +626,7 @@
 "Contacting Microsoft for Xbox sign-in…" = "正在聯絡 Microsoft 以處理 Xbox 登入事宜……";
 "Content type" = "內容類型";
 "Content-Security-Policy" = "Content-Security-Policy";
+"Controller vibration" = "控制器振動";
 "Converting to a Mac app, once per version" = "轉換為 Mac 應用程式，每版一次";
 "Copied into profiles at launch. Click to stop." = "啟動時已複製至個人檔案。點擊以停止。";
 "Copies the treatment cache workaround made. Minecraft downloads these caches again." = "複製已建立的處理快取解決方案。Minecraft 會重新下載這些快取。";
@@ -781,6 +776,7 @@
 "Enable experimental DLSS via MetalFX for GPTK on the next launch." = "在下次發布時，透過 MetalFX 為 GPTK 啟用實驗性 DLSS。";
 "Enable experimental DLSS via MetalFX for Mullion on the next launch." = "在下次發布時，透過 MetalFX 為 Mullion 啟用實驗性 DLSS。";
 "Enable experimental RTX for Mullion on the next launch." = "在下一次啟動時，為 Mullion 啟用實驗性 RTX 功能。";
+"Enables SDL’s extended Bluetooth reports for DualShock 4 and DualSense vibration. Applies on the next launch. These reports can affect non-SDL DirectInput apps until you power-cycle the controller." = "啟用 SDL 對 DualShock 4 和 DualSense 震動的擴展藍牙報告。將在下一次發布時實施。在重新啟動控制器之前，這些報告可能會影響非 SDL DirectInput 應用程式。";
 "Enabling" = "啟用";
 "Endorsements" = "推薦辭";
 "English" = "英文";
@@ -1027,6 +1023,7 @@
 "Installing Rosetta…" = "正在安裝 Rosetta…";
 "Installing a " = "安裝一個 ";
 "Installing a Minecraft Dungeons II mod from Nexus Mods" = "從 Nexus Mods 安裝《Minecraft Dungeons II》模組";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "安裝時還會下載 Microsoft WebView2（約 280 MB），需要約 1.5 GB 可用空間。";
 "Installing ipsw from blacktop/tap" = "從 blacktop/tap 安裝 ipsw";
 "Installing mod" = "安裝模組";
 "Installing the latest Minecraft" = "安裝最新版的《Minecraft》";
@@ -1128,6 +1125,7 @@
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina 已停用：此版本將在不包含該模組或任何其他模組的情況下發布。您的模組仍會保留。";
 "LeviLamina version" = "LeviLamina 版本";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina、Flarial或MarkClient";
 "Library/Application Support" = "函式庫／應用程式支援";
 "Licensed main image staged on verified RAM disk" = "已授權的主圖已部署於經過驗證的 RAM 磁碟上";
 "Licensed main image staged on verified RAM disk." = "已取得授權的主圖，於經過驗證的 RAM 磁碟上進行佈景。";
@@ -1203,6 +1201,11 @@
 "Maps" = "地圖";
 "Mark all read" = "將所有訊息標記為已讀";
 "Mark read" = "馬克讀了";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient 是一款付費的 Minecraft 用戶端，帶有自己的啟動器，從 markclient.com 下載並安裝到此設定檔中。它的啟動器負責登入、檢查 MarkClient Plus 並啟動 Minecraft。它是一個獨立的專案，有自己的條款。有些伺服器不允許客戶端模組。";
+"MarkClient is off: this build launches without it." = "MarkClient 已關閉：此版本在沒有它的情況下即可啟動。";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "按下「開始遊戲」時會開啟 MarkClient。在其中登入，然後按它的「Launch」按鈕啟動 Minecraft。需要 MarkClient Plus。";
+"MarkClient’s website" = "MarkClient的網站";
 "Marketplace" = "市場";
 "Mash-Up Packs" = "混合包";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "請將畫面設定調整為與顯示器的刷新率相符。若關閉此設定，iOS 版《Minecraft》將以無幀率限制或達到幀率上限的方式運行：延遲較低，但會消耗更多電力、產生更多熱量，且可能出現畫面撕裂現象。";
@@ -1852,6 +1855,7 @@
 "Some Minecraft builds stop at launch because they ask for a newer Gaming Services than Blockintosh provides. With this on, Blockintosh starts that build once more, telling it the newer version is there." = "某些《Minecraft》模組在啟動時會卡住，因為它們要求使用比 Blockintosh 所提供的更新版「遊戲服務」。啟用此功能後，Blockintosh 會重新啟動該模組，並告知其已有更新版本可用。";
 "Some client DLLs draw their menu through DirectX 11 and don’t show on DirectX 12. This setting starts Minecraft with DirectX 11 while DLLs load. Ray tracing, DLSS, MetalFX and shader packs stay off while it’s on." = "某些客戶端 DLL 會透過 DirectX 11 繪製其選單，但在 DirectX 12 環境下則無法顯示。此設定會在 DLL 載入期間，讓《Minecraft》以 DirectX 11 模式啟動。啟用此設定時，光線追蹤、DLSS、MetalFX 及著色器套件將保持關閉狀態。";
 "Some of this mod’s files are missing from its folder. Remove it and install it again." = "此模組的資料夾中缺少部分檔案。請將其移除並重新安裝。";
+"Some servers don’t allow client mods." = "有些伺服器不允許客戶端模組。";
 "Sort add-ons" = "依附加元件排序";
 "Sort mods" = "依模組排序";
 "Source" = "來源";

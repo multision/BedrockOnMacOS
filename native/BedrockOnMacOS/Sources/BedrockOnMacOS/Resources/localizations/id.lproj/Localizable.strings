@@ -1,13 +1,4 @@
 /* id — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
-"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh menambahkan build ini ke MarkClient untuk Anda, jadi Anda tidak memerlukan fitur “Import”. Injeksi DLL tetap nonaktif selama MarkClient aktif.";
-"Some servers don’t allow client mods." = "Beberapa server tidak mengizinkan mod klien.";
-"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Pemasangan juga mengunduh Microsoft WebView2 (sekitar 280 MB) dan memerlukan sekitar 1,5 GB ruang kosong.";
-"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial atau MarkClient";
-"MarkClient" = "MarkClient";
-"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient adalah klien Minecraft berbayar dengan peluncurnya sendiri, yang diunduh dari markclient.com dan dipasang di profil ini. Peluncurnya menangani proses masuk, memeriksa MarkClient Plus, dan memulai Minecraft. Ini proyek terpisah dengan ketentuannya sendiri. Beberapa server tidak mengizinkan mod klien.";
-"MarkClient is off: this build launches without it." = "MarkClient dinonaktifkan: pengembangan ini diluncurkan tanpa itu.";
-"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient terbuka saat Anda menekan “Main”. Masuk di sana, lalu tekan tombol “Launch” untuk memulai Minecraft. MarkClient Plus diperlukan.";
-"MarkClient’s website" = "Situs web MarkClient";
 "\n\nSee Activity for details." = "\n\nLihat Aktivitas untuk detailnya.";
 "\n\nUsed by: " = "\n\nDigunakan oleh: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nDunia, add-on, kulit, dan log masuk Anda disimpan.";
@@ -385,6 +376,7 @@
 "Apple’s Game Porting Toolkit 4 for Apple silicon, with DirectX 12 and 11, ray tracing and DLSS. It keeps the same settings as GPTK 4 on Rosetta. Experimental: try Mullion if Minecraft won’t start." = "Game Porting Toolkit 4 dari Apple untuk Apple silicon, dilengkapi dengan DirectX 12 dan 11, ray tracing, serta DLSS. Alat ini menggunakan pengaturan yang sama dengan GPTK 4 di Rosetta. Fitur eksperimental: coba gunakan Mullion jika Minecraft tidak mau berjalan.";
 "Apple’s Game Porting Toolkit 4, with ray tracing and DLSS; needs macOS 27. New profiles start on it there." = "Apple Game Porting Toolkit 4, dengan ray tracing dan DLSS; membutuhkan macOS 27. Profil baru dimulai di sana.";
 "Applies to" = "Berlaku untuk";
+"Applies to every Windows game version launched by Blockintosh. Java Edition and Minecraft for iOS use different controller systems; other controllers’ vibration is controlled by each game." = "Berlaku untuk setiap versi permainan Windows yang diluncurkan oleh Blockintosh. Java Edition dan Minecraft untuk iOS menggunakan sistem pengontrol yang berbeda; getaran pengontrol lainnya dikendalikan oleh setiap permainan.";
 "Apply frame pacing" = "Terapkan frame pacing";
 "Applying" = "Mendaftar";
 "Approve in the administrator dialog" = "Setujui di kotak dialog administrator";
@@ -452,6 +444,7 @@
 "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta" = "Blockintosh Wine 9.0 · Wine 12.0-rc1 · Rosetta";
 "Blockintosh Wine Intel 7.0" = "Blockintosh Wine Intel 7.0";
 "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64" = "Blockintosh Wine Intel 7.0 · Wine 11.20 · x86_64";
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh menambahkan build ini ke MarkClient untuk Anda, jadi Anda tidak memerlukan fitur “Import”. Injeksi DLL tetap nonaktif selama MarkClient aktif.";
 "Blockintosh can show your wallpaper, including live wallpaper apps, behind its blurred background instead of its default artwork. macOS requires Screen Recording access for this. Only the wallpaper is captured, with no app windows, desktop icons or cursor. Snapshots stay in memory on your Mac. You can change this in Settings." = "Blockintosh dapat menampilkan wallpaper Anda, termasuk aplikasi wallpaper interaktif, di balik latar belakangnya yang buram, alih-alih gambar bawaan. macOS memerlukan izin Perekaman Layar untuk fitur ini. Hanya wallpaper yang direkam, tanpa jendela aplikasi, ikon desktop, atau kursor. Tangkapan layar tetap tersimpan di memori Mac Anda. Anda dapat mengubah pengaturan ini di Pengaturan.";
 "Blockintosh couldn’t finish that" = "Blockintosh tidak bisa menyelesaikannya";
 "Blockintosh downloads Steam for Windows from Valve and installs it in its own data folder. " = "Blockintosh mengunduh Steam untuk Windows dari Valve dan menginstalnya di folder data sendiri. ";
@@ -513,6 +506,7 @@
 "CONNECTED" = "TERHUBUNG";
 "CONTINUE" = "LANJUTKAN";
 "CONTINUE TO " = "LANJUTKAN KE ";
+"CONTROLLERS" = "KONTROLER";
 "COPY LOG" = "LOG SALINAN";
 "COULDN’T CHECK ENHANCEMENTS" = "TIDAK DAPAT MEMERIKSA PENINGKATAN";
 "CREATE" = "BUAT";
@@ -632,6 +626,7 @@
 "Contacting Microsoft for Xbox sign-in…" = "Menghubungi Microsoft untuk proses masuk ke Xbox…";
 "Content type" = "Jenis konten";
 "Content-Security-Policy" = "Kebijakan Keamanan Konten";
+"Controller vibration" = "Getaran pengontrol";
 "Converting to a Mac app, once per version" = "Konversi ke aplikasi Mac, sekali per versi";
 "Copied into profiles at launch. Click to stop." = "Disalin ke profil saat diluncurkan. Klik untuk menghentikan.";
 "Copies the treatment cache workaround made. Minecraft downloads these caches again." = "Menyalin solusi sementara yang telah dibuat untuk cache treatment. Minecraft akan mengunduh kembali cache-cache tersebut.";
@@ -781,6 +776,7 @@
 "Enable experimental DLSS via MetalFX for GPTK on the next launch." = "Aktifkan DLSS eksperimental melalui MetalFX untuk GPTK pada peluncuran berikutnya.";
 "Enable experimental DLSS via MetalFX for Mullion on the next launch." = "Aktifkan DLSS eksperimental melalui MetalFX untuk Mullion pada peluncuran berikutnya.";
 "Enable experimental RTX for Mullion on the next launch." = "Aktifkan RTX eksperimental untuk Mullion saat aplikasi diluncurkan berikutnya.";
+"Enables SDL’s extended Bluetooth reports for DualShock 4 and DualSense vibration. Applies on the next launch. These reports can affect non-SDL DirectInput apps until you power-cycle the controller." = "Memungkinkan laporan Bluetooth yang diperluas SDL untuk DualShock 4 dan getaran DualSense. Berlaku pada peluncuran berikutnya. Laporan ini dapat memengaruhi aplikasi non-SDL DirectInput hingga Anda menyalakan ulang pengontrol.";
 "Enabling" = "Mengaktifkan";
 "Endorsements" = "Rekomendasi";
 "English" = "Inggris";
@@ -1027,6 +1023,7 @@
 "Installing Rosetta…" = "Sedang menginstal Rosetta…";
 "Installing a " = "Menginstal sebuah ";
 "Installing a Minecraft Dungeons II mod from Nexus Mods" = "Menginstal mod Minecraft Dungeons II dari Nexus Mods";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Pemasangan juga mengunduh Microsoft WebView2 (sekitar 280 MB) dan memerlukan sekitar 1,5 GB ruang kosong.";
 "Installing ipsw from blacktop/tap" = "Menginstal ipsw dari blacktop/tap";
 "Installing mod" = "Menginstal mod";
 "Installing the latest Minecraft" = "Menginstal Minecraft versi terbaru";
@@ -1128,6 +1125,7 @@
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina dinonaktifkan: build ini diluncurkan tanpa LeviLamina maupun mod apa pun. Mod-mod Anda tetap terpasang.";
 "LeviLamina version" = "Versi LeviLamina";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial atau MarkClient";
 "Library/Application Support" = "Perpustakaan/Dukungan Aplikasi";
 "Licensed main image staged on verified RAM disk" = "Gambar utama berlisensi yang ditampilkan pada RAM disk yang terverifikasi";
 "Licensed main image staged on verified RAM disk." = "Gambar utama berlisensi yang ditampilkan pada RAM disk yang telah diverifikasi.";
@@ -1203,6 +1201,11 @@
 "Maps" = "Peta";
 "Mark all read" = "Tandai semua sebagai sudah dibaca";
 "Mark read" = "Mark membaca";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient adalah klien Minecraft berbayar dengan peluncurnya sendiri, yang diunduh dari markclient.com dan dipasang di profil ini. Peluncurnya menangani proses masuk, memeriksa MarkClient Plus, dan memulai Minecraft. Ini proyek terpisah dengan ketentuannya sendiri. Beberapa server tidak mengizinkan mod klien.";
+"MarkClient is off: this build launches without it." = "MarkClient dinonaktifkan: pengembangan ini diluncurkan tanpa itu.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient terbuka saat Anda menekan “Main”. Masuk di sana, lalu tekan tombol “Launch” untuk memulai Minecraft. MarkClient Plus diperlukan.";
+"MarkClient’s website" = "Situs web MarkClient";
 "Marketplace" = "Pasar";
 "Mash-Up Packs" = "Kotak Mash-Up";
 "Match presentation to your display’s refresh rate. Off runs Minecraft for iOS’s frames uncapped, or at the frame limit: lower latency, with more power and heat, and possible tearing." = "Sesuaikan pengaturan dengan laju penyegaran layar Anda. Jika opsi ini dinonaktifkan, Minecraft untuk iOS akan berjalan tanpa batasan frame atau pada batas frame yang ditentukan: latensi lebih rendah, namun dengan konsumsi daya dan panas yang lebih tinggi, serta kemungkinan terjadinya tearing.";
@@ -1852,6 +1855,7 @@
 "Some Minecraft builds stop at launch because they ask for a newer Gaming Services than Blockintosh provides. With this on, Blockintosh starts that build once more, telling it the newer version is there." = "Beberapa build Minecraft terhenti saat diluncurkan karena membutuhkan versi Gaming Services yang lebih baru daripada yang disediakan oleh Blockintosh. Dengan fitur ini diaktifkan, Blockintosh akan menjalankan build tersebut sekali lagi, sambil memberi tahu bahwa versi yang lebih baru sudah tersedia.";
 "Some client DLLs draw their menu through DirectX 11 and don’t show on DirectX 12. This setting starts Minecraft with DirectX 11 while DLLs load. Ray tracing, DLSS, MetalFX and shader packs stay off while it’s on." = "Beberapa DLL klien menampilkan menu mereka melalui DirectX 11 dan tidak muncul di DirectX 12. Pengaturan ini menjalankan Minecraft dengan DirectX 11 saat DLL sedang dimuat. Fitur ray tracing, DLSS, MetalFX, dan paket shader akan tetap dinonaktifkan selama pengaturan ini aktif.";
 "Some of this mod’s files are missing from its folder. Remove it and install it again." = "Beberapa berkas dari mod ini tidak ada di dalam foldernya. Hapus mod tersebut, lalu pasang kembali.";
+"Some servers don’t allow client mods." = "Beberapa server tidak mengizinkan mod klien.";
 "Sort add-ons" = "Urutkan ekstensi";
 "Sort mods" = "Urutkan mod";
 "Source" = "Sumber";
