@@ -22,7 +22,7 @@ defaults write dev.bedrockonmacos.launcher pythonBackend -bool YES
 | `dungeons-status`, `dungeons-locate`, `dungeons-steam`, `dungeons-forget` | `dungeons.blood` |
 | `dungeons-mods-installed`, `dungeons-mods-remove` | `dungeonmods.blood` |
 | `global-skins-list`, `global-skins-setting`, `global-skins-remove` | `skins.blood` |
-| `enhancement-folder`, `enhancement-enable`, `enhancement-remove` (not `vanillartx-tuner`), `enhancement-mod-remove`, `enhancement-dll-add`, `enhancement-dll-setting`, `enhancement-dll-remove` | `enhancements.blood` |
+| `enhancement-folder`, `enhancement-enable`, `enhancement-remove` (not `vanillartx-tuner`; `markclient` also leaves the profile's Wine folders), `enhancement-mod-remove`, `enhancement-dll-add`, `enhancement-dll-setting`, `enhancement-dll-remove` | `enhancements.blood` |
 | `enhancements-status` | `enhancements.blood`, `levilamina.blood`, `levimods.blood`, `raytracing.blood` |
 | `arke-prepare`, `arke-detected`, `arke-settings-ack`, `arke-settings-warning` | `arke.blood` |
 | `profile-remove`, `profile-delete`, `delete-build` | `lifecycle.blood` |

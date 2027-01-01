@@ -1,4 +1,13 @@
 /* fr-CA — LauncherLanguage. Keys are the launcher's English literals. Full table; Canadian French refinements over the French table. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh ajoute cette version à MarkClient pour vous : vous n’avez pas besoin de son « Import ». L’injection de DLL reste désactivée tant que MarkClient est activé.";
+"Some servers don’t allow client mods." = "Certains serveurs n'autorisent pas les modifications de clients.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "L’installation télécharge aussi Microsoft WebView2 (environ 280 Mo) et nécessite environ 1,5 Go d’espace libre.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial ou MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient est un client Minecraft payant avec son propre lanceur, téléchargé depuis markclient.com et installé dans ce profil. Son lanceur gère la connexion, vérifie MarkClient Plus et lance Minecraft. C’est un projet distinct, avec ses propres conditions. Certains serveurs n'autorisent pas les modifications de clients.";
+"MarkClient is off: this build launches without it." = "MarkClient est désactivé : cette version se lance sans lui.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient s’ouvre quand vous appuyez sur « Jouer ». Connectez-vous, puis appuyez sur son bouton « Launch » pour lancer Minecraft. MarkClient Plus est nécessaire.";
+"MarkClient’s website" = "Le site web de MarkClient";
 "\n\nSee Activity for details." = "\n\nVoir l'activité pour plus de détails.";
 "\n\nUsed by: " = "\n\nUtilisé par : ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nVos mondes, add-ons, skins et connexions sont conservés.";
@@ -1114,7 +1123,6 @@
 "Let’s make some worlds." = "Créons des univers.";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina est désactivé : cette version est lancée sans ce module ni aucun autre mod. Vos mods restent installés.";
-"LeviLamina or Flarial" = "LeviLamina ou Flarial";
 "LeviLamina version" = "Version LeviLamina";
 "Library/Application Support" = "Bibliothèque/Support des applications";
 "Licensed main image staged on verified RAM disk" = "Image principale sous licence chargée sur un disque RAM vérifié";

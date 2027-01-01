@@ -1,4 +1,13 @@
 /* sq — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh e shton këtë build në MarkClient për ty, ndaj nuk të duhet “Import” i tij. Injektimi i DLL mbetet joaktiv ndërsa MarkClient është aktiv.";
+"Some servers don’t allow client mods." = "Disa serverë nuk lejojnë mode klienti.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Instalimi shkarkon edhe Microsoft WebView2 (rreth 280 MB) dhe kërkon rreth 1,5 GB hapësirë të lirë.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial ose MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient është një klient Minecraft me pagesë me nisësin e vet, i shkarkuar nga markclient.com dhe i instaluar në këtë profil. Nisësi i tij kryen hyrjen, kontrollon MarkClient Plus dhe nis Minecraft. Është një projekt më vete me kushtet e veta. Disa serverë nuk lejojnë mode klienti.";
+"MarkClient is off: this build launches without it." = "MarkClient është joaktiv: ky build niset pa të.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient hapet kur shtyp “Luaj”. Hyr në llogari atje, pastaj shtyp butonin “Launch” për të nisur Minecraft. Kërkon MarkClient Plus.";
+"MarkClient’s website" = "Faqja e MarkClient";
 "\n\nSee Activity for details." = "Shih aktivitetin për hollësi.";
 "\n\nUsed by: " = "Nga:";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "Me të vërtetë, jeta juaj (të keqe) janë të përhershme, me stoli (të mëdha) dhe me mrekulli (të vogla).";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "Le të krijojmë disa botë.";
 "LeviLamina" = "Levilamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina është çaktivizuar: ky ndërtim nis pa të ose pa asnjë mod. Modet tuaja mbeten të instaluara.";
-"LeviLamina or Flarial" = "LeviLamina ose Flarial";
 "LeviLamina version" = "Versioni i LeviLamina";
 "Library/Application Support" = "Biblioteka/Mbështetje për aplikacionet";
 "Licensed main image staged on verified RAM disk" = "Imazhi kryesor i licencuar i vendosur në disk RAM të verifikuar.";

@@ -290,6 +290,10 @@ class BloodLaunchTests(unittest.TestCase):
         write(self.data / 'controllers/gamecontrollerdb.txt', b'\xff\r\n030000004c050000e60c000000000000,Mine,a:b1,\r\n')
         self.same('dxmt')
 
+    def test_markclient_in_the_games_place(self):
+        # the service's choice goes on to wine-handoff.py with the rest of the environment
+        self.same('fex-mullion', env={'BOM_MARKCLIENT': '1', 'BOM_MARKCLIENT_WINE': '/x/bin/wine'})
+
     def test_preview_and_its_settings(self):
         self.same('dxmt')
         self.game = self.preview

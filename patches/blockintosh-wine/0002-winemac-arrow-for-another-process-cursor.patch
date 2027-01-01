@@ -1,0 +1,27 @@
+winemac: Show the arrow when a cursor belongs to another process.
+
+For blockintosh-wine's patches/wine.patch and patches/wine-x86_64.patch (Blockintosh Wine 9.0: MetalSharp Wine src/wine
+fd68ac7c, src/wine-x86_64 b966080a); applies to both. Wine 10.0's patches (release/10.0) don't have it.
+A cursor's image can only be read in the process that made it. When a child window of another process sets one (a WebView2
+page in MarkClient's launcher), the process with the Mac window gets the handle alone, and macdrv_SetCursor returned
+without a change. The pointer had been hidden by an earlier NULL cursor, so it stayed invisible over the whole page.
+It is now an arrow there; the page's hand and text cursors still don't show.
+
+diff --git a/dlls/winemac.drv/mouse.c b/dlls/winemac.drv/mouse.c
+index af1c2ef..8331ab6 100644
+--- a/dlls/winemac.drv/mouse.c
++++ b/dlls/winemac.drv/mouse.c
+@@ -837,8 +837,11 @@ void macdrv_SetCursor(HWND hwnd, HCURSOR cursor)
+         info.cbSize = sizeof(info);
+         if (!get_icon_info(cursor, &info))
+         {
+-            WARN("GetIconInfoExW failed\n");
+-            return;
++            /* A cursor belongs to the process that made it. When a child window of another process (WebView2's page)
++             * sets one, only its handle gets here. Show the arrow: the cursor may be hidden from an earlier NULL one. */
++            WARN("GetIconInfoExW failed, using the arrow\n");
++            cursor_name = CFRetain(CFSTR("arrowCursor"));
++            goto done;
+         }
+ 
+         if ((cursor_name = copy_system_cursor_name(&info)))

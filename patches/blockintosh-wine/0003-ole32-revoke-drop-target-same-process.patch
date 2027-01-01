@@ -1,0 +1,36 @@
+ole32: Refuse RevokeDragDrop for a window of another process, as RegisterDragDrop does.
+
+For blockintosh-wine's patches/wine.patch and patches/wine-x86_64.patch (Blockintosh Wine 9.0: MetalSharp Wine src/wine
+fd68ac7c, src/wine-x86_64 b966080a); applies to both. Wine 10.0's patches (release/10.0) don't have it.
+The drop target is a pointer in the process that registered it. MarkClient's launcher revokes the ones on WebView2's child
+windows; under Rosetta that read an invalid pointer and the launcher crashed. Where it didn't crash, it removed the other
+process's registration. Blockintosh Wine's build script swaps in ntdll.so, winemac.so and imm32.dll only, so it needs
+ole32.dll added for this one.
+
+diff --git a/dlls/ole32/ole2.c b/dlls/ole32/ole2.c
+index c18a46a..fa733a1 100644
+--- a/dlls/ole32/ole2.c
++++ b/dlls/ole32/ole2.c
+@@ -627,6 +627,7 @@ HRESULT WINAPI RegisterDragDrop(HWND hwnd, LPDROPTARGET pDropTarget)
+  */
+ HRESULT WINAPI RevokeDragDrop(HWND hwnd)
+ {
++  DWORD pid = 0;
+   HANDLE map;
+   IStream *stream;
+   IDropTarget *drop_target;
+@@ -640,6 +641,14 @@ HRESULT WINAPI RevokeDragDrop(HWND hwnd)
+     return DRAGDROP_E_INVALIDHWND;
+   }
+ 
++  /* as in RegisterDragDrop: the drop target is a pointer in the process that registered it */
++  GetWindowThreadProcessId(hwnd, &pid);
++  if (pid != GetCurrentProcessId())
++  {
++    FIXME("revoke for another process windows is disabled\n");
++    return DRAGDROP_E_INVALIDHWND;
++  }
++
+   /* no registration data */
+   if (!(map = get_droptarget_handle(hwnd)))
+     return DRAGDROP_E_NOTREGISTERED;

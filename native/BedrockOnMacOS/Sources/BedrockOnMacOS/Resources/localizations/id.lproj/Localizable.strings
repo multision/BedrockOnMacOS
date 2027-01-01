@@ -1,4 +1,13 @@
 /* id — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh menambahkan build ini ke MarkClient untuk Anda, jadi Anda tidak memerlukan fitur “Import”. Injeksi DLL tetap nonaktif selama MarkClient aktif.";
+"Some servers don’t allow client mods." = "Beberapa server tidak mengizinkan mod klien.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Pemasangan juga mengunduh Microsoft WebView2 (sekitar 280 MB) dan memerlukan sekitar 1,5 GB ruang kosong.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial atau MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient adalah klien Minecraft berbayar dengan peluncurnya sendiri, yang diunduh dari markclient.com dan dipasang di profil ini. Peluncurnya menangani proses masuk, memeriksa MarkClient Plus, dan memulai Minecraft. Ini proyek terpisah dengan ketentuannya sendiri. Beberapa server tidak mengizinkan mod klien.";
+"MarkClient is off: this build launches without it." = "MarkClient dinonaktifkan: pengembangan ini diluncurkan tanpa itu.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient terbuka saat Anda menekan “Main”. Masuk di sana, lalu tekan tombol “Launch” untuk memulai Minecraft. MarkClient Plus diperlukan.";
+"MarkClient’s website" = "Situs web MarkClient";
 "\n\nSee Activity for details." = "\n\nLihat Aktivitas untuk detailnya.";
 "\n\nUsed by: " = "\n\nDigunakan oleh: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nDunia, add-on, kulit, dan log masuk Anda disimpan.";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "Ayo kita ciptakan beberapa dunia.";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina dinonaktifkan: build ini diluncurkan tanpa LeviLamina maupun mod apa pun. Mod-mod Anda tetap terpasang.";
-"LeviLamina or Flarial" = "LeviLamina atau Flarial";
 "LeviLamina version" = "Versi LeviLamina";
 "Library/Application Support" = "Perpustakaan/Dukungan Aplikasi";
 "Licensed main image staged on verified RAM disk" = "Gambar utama berlisensi yang ditampilkan pada RAM disk yang terverifikasi";

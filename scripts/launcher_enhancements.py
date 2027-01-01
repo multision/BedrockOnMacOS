@@ -26,9 +26,9 @@ from launcher_content import content_roots, installed_packs, read_pack_manifest,
 from launcher_versions import game_version, manifest_version, receipt_matches
 import launcher_levilamina as levilamina
 
-IDS = ('levilamina', 'betterrtx', 'vanillartx-tuner', 'flarial')
-# the mod loaders a build chooses between: both rewrite the running game, so turning one on turns the other off
-LOADERS = {'levilamina': 'LeviLamina', 'flarial': 'Flarial'}
+IDS = ('levilamina', 'betterrtx', 'vanillartx-tuner', 'flarial', 'markclient')
+# the mod loaders a build chooses between: each rewrites the running game, so turning one on turns the others off
+LOADERS = {'levilamina': 'LeviLamina', 'flarial': 'Flarial', 'markclient': 'MarkClient'}
 MATERIALS = ('RTXStub.material.bin', 'RTXPostFX.Tonemapping.material.bin', 'RTXPostFX.Bloom.material.bin')
 MAX_BYTES = 256 * 1024 * 1024
 # LeviLamina's releases, the Minecraft build each supports and their dependencies: launcher_levilamina's index.
@@ -191,7 +191,7 @@ def loader_on(prefix, game, identifier):
 
 
 def leave_out_other_loader(prefix, game, identifier):
-    """One mod loader at a time: the other one stays installed, with its mods, and is left out of launches."""
+    """One mod loader at a time: another one stays installed, with its mods, and is left out of launches."""
     for other, name in LOADERS.items():
         if other != identifier and loader_on(prefix, game, other):
             (root_for(prefix, game, other) / DISABLED).write_text('Left out of launches: ' + LOADERS[identifier] +
@@ -568,7 +568,7 @@ def install(prefix, game, version, identifier, source=None, replace=False, loade
     the new one is ready, and the enhancement keeps its on or off state. loader_version: the LeviLamina release to
     install, which must support this build; the recommended one when not given."""
     current = root_for(prefix, game, identifier)
-    replacing = replace and identifier in ('betterrtx', 'levilamina', 'flarial') and (current / 'receipt.json').is_file()
+    replacing = replace and identifier in ('betterrtx', 'levilamina', 'flarial', 'markclient') and (current / 'receipt.json').is_file()
     if current.exists() and not replacing:
         raise RuntimeError('Remove the existing enhancement before installing another version.')
     release = levi_release(version, loader_version) if identifier == 'levilamina' else None
@@ -590,8 +590,12 @@ def install(prefix, game, version, identifier, source=None, replace=False, loade
         elif identifier == 'flarial':
             import launcher_flarial as flarial
             client = flarial.download(stage / 'payload', manifest_version(game))
+        elif identifier == 'markclient':
+            # its own setup put it in the profile's Wine folder (launcher_markclient.install)
+            import launcher_markclient as markclient
+            client = {'version': markclient.installed_version(prefix)}
         receipt = {'version': release['version'] if identifier == 'levilamina' else
-                   str(client['sequence']) if identifier == 'flarial' else version,
+                   str(client['sequence']) if identifier == 'flarial' else client['version'] if identifier == 'markclient' else version,
                    'gameVersion': version, 'packageVersion': manifest_version(game)}
         if identifier == 'betterrtx':
             receipt['preset'] = Path(source).stem[:200]
@@ -645,6 +649,11 @@ def remove(prefix, game, identifier):
             print('Kept client mods and configuration at: ' + str(retained), flush=True)
     if root.exists():
         shutil.rmtree(root)
+    if identifier == 'markclient' and not installed_on(prefix, identifier):
+        import launcher_markclient as markclient
+        scope = shared_store(Path(prefix).absolute())
+        markclient.uninstall(scope[1] if scope else [prefix])
+        print('MarkClient was removed from this profile. Its sign-in and settings stay in the profile.', flush=True)
     print('Removed optional enhancement: ' + identifier, flush=True)
 
 

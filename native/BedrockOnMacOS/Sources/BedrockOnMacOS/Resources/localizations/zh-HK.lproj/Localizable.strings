@@ -1,4 +1,13 @@
 /* zh-HK — LauncherLanguage. Keys are the launcher's English literals. Shares the Traditional table, as macOS zh-HK does. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh 會替你把此版本加入 MarkClient，因此不需要使用它的「Import」。MarkClient 開啟時，DLL 注入保持關閉。";
+"Some servers don’t allow client mods." = "有些伺服器不允許客戶端模組。";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "安裝時還會下載 Microsoft WebView2（約 280 MB），需要約 1.5 GB 可用空間。";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina、Flarial或MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient 是一款付費的 Minecraft 用戶端，帶有自己的啟動器，從 markclient.com 下載並安裝到此設定檔中。它的啟動器負責登入、檢查 MarkClient Plus 並啟動 Minecraft。它是一個獨立的專案，有自己的條款。有些伺服器不允許客戶端模組。";
+"MarkClient is off: this build launches without it." = "MarkClient 已關閉：此版本在沒有它的情況下即可啟動。";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "按下「開始遊戲」時會開啟 MarkClient。在其中登入，然後按它的「Launch」按鈕啟動 Minecraft。需要 MarkClient Plus。";
+"MarkClient’s website" = "MarkClient的網站";
 "\n\nSee Activity for details." = "\n\n查看活動以獲取詳細資訊。";
 "\n\nUsed by: " = "\n\n使用者： ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\n您的世界、附加元件、皮膚和登入都保留在裡面。";
@@ -1114,7 +1123,6 @@
 "Let’s make some worlds." = "讓我們來創造一些世界吧。";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina 已停用：此版本將在不包含該模組或任何其他模組的情況下發布。您的模組仍會保留。";
-"LeviLamina or Flarial" = "LeviLamina或Flarial";
 "LeviLamina version" = "LeviLamina 版本";
 "Library/Application Support" = "函式庫／應用程式支援";
 "Licensed main image staged on verified RAM disk" = "已授權的主圖已部署於經過驗證的 RAM 磁碟上";

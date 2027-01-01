@@ -195,7 +195,7 @@ struct EnhancementsView: View {
     @State private var selectedID = "levilamina"
     private let identifiers = ["mod-loader", "betterrtx", "vanillartx-tuner", "dll-injection"]
     /// the choices behind the Mod Loader tile; one is on at a time (launcher_enhancements.LOADERS)
-    private static let loaders = ["levilamina", "flarial"]
+    private static let loaders = ["levilamina", "flarial", "markclient"]
     private var loaderSelected: Bool { Self.loaders.contains(selectedID) }
     private func loaderAvailable(_ id: String) -> Bool { snapshot?.items.first { $0.id == id }?.canInstall != false }
     /// the loader this build launches with: the installed one that is on, else an installed one, else LeviLamina (or
@@ -385,6 +385,7 @@ struct EnhancementsView: View {
         case "mod-loader": "Mod Loader"
         case "levilamina": "LeviLamina"
         case "flarial": "Flarial"
+        case "markclient": "MarkClient"
         case "betterrtx": "BetterRTX"
         case "dll-injection": "DLL Injection"
         default: "Vanilla RTX Tuner"
@@ -394,17 +395,18 @@ struct EnhancementsView: View {
         switch id {
         case "levilamina": "An experimental client mod loader for native Bedrock mods. Installs the loader and its matching dependencies. Requires a supported Release build; compatibility under Wine may vary."
         case "flarial": "Flarial Client adds modules, a HUD and cosmetics to Minecraft. It’s downloaded from flarial.xyz, checked against Flarial’s signature, and loaded once Minecraft is running; the game files stay untouched. It’s a separate project with its own terms, and Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods."
+        case "markclient": "MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods."
         case "dll-injection": "Load your own 64-bit Windows DLLs into Minecraft once it’s running, in the order listed. Separate from LeviLamina: nothing is patched, and the game files stay untouched. Each DLL is copied into this profile for this build. A DLL runs with full access to the game, so only add DLLs you trust; some servers don’t allow client modifications."
         case "betterrtx": "Give ray tracing a new look. Download a preset from BetterRTX, then install its .rtpack file for this build. Choose a preset made for your Minecraft version."
         default: "Native controls for fog distance, emissivity and roughness in compatible RTX packs. Changes are backed up and each pass starts from the original. This provides a focused set of tuning tools; the Windows Vanilla RTX App has additional features."
         }
     }
     private func website(_ id: String) -> URL {
-        URL(string: id == "flarial" ? "https://flarial.xyz/" : id == "levilamina" ? "https://docs.levimc.org/LeviLamina/user_guides/install_on_client/" : id == "betterrtx" ? "https://bedrock.graphics/install/" : "https://github.com/Vanilla-RTX/Vanilla-RTX-App")!
+        URL(string: id == "flarial" ? "https://flarial.xyz/" : id == "markclient" ? "https://markclient.com/" : id == "levilamina" ? "https://docs.levimc.org/LeviLamina/user_guides/install_on_client/" : id == "betterrtx" ? "https://bedrock.graphics/install/" : "https://github.com/Vanilla-RTX/Vanilla-RTX-App")!
     }
     private func summary(_ id: String) -> String {
         switch id {
-        case "mod-loader": "LeviLamina or Flarial"
+        case "mod-loader": "LeviLamina, Flarial or MarkClient"
         case "betterrtx": "Ray tracing shader presets"
         case "dll-injection": "Load your own .dll mods"
         default: "Fog, emissivity & roughness controls"
@@ -618,6 +620,7 @@ struct EnhancementsView: View {
             Text(title(selectedID)).font(.system(size: 17, weight: .semibold))
             LauncherNote(selectedID == "levilamina" ? "Load compatible Bedrock client mods. Each LeviLamina release is made for one Minecraft Release build." :
                          selectedID == "flarial" ? "A Minecraft mod with modules, a HUD and cosmetics. Each release is made for one Minecraft version." :
+                         selectedID == "markclient" ? "MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." :
                          selectedID == "betterrtx" ? "Install a .rtpack preset made for your Minecraft version." :
                          selectedID == "dll-injection" ? "Load 64-bit .dll mods into Minecraft after it starts. Works on any build." :
                          "Tune compatible resource packs with original files kept as backups.")
@@ -658,6 +661,11 @@ struct EnhancementsView: View {
                         modList
                     }
                     if item.id == "flarial" { flarialControls(item) }
+                    if item.id == "markclient" {
+                        HStack(spacing: 8) { toggleButton(item) }
+                        LauncherNote(item.enabled == false ? "MarkClient is off: this build launches without it." :
+                                     "Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on.")
+                    }
                     if item.id == "betterrtx" {
                         if let preset = item.preset { LauncherDetail(title: "Preset", value: preset) }
                         HStack(spacing: 8) {
@@ -687,6 +695,9 @@ struct EnhancementsView: View {
                         }.buttonStyle(MintButtonStyle()).disabled(!model.canOperate)
                     } else {
                     if item.id == "levilamina" { leviVersionPicker(item) }
+                    if item.id == "markclient", item.canInstall {
+                        LauncherNote("Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space.")
+                    }
                     HStack(spacing: 8) {
                         Button { item.id == "levilamina" ? installLevi(leviChoice ?? leviVersions?.recommended, replace: false) : change(item.id) } label: {
                             Label(item.id == "betterrtx" ? "INSTALL PRESET…" : "INSTALL", systemImage: "arrow.down.circle.fill")
@@ -710,6 +721,9 @@ struct EnhancementsView: View {
             if selectedID == "flarial" {
                 LauncherNote("Blockintosh is not an official partner of Flarial. Some servers don’t allow client mods.")
             }
+            if selectedID == "markclient" {
+                LauncherNote("Some servers don’t allow client mods.")
+            }
             if !loaderSelected && selectedID != "dll-injection" { graphicsRequirement }
             LauncherDivider()
             if selectedID == "levilamina" {
@@ -721,14 +735,14 @@ struct EnhancementsView: View {
                 LauncherNote("Choose client mods made for LeviLamina \(snapshot?.items.first { $0.id == "levilamina" }?.version ?? "26.60"), then put them in the mods folder. Server plugins don’t run in the game client.")
             }
             if selectedID != "dll-injection" {
-                LauncherAction(title: selectedID == "betterrtx" ? "Browse presets" : selectedID == "flarial" ? "Flarial’s website" : "Project & help", symbol: "arrow.up.right") {
+                LauncherAction(title: selectedID == "betterrtx" ? "Browse presets" : selectedID == "flarial" ? "Flarial’s website" : selectedID == "markclient" ? "MarkClient’s website" : "Project & help", symbol: "arrow.up.right") {
                     NSWorkspace.shared.open(website(selectedID))
                 }
             }
             LauncherDetails(title: "About this enhancement") { LauncherNote(detail(selectedID)) }
         }
     }
-    /// LeviLamina or Flarial: which one the panel shows, and which one this build uses
+    /// LeviLamina, Flarial or MarkClient: which one the panel shows, and which one this build uses
     @ViewBuilder private var loaderPicker: some View {
         HStack(spacing: 8) {
             ForEach(Self.loaders, id: \.self) { id in

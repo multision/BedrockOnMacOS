@@ -1,4 +1,13 @@
 /* ar — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "يضيف Blockintosh هذا الإصدار إلى MarkClient نيابةً عنك، فلا تحتاج إلى خيار «Import» فيه. يبقى حقن ملفات DLL متوقفًا ما دام MarkClient قيد التشغيل.";
+"Some servers don’t allow client mods." = "بعض الخوادم لا تسمح بتعديلات العميل.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "ينزّل التثبيت أيضًا Microsoft WebView2 (حوالي 280 م.ب) ويحتاج إلى نحو 1.5 غ.ب من المساحة الخالية.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina، Flarial أو MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient عميل مدفوع للعبة Minecraft له مشغّل خاص به، يُنزَّل من markclient.com ويُثبَّت في هذا الملف الشخصي. يتولى مشغّله تسجيل الدخول والتحقق من MarkClient Plus وبدء Minecraft. وهو مشروع مستقل له شروطه الخاصة. بعض الخوادم لا تسمح بتعديلات العميل.";
+"MarkClient is off: this build launches without it." = "MarkClient متوقف: هذا البناء يبدأ بدونها.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "يفتح MarkClient عند الضغط على «العب». سجّل الدخول هناك، ثم اضغط زر «Launch» لبدء Minecraft. يتطلب MarkClient Plus.";
+"MarkClient’s website" = "موقع MarkClient الإلكتروني";
 "\n\nSee Activity for details." = "\n\nانظر النشاط للحصول على التفاصيل.";
 "\n\nUsed by: " = "\n\nمستخدم بواسطة: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nيتم الاحتفاظ بعالمك والإضافات والملصقات وتسجيل الدخول.";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "دعونا نبتكر بعض العوالم.";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "تم تعطيل LeviLamina: يتم إطلاق هذا الإصدار بدونها أو بدون أي تعديلات. ستظل تعديلاتك مثبتة.";
-"LeviLamina or Flarial" = "LeviLamina أو Flarial";
 "LeviLamina version" = "إصدار LeviLamina";
 "Library/Application Support" = "المكتبة/دعم التطبيقات";
 "Licensed main image staged on verified RAM disk" = "الصورة الرئيسية المرخصة تم عرضها على قرص ذاكرة الوصول العشوائي (RAM) تم التحقق من صحته";

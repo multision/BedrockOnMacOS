@@ -1,4 +1,13 @@
 /* vi — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh tự thêm bản dựng này vào MarkClient, nên bạn không cần dùng “Import” của nó. Tính năng chèn DLL sẽ tắt khi MarkClient đang bật.";
+"Some servers don’t allow client mods." = "Một số máy chủ không cho phép người dùng chỉnh sửa máy chủ.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Quá trình cài đặt cũng tải Microsoft WebView2 (khoảng 280 MB) và cần khoảng 1,5 GB dung lượng trống.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial hoặc MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient là một ứng dụng khách Minecraft trả phí có trình khởi chạy riêng, được tải từ markclient.com và cài vào hồ sơ này. Trình khởi chạy của nó xử lý việc đăng nhập, kiểm tra MarkClient Plus và khởi động Minecraft. Đây là một dự án riêng với các điều khoản riêng. Một số máy chủ không cho phép người dùng chỉnh sửa máy chủ.";
+"MarkClient is off: this build launches without it." = "MarkClient đã tắt: bản dựng này khởi chạy mà không có nó.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient mở ra khi bạn nhấn “Chơi”. Đăng nhập tại đó, rồi nhấn nút “Launch” để khởi động Minecraft. Cần có MarkClient Plus.";
+"MarkClient’s website" = "Trang web của MarkClient";
 "\n\nSee Activity for details." = "\n\nXem Hoạt động để biết chi tiết.";
 "\n\nUsed by: " = "\n\nĐược sử dụng bởi: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nThế giới, các tiện ích bổ sung, lớp da và đăng nhập của bạn được giữ lại.";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "Hãy làm một số thế giới.";
 "LeviLamina" = "Name";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina đã tắt: tòa nhà này khởi động mà không có nó hay bất kỳ bản chỉnh sửa nào. Bản chỉnh sửa của anh vẫn được cài đặt.";
-"LeviLamina or Flarial" = "LeviLamina hoặc Flarial";
 "LeviLamina version" = "Name";
 "Library/Application Support" = "Hỗ trợ thư viện/ Ứng dụng";
 "Licensed main image staged on verified RAM disk" = "Đã cấp bằng ảnh chính được sắp xếp trên đĩa RAM đã kiểm tra";

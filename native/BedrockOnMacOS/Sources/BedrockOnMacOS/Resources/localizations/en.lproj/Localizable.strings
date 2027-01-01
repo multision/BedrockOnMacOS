@@ -1,4 +1,13 @@
 /* English: the launcher's own language, shipped as a real localization so macOS never has to guess which table "en" means. Identity export: every UI string and description, key = value. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on.";
+"Some servers don’t allow client mods." = "Some servers don’t allow client mods.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial or MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods.";
+"MarkClient is off: this build launches without it." = "MarkClient is off: this build launches without it.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus.";
+"MarkClient’s website" = "MarkClient’s website";
 "\n\nSee Activity for details." = "\n\nSee Activity for details.";
 "\n\nUsed by: " = "\n\nUsed by: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nYour worlds, add-ons, skins and sign-ins are kept.";
@@ -1109,7 +1118,6 @@
 "Let’s make some worlds." = "Let’s make some worlds.";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina is off: this build launches without it or any mods. Your mods stay installed.";
-"LeviLamina or Flarial" = "LeviLamina or Flarial";
 "LeviLamina version" = "LeviLamina version";
 "Library/Application Support" = "Library/Application Support";
 "Licensed main image staged on verified RAM disk" = "Licensed main image staged on verified RAM disk";

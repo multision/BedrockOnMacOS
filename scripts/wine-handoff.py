@@ -175,16 +175,28 @@ with native_file_picker(env) as picker_env:
         if pe + 84 <= len(header):
             wine_env['BOM_GAME_IMAGE_SIZE'] = str(struct.unpack_from('<I', header, pe + 24 + 56)[0])
     diagnostics.record_graphics(command, stage, wine_env)
+    # MarkClient, where the service chose it for this launch: its launcher starts the game, and it doesn't work together
+    # with other client DLLs
+    markclient = None
+    if os.environ.get('BOM_MARKCLIENT') == '1':
+        import launcher_markclient as markclient
     # player-chosen DLLs (Add-ons → Enhancements → DLL injection), loaded once the game is running
     import launcher_dll_injection
-    injector = launcher_dll_injection.start(Path(os.environ['WINEPREFIX']), game, wine, wine_env,
+    injector = None if markclient else launcher_dll_injection.start(
+                                            Path(os.environ['WINEPREFIX']), game, wine, wine_env,
                                             emit=lambda message: print(message, flush=True),
                                             d3d11on12=(backend in launcher_dll_injection.DIRECTX11_BACKENDS and
                                                        os.environ.get('BOM_GRAPHICS_DISABLE_D3D12') != '1'))
-    # the profile's DLSS mode for GPTK's DLSS bridge, loaded as soon as the game starts
+    # the profile's DLSS mode for GPTK's DLSS bridge, loaded as soon as the game starts (from MarkClient: when the player
+    # presses Launch there)
     import launcher_gptk_dlss
-    gptk_dlss = launcher_gptk_dlss.start(wine, wine_env, emit=lambda message: print(message, flush=True))
-    if (stage / 'mods/arke/arke.dll').is_file():
+    gptk_dlss = launcher_gptk_dlss.start(wine, wine_env, emit=lambda message: print(message, flush=True),
+                                         timeout=markclient.PATIENCE if markclient else launcher_dll_injection.GAME_TIMEOUT)
+    if markclient:
+        result = subprocess.CompletedProcess(command, markclient.play(
+            Path(os.environ['WINEPREFIX']), stage, wine, wine_env, emit=lambda message: print(message, flush=True),
+            helper=gptk_dlss))
+    elif (stage / 'mods/arke/arke.dll').is_file():
         import launcher_arke_shutdown
         from launcher_process import run_streamed
         evidence = launcher_arke_shutdown.ShutdownEvidence()

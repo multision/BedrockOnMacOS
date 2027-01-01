@@ -72,8 +72,8 @@ Known limits:
   (Direct3D 12, AMD GPUs only), chosen in Settings → Runtime. Game Mode hosts,
   Windows 10 Edition, FEX and GPTK are Apple silicon only.
 - **Enhancements.** An opt-in mod loader, LeviLamina (choose, upgrade or
-  downgrade its version, with a LeviMC mod library) or Flarial (Blockintosh is
-  not officially partnered with Flarial), BetterRTX presets, a
+  downgrade its version, with a LeviMC mod library), Flarial or MarkClient
+  (Blockintosh is not officially partnered with Flarial), BetterRTX presets, a
   native Vanilla RTX tuner and DLL injection, all in Add-ons → Enhancements.
   From 0.7.1, client DLLs such as Vesper and Latite work with DLL injection,
   on GPTK too. See

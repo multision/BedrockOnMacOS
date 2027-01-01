@@ -59,8 +59,9 @@ def configure_launch(identifier, env, dlss):
           flush=True)
 
 
-def start(wine, env, emit=print):
-    """Load the DLL into the game as soon as it starts; returns the helper process (or None). Never blocks Play."""
+def start(wine, env, emit=print, timeout=injection.GAME_TIMEOUT):
+    """Load the DLL into the game as soon as it starts; returns the helper process (or None). Never blocks Play.
+    timeout: how many seconds the helper waits for the game."""
     if not env.get(ENVIRONMENT) or env.get('D3DM_ENABLE_METALFX') != '1':
         return None
     if not injection.HELPER.is_file() or not HOOK.is_file():
@@ -68,7 +69,7 @@ def start(wine, env, emit=print):
         return None
     helper_env = {key: value for key, value in env.items() if key not in injection.HOST_KEYS}
     helper_env['WINEDEBUG'] = '-all'
-    command = [str(wine), str(injection.HELPER), 'inject', str(injection.GAME_TIMEOUT), '0', injection.windows_path(HOOK)]
+    command = [str(wine), str(injection.HELPER), 'inject', str(timeout), '0', injection.windows_path(HOOK)]
     try:
         process = subprocess.Popen(command, env=helper_env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                    stdin=subprocess.DEVNULL, text=True, errors='replace')

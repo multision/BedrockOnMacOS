@@ -564,6 +564,48 @@ class BloodBackendTests(unittest.TestCase):
         write(self.data / 'flarial-release.json', json.dumps({'release': {'sequence': 9, 'sha256': 'a'}}))
         self.assertTrue(self.same('enhancements-status', *here)['items'][3]['updateAvailable'])
 
+    def test_markclient_beside_the_other_loaders(self):
+        game, folder = self.installed_build()
+        here = ('--game-dir', str(game))
+        self.same_change('enhancement-enable', *here, '--id', 'markclient', '--enabled', 'on', refused=True)
+        for loader in ('levilamina', 'flarial', 'markclient'):
+            write(folder / loader / 'receipt.json', '{"version": "1.4.2", "gameVersion": "1.21.0", "packageVersion": "1.21.0.0"}')
+        self.same_change('enhancement-enable', *here, '--id', 'markclient', '--enabled', 'on')
+        self.assertFalse((folder / 'markclient/disabled').exists())
+        self.assertTrue((folder / 'levilamina/disabled').is_file() and (folder / 'flarial/disabled').is_file())
+        # Rosetta waits for a Wine patch
+        for runtime, can in (('metalsharp-fex', True), ('mcsoda-x64', False)):
+            row = self.same('--runtime', runtime, 'enhancements-status', *here)['items'][4]
+            self.assertEqual((row['id'], row['installed'], row['canInstall'], row['detail'] is None), ('markclient', True, can, can))
+        self.same_change('enhancement-enable', *here, '--id', 'flarial', '--enabled', 'on')
+        self.assertTrue((folder / 'markclient/disabled').is_file())
+        # its program goes from every Wine folder of the profile, once no other build uses it; its data stays
+        local = 'drive_c/users/crossover/AppData/Local'
+        programs = []
+        for runtime in ('metalsharp-fex', 'mcsoda-x64'):
+            wine = self.data / 'default/prefixes' / runtime / local
+            programs.append(write(wine / 'Programs/MarkClient/markclient-launcher.exe'))
+            write(wine / 'Programs/MarkClient/resources/a.dll')
+            write(wine / 'Programs/Other/other.exe')
+            write(wine / 'MarkClient/launcher.json', '{}')
+        other = folder.parent / ('0' * 24) / 'markclient/receipt.json'
+        write(other, '{"gameVersion": "1.20.0"}')
+        self.assertNotIn('from this profile', self.same_change('enhancement-remove', *here, '--id', 'markclient'))
+        self.assertTrue(all(path.is_file() for path in programs) and not (folder / 'markclient').exists())
+        other.unlink()
+        write(folder / 'markclient/receipt.json', '{"version": "1.4.2", "gameVersion": "1.21.0"}')
+        self.assertIn('from this profile', self.same_change('enhancement-remove', *here, '--id', 'markclient'))
+        self.assertFalse(any(path.parent.exists() for path in programs))
+        for runtime in ('metalsharp-fex', 'mcsoda-x64'):
+            wine = self.data / 'default/prefixes' / runtime / local
+            self.assertTrue((wine / 'MarkClient/launcher.json').is_file() and (wine / 'Programs/Other/other.exe').is_file())
+        # a linked folder is Python's to look into, and nothing is taken first
+        write(folder / 'markclient/receipt.json', '{"version": "1.4.2", "gameVersion": "1.21.0"}')
+        outside = write(self.top / 'outside/markclient-launcher.exe')
+        (wine / 'Programs/MarkClient').symlink_to(outside.parent)
+        self.assertEqual(self.blood('enhancement-remove', *here, '--id', 'markclient').returncode, 3)
+        self.assertTrue((folder / 'markclient/receipt.json').is_file() and outside.is_file())
+
     def test_dll_injection_settings(self):
         game, folder = self.installed_build()
         here = ('--game-dir', str(game))

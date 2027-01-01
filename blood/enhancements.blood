@@ -65,9 +65,9 @@ pub fn folder(p: blockintosh.places.Places, r: blockintosh.arguments.Request, pr
 }
 
 /// The mod loaders a build chooses between (launcher_enhancements.LOADERS): one is on at a time.
-priv fn loaders() -> Vec<(str, str)> { [("levilamina", "LeviLamina"), ("flarial", "Flarial")] }
+priv fn loaders() -> Vec<(str, str)> { [("levilamina", "LeviLamina"), ("flarial", "Flarial"), ("markclient", "MarkClient")] }
 
-/// The other mod loader stays installed and is left out of launches; what Python says about it.
+/// Any other mod loader stays installed and is left out of launches; what Python says about it.
 priv fn leave_out_others(base: str, id: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let chosen = ""
     for (loader, name) in loaders() { if loader == id { chosen = name.clone() } }
@@ -266,8 +266,40 @@ priv fn add_dll(base: str, r: blockintosh.arguments.Request) -> str needs { std.
     "${if known { "Replaced" } else { "Added" }} $name for DLL injection. Loads into Minecraft on its next launch."
 }
 
+/// MarkClient's program in each of the profile's Wine folders, as its own setup installs it (launcher_markclient.program):
+/// gone with the last build that uses it. Its sign-in and settings are in another folder, and stay.
+priv fn markclient_programs(p: blockintosh.places.Places, prefix: str, base: str) -> Option<Vec<str>> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let (root, _) = blockintosh.shared.context(p.data, prefix)? ?? fail no("a development prefix")
+    let store = blockintosh.files.parent_of(base)
+    for name in blockintosh.files.names(store) {
+        if name == blockintosh.files.name_of(base) { continue }
+        let record = blockintosh.files.read_json("$store/$name/markclient/receipt.json")? ?? continue
+        if !blockintosh.json.is_object(record) { fail no("an unreadable enhancement receipt") }
+        if blockintosh.json.get_text(record, "gameVersion") is .Some(_) { return .None }
+    }
+    let programs: Vec<str> = []
+    if blockintosh.files.is_link("$root/prefixes") { return .Some(programs) }
+    for runtime in blockintosh.files.names("$root/prefixes") {
+        if blockintosh.files.is_link("$root/prefixes/$runtime") { continue }
+        let users = "$root/prefixes/$runtime/drive_c/users"
+        for user in blockintosh.files.names(users) {
+            let program = "$users/$user/AppData/Local/Programs/MarkClient"
+            if !blockintosh.files.is_file("$program/markclient-launcher.exe") { continue }
+            // a link on the way could lead out of the Wine folder, which Python looks into
+            let way = "$root/prefixes/$runtime"
+            for part in ["drive_c", "users", user.clone(), "AppData", "Local", "Programs", "MarkClient", "markclient-launcher.exe"] {
+                way = "$way/$part"
+                if blockintosh.files.is_link(way) { fail no("a link to MarkClient") }
+            }
+            programs.push(program)
+            break
+        }
+    }
+    .Some(programs)
+}
+
 /// enhancement-remove. The player's own mods and their configuration are kept; restoring tuned packs is Python's.
-priv fn uninstall(base: str, r: blockintosh.arguments.Request, prefix: str) -> str needs { std.sys.Fs, std.sys.Random } fails { blockintosh.json.Handoff } {
+priv fn uninstall(p: blockintosh.places.Places, base: str, r: blockintosh.arguments.Request, prefix: str) -> str needs { std.sys.Fs, std.sys.Random } fails { blockintosh.json.Handoff } {
     let id = r.option("id") ?? ""
     let root = "$base/$id"
     if blockintosh.files.is_link(root) { fail no("a link in the enhancements") }
@@ -294,7 +326,12 @@ priv fn uninstall(base: str, r: blockintosh.arguments.Request, prefix: str) -> s
             said = "Kept client mods and configuration at: $kept\n"
         }
     }
+    let programs: Option<Vec<str>> = if id == "markclient" { markclient_programs(p, prefix, base)? } else { Option.None }
     std.sys.Fs.remove_tree(root) catch { std.sys.IoError { .. } => fail no("an enhancement that can't be deleted") }
+    if programs is .Some(found) {
+        for program in found { std.sys.Fs.remove_tree(program) catch { std.sys.IoError { .. } => fail no("MarkClient's program can't be deleted") } }
+        said = "MarkClient was removed from this profile. Its sign-in and settings stay in the profile.\n"
+    }
     "${said}Removed optional enhancement: $id"
 }
 
@@ -364,8 +401,19 @@ priv fn newest_flarial(p: blockintosh.places.Places) -> Option<i64> needs { std.
     blockintosh.json.get_int(release, "sequence")
 }
 
+/// Why a mod loader can't be used with this runtime or edition, whatever is installed (launcher_service's enhancements-status).
+priv fn kept_out(id: str, engine: str, release: bool) -> Option<str> {
+    match id {
+        "levilamina" if !release => .Some("LeviLamina requires a supported Release build.")
+        "flarial" if !release => .Some("Flarial supports Release builds only.")
+        "markclient" if !release => .Some("MarkClient supports Release builds only.")
+        "markclient" if engine != "metalsharp-fex" => .Some("MarkClient needs the FEX runtime for now. Choose it in Settings → Runtime.")
+        _ => .None
+    }
+}
+
 /// What one enhancement's row says.
-priv fn item(p: blockintosh.places.Places, id: str, store: str, folder: str, build: std.json.Value, known: Vec<blockintosh.levilamina.Release>) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+priv fn item(p: blockintosh.places.Places, engine: str, id: str, store: str, folder: str, build: std.json.Value, known: Vec<blockintosh.levilamina.Release>) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let root = if id == "vanillartx-tuner" { "$store/pack-tuner" } else { "$folder/$id" }
     let record = receipt(root)?
     let have = !blockintosh.content.is_falsy(record)
@@ -394,10 +442,9 @@ priv fn item(p: blockintosh.places.Places, id: str, store: str, folder: str, bui
     out.push("version", field(record, "version")?)
     out.push("enabled", blockintosh.json.flag(!blockintosh.files.exists("$root/disabled")))
     out.push("preset", field(record, "preset")?)
-    // the mod loaders are for Release builds only
-    let only_release = (levi || id == "flarial") && !(blockintosh.json.get_text(build, "edition") == .Some("release"))
-    out.push("detail", if only_release { blockintosh.json.text(if levi { "LeviLamina requires a supported Release build." } else { "Flarial supports Release builds only." }) } else { optional(reason) })
-    out.push("canInstall", blockintosh.json.flag(reason is .None && !only_release))
+    let kept = kept_out(id, engine, blockintosh.json.get_text(build, "edition") == .Some("release"))
+    out.push("detail", optional(if kept is .Some(_) { kept.clone() } else { reason.clone() }))
+    out.push("canInstall", blockintosh.json.flag(reason is .None && kept is .None))
     out.push("requiresGame", if levi && reason is .Some(_) && !have { optional(newest) } else { std.json.Value.Null })
     out.push("installedOn", if id != "vanillartx-tuner" && !have { installed_on(store, id)? } else { blockintosh.json.list([]) })
     if levi {
@@ -429,7 +476,7 @@ pub fn status(p: blockintosh.places.Places, r: blockintosh.arguments.Request, pr
     let folder = folder_for(p, prefix, game)?
     let known = blockintosh.levilamina.releases(p)?
     let items: Vec<std.json.Value> = []
-    for id in ["levilamina", "betterrtx", "vanillartx-tuner", "flarial"] { items.push(item(p, id, store, folder, build, known)?) }
+    for id in ["levilamina", "betterrtx", "vanillartx-tuner", "flarial", "markclient"] { items.push(item(p, r.engine, id, store, folder, build, known)?) }
     let out = std.json.object()
     out.push("items", blockintosh.json.list(move items))
     blockintosh.raytracing.describe(p, prefix, store, mut out)?
@@ -447,7 +494,7 @@ pub fn change(p: blockintosh.places.Places, r: blockintosh.arguments.Request, pr
     let folder = base(p, r, prefix)?
     match r.command {
         "enhancement-dll-add" => add_dll(folder, r)?
-        "enhancement-remove" => uninstall(folder, r, prefix)?
+        "enhancement-remove" => uninstall(p, folder, r, prefix)?
         "enhancement-enable" => enable(folder, r)?
         "enhancement-mod-remove" => remove_mod(folder, r)?
         "enhancement-dll-remove" => remove_dll(folder, r)?

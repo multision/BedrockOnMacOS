@@ -81,11 +81,11 @@ import SwiftUI
             try bitmap.representation(using: .png, properties: [:])!.write(to: output.appendingPathComponent(name + ".png"))
         }
 
-        // Mod Loader: LeviLamina or Flarial, one on at a time
-        func snapshot(levi: String, flarial: String) throws -> EnhancementSnapshot {
+        // Mod Loader: LeviLamina, Flarial or MarkClient, one on at a time
+        func snapshot(levi: String, flarial: String, markclient: String = #""installed": false, "canInstall": true"#) throws -> EnhancementSnapshot {
             try JSONDecoder().decode(EnhancementSnapshot.self, from: Data("""
             {"packs": [], "mods": [], "dllInjection": {"enabled": false, "delaySeconds": 10, "dlls": [], "helperAvailable": true},
-             "items": [{"id": "levilamina", \(levi)}, {"id": "flarial", \(flarial)},
+             "items": [{"id": "levilamina", \(levi)}, {"id": "flarial", \(flarial)}, {"id": "markclient", \(markclient)},
                        {"id": "betterrtx", "installed": false, "canInstall": true},
                        {"id": "vanillartx-tuner", "installed": false, "canInstall": true}]}
             """.utf8))
@@ -93,8 +93,11 @@ import SwiftUI
         let none = #""installed": false, "canInstall": true"#
         let both = try snapshot(levi: #""installed": true, "canInstall": true, "version": "26.60.14", "enabled": false"#,
                                 flarial: #""installed": true, "canInstall": true, "version": "3", "enabled": true, "madeFor": "1.26.7x", "updateAvailable": true"#)
+        let client = try snapshot(levi: none, flarial: none, markclient: #""installed": true, "canInstall": true, "version": "1.4.2", "enabled": true"#)
         for classic in [false, true] {
             let look = classic ? "-classic" : "-new"
+            try await render("loader-markclient-install" + look, classic: classic, EnhancementsView(previewSnapshot: try snapshot(levi: none, flarial: none), loader: "markclient"), width: 1100, height: 760)
+            try await render("loader-markclient-on" + look, classic: classic, EnhancementsView(previewSnapshot: client, loader: "markclient"), width: 1100, height: 760)
             try await render("loader-flarial-install" + look, classic: classic, EnhancementsView(previewSnapshot: try snapshot(levi: none, flarial: none), loader: "flarial"), width: 1100, height: 760)
             try await render("loader-flarial-on" + look, classic: classic, EnhancementsView(previewSnapshot: both, loader: "flarial"), width: 1100, height: 760)
             try await render("loader-levilamina-off" + look, classic: classic, EnhancementsView(previewSnapshot: both, loader: "levilamina"), width: 1100, height: 760)

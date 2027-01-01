@@ -1,4 +1,13 @@
 /* zh-Hans — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh 会替你把此版本添加到 MarkClient，因此无需使用它的“Import”。MarkClient 开启时，DLL 注入保持关闭。";
+"Some servers don’t allow client mods." = "一些服务器不允许客户端修改。";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "安装时还会下载 Microsoft WebView2（约 280 MB），需要约 1.5 GB 可用空间。";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina、Flarial或MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient 是一款付费的 Minecraft 客户端，带有自己的启动器，从 markclient.com 下载并安装到此配置文件中。它的启动器负责登录、检查 MarkClient Plus 并启动 Minecraft。它是一个独立的项目，有自己的条款。一些服务器不允许客户端修改。";
+"MarkClient is off: this build launches without it." = "MarkClient 关闭：此版本在没有它的情况下启动。";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "按下“开始游戏”时会打开 MarkClient。在其中登录，然后按它的“Launch”按钮启动 Minecraft。需要 MarkClient Plus。";
+"MarkClient’s website" = "MarkClient的网站";
 "\n\nSee Activity for details." = "\n\n查看活动以获取详细信息。";
 "\n\nUsed by: " = "\n\n使用： ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\n您的世界、附加组件、皮肤和登录信息都保留在里面。";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "让我们创造一些世界吧。";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina 已禁用：此版本发布时不包含该插件或任何其他模组。您的模组仍会保留。";
-"LeviLamina or Flarial" = "LeviLamina或Flarial";
 "LeviLamina version" = "LeviLamina 版本";
 "Library/Application Support" = "库/应用程序支持";
 "Licensed main image staged on verified RAM disk" = "在经过验证的RAM磁盘上加载的授权主图像";

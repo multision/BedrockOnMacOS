@@ -1,4 +1,13 @@
 /* ko — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh가 이 빌드를 MarkClient에 추가해 주므로 MarkClient의 ‘Import’는 필요하지 않습니다. MarkClient가 켜져 있는 동안 DLL 주입은 꺼져 있습니다.";
+"Some servers don’t allow client mods." = "일부 서버는 클라이언트 모드를 허용하지 않습니다.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "설치 시 Microsoft WebView2(약 280MB)도 다운로드되며 약 1.5GB의 여유 공간이 필요합니다.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial 또는 MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient는 자체 런처가 있는 유료 Minecraft 클라이언트로, markclient.com에서 다운로드되어 이 프로필에 설치됩니다. 런처가 로그인을 처리하고 MarkClient Plus를 확인한 뒤 Minecraft를 시작합니다. 자체 약관이 있는 별도의 프로젝트입니다. 일부 서버는 클라이언트 모드를 허용하지 않습니다.";
+"MarkClient is off: this build launches without it." = "MarkClient가 꺼져 있습니다. 이 빌드는 MarkClient 없이 실행됩니다.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "‘플레이’를 누르면 MarkClient가 열립니다. 거기서 로그인한 다음 ‘Launch’ 버튼을 눌러 Minecraft를 시작하세요. MarkClient Plus가 필요합니다.";
+"MarkClient’s website" = "MarkClient 웹사이트";
 "\n\nSee Activity for details." = "\n\n자세한 내용은 활동을 참조하십시오.";
 "\n\nUsed by: " = "\n\n사용자: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\n당신의 세계, 추가 기능, 스킨 및 로그인 정보가 유지됩니다.";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "함께 세상을 만들어 봅시다.";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina가 비활성화되었습니다: 이 빌드는 LeviLamina나 다른 모드 없이 실행됩니다. 설치된 모드는 그대로 유지됩니다.";
-"LeviLamina or Flarial" = "LeviLamina 또는 Flarial";
 "LeviLamina version" = "LeviLamina 버전";
 "Library/Application Support" = "라이브러리/애플리케이션 지원";
 "Licensed main image staged on verified RAM disk" = "검증된 RAM 디스크에 로드된 라이선스 적용 메인 이미지";

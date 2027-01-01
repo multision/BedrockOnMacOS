@@ -28,6 +28,7 @@ import launcher_levimc_mods as levimc_mods
 import launcher_dll_injection as dll_injection
 import launcher_dll_clients as dll_clients
 import launcher_flarial as flarial
+import launcher_markclient as markclient
 import launcher_metalsharp as metalsharp
 import launcher_fex_metalfx as fex_metalfx
 import launcher_fex_features as fex_features
@@ -310,6 +311,21 @@ def game_command(game, prefix, engine, backend, debug_channels=diagnostics.DEFAU
             '--debug-channels=' + debug_channels + ',+bomruntime', '--install-gameinput']
 
 
+def prepare_prefix(game, prefix, engine, backend, env):
+    """The profile's Windows environment, set up or brought up to date. A runtime update or a repair runs before Xbox
+    credentials go into the prefix: a rebuild (launcher_engine.prepare) would remove them."""
+    command = game_command(game, prefix, engine, backend) + ['--setup-only']
+    if (prefix / 'system.reg').is_file():
+        if launcher_engine.needs_setup(launcher_engine.runtime_wine(engine), prefix):
+            print('Updating this profile\'s Windows environment before launch…', flush=True)
+            run_streamed(command, env=env, check=True)
+        return
+    print('Preparing the selected profile runtime before launch…', flush=True)
+    run_streamed(command, env=env, check=True)
+    if not (prefix / 'system.reg').is_file():
+        raise RuntimeError('Runtime preparation did not create the selected profile. See Activity for details.')
+
+
 def install_build(edition, version, prefix, engine, backend, env, *, profile='default', side_by_side=False):
     env = diagnostics.new_launch(env, profile=profile, engine=engine, backend=backend,
                                  data=DATA, operation='install')
@@ -507,7 +523,7 @@ def main():
         if name == 'enhancement-install':
             enhancement.add_argument('--source', type=Path)
             enhancement.add_argument('--replace', action='store_true',
-                                     help='BetterRTX: another preset in place of the installed one; LeviLamina and Flarial: another release in place of the installed one')
+                                     help='BetterRTX: another preset in place of the installed one; LeviLamina, Flarial and MarkClient: another release in place of the installed one')
             enhancement.add_argument('--loader-version', help='LeviLamina: the release to install (one that supports this build)')
         if name == 'enhancement-mod-library':
             enhancement.add_argument('--refresh', choices=('auto', 'force', 'never'), default='auto',
@@ -853,6 +869,8 @@ def main():
             raise RuntimeError('LeviLamina currently supports Release builds only.')
         if args.command == 'enhancement-install' and args.id == 'flarial' and selected_game['edition'] != 'release':
             raise RuntimeError('Flarial supports Release builds only.')
+        if args.command == 'enhancement-install' and args.id == 'markclient' and markclient.unavailable(engine, selected_game['edition']):
+            raise RuntimeError(markclient.unavailable(engine, selected_game['edition']))
     if args.command == 'enhancements-status':
         snapshot = enhancements.status(prefix, game, selected_game['version'])
         snapshot['arkeDetected'] = arke_settings.detected(prefix, game)
@@ -860,6 +878,9 @@ def main():
         if selected_game['edition'] != 'release':
             snapshot['items'][0].update(canInstall=False, detail='LeviLamina requires a supported Release build.')
             next(i for i in snapshot['items'] if i['id'] == 'flarial').update(canInstall=False, detail='Flarial supports Release builds only.')
+        problem = markclient.unavailable(engine, selected_game['edition'])
+        if problem:
+            next(i for i in snapshot['items'] if i['id'] == 'markclient').update(canInstall=False, detail=problem)
         print(json.dumps(snapshot))
     elif args.command == 'enhancement-mod-candidates':
         # recent mod zips in Downloads, where a browser saves them from levimc.org/mods
@@ -1303,6 +1324,13 @@ def main():
                     raise RuntimeError('No Nexus Mods link was given.')
                 nexus.install_link(link)
             elif args.command == 'enhancement-install':
+                if args.id == 'markclient':
+                    backend = graphics_backend.require_supported(effective_backend(engine, graphics_backend.read_backend(args.profile), args.profile))
+                    require_runtime(engine, backend)
+                    prepare_prefix(game, prefix, engine, backend, diagnostics.new_launch(
+                        accounts.scope_environment(accounts.store_scope(args.profile)), profile=args.profile, engine=engine,
+                        backend=backend, data=DATA, operation='setup'))
+                    markclient.install(prefix, launcher_engine.runtime_wine(engine), emit=lambda message: print(message, flush=True))
                 enhancements.install(prefix, game, selected_game['version'], args.id, args.source, replace=args.replace,
                                      loader_version=args.loader_version)
             elif args.command == 'enhancement-remove':
@@ -1436,8 +1464,14 @@ def main():
                         arke = arke_settings.prepare(args.profile, prefix, args.game_dir, selected_backend)
                     command = game_command(args.game_dir, prefix, engine, selected_backend,
                                            getattr(args, 'debug_channels', diagnostics.DEFAULT_DEBUG_CHANNELS))
+                    # MarkClient as this build's mod loader: its launcher opens in the game's place (wine-handoff.py)
+                    client = args.command == 'play' and markclient.wanted(prefix, args.game_dir.resolve(), engine,
+                        direct=bool(args.editor or args.server), emit=lambda message: print(message, flush=True))
+                    env.pop('BOM_MARKCLIENT', None)
+                    if client:
+                        env['BOM_MARKCLIENT'] = '1'
                     # DLL injection's DirectX 11 setting: client DLLs hook DirectX 11 where DirectX 12 stalls them
-                    directx11 = (args.command == 'play' and not getattr(args, 'metalfx', False) and
+                    directx11 = (args.command == 'play' and not client and not getattr(args, 'metalfx', False) and
                                  dll_injection.directx11(prefix, args.game_dir.resolve()))
                     if directx11 and selected_backend not in dll_injection.DIRECTX11_BACKENDS:
                         print('DLL injection: this renderer has no DirectX 11 mode, so Minecraft starts with DirectX 12. '
@@ -1494,18 +1528,10 @@ def main():
                                                    not directx11 and selected_backend in gptk_metalfx.BACKENDS and
                                                    gptk_metalfx.enabled(args.profile))
                         treatment_cache.configure_launch(args.profile, env)
-                        # A runtime update or a repair runs before Xbox credentials go into the prefix: a rebuild
-                        # (launcher_engine.prepare) would remove them.
-                        if (prefix / 'system.reg').is_file() and launcher_engine.needs_setup(launcher_engine.runtime_wine(engine), prefix):
-                            print('Updating this profile\'s Windows environment before launch…', flush=True)
-                            run_streamed(game_command(args.game_dir, prefix, engine, selected_backend) + ['--setup-only'],
-                                         env=env, check=True)
-                        if not (prefix / 'system.reg').is_file():
-                            print('Preparing the selected profile runtime before launch…', flush=True)
-                            run_streamed(game_command(args.game_dir, prefix, engine, selected_backend) + ['--setup-only'],
-                                         env=env, check=True)
-                            if not (prefix / 'system.reg').is_file():
-                                raise RuntimeError('Runtime preparation did not create the selected profile. See Activity for details.')
+                        prepare_prefix(args.game_dir, prefix, engine, selected_backend, env)
+                        if client and markclient.program(prefix) is None:
+                            # another runtime's Wine folder, or one made anew since
+                            markclient.install(prefix, launcher_engine.runtime_wine(engine), emit=lambda message: print(message, flush=True))
                         if args.editor:
                             command.append('--editor')
                         elif args.server:

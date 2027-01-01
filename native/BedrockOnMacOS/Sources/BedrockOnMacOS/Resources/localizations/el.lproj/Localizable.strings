@@ -1,4 +1,13 @@
 /* el — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Το Blockintosh προσθέτει αυτό το build στο MarkClient για εσάς, οπότε δεν χρειάζεστε το «Import» του. Η εισαγωγή DLL μένει ανενεργή όσο το MarkClient είναι ενεργό.";
+"Some servers don’t allow client mods." = "Ορισμένοι διακομιστές δεν επιτρέπουν mod προγράμματος-πελάτη.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Η εγκατάσταση κατεβάζει και το Microsoft WebView2 (περίπου 280 MB) και χρειάζεται περίπου 1,5 GB ελεύθερου χώρου.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial ή MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "Το MarkClient είναι ένας επί πληρωμή client του Minecraft με δικό του launcher, που λαμβάνεται από το markclient.com και εγκαθίσταται σε αυτό το προφίλ. Ο launcher του αναλαμβάνει τη σύνδεση, ελέγχει το MarkClient Plus και ξεκινά το Minecraft. Είναι ξεχωριστό έργο με δικούς του όρους. Ορισμένοι διακομιστές δεν επιτρέπουν mod προγράμματος-πελάτη.";
+"MarkClient is off: this build launches without it." = "Το MarkClient είναι ανενεργό: αυτό το build ξεκινά χωρίς αυτό.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "Το MarkClient ανοίγει όταν πατάτε «Παίξε». Συνδεθείτε εκεί και πατήστε το κουμπί «Launch» για να ξεκινήσει το Minecraft. Απαιτείται MarkClient Plus.";
+"MarkClient’s website" = "Ιστότοπος του MarkClient";
 "\n\nSee Activity for details." = "Βλέπε Δραστηριότητα για λεπτομέρειες.";
 "\n\nUsed by: " = "Χρησιμοποιείται από:";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "Οι κόσμοι, τα πρόσθετα, τα δέρματα και τα διακριτικά σας διατηρούνται.";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "Ας φτιάξουμε μερικούς κόσμους.";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "Το LeviLamina είναι απενεργοποιημένο: αυτή η έκδοση κυκλοφορεί χωρίς αυτό ή οποιαδήποτε άλλα mods. Τα mods σας παραμένουν εγκατεστημένα.";
-"LeviLamina or Flarial" = "LeviLamina ή Flarial";
 "LeviLamina version" = "Έκδοση LeviLamina";
 "Library/Application Support" = "Βιβλιοθήκη/Υποστήριξη Εφαρμογών";
 "Licensed main image staged on verified RAM disk" = "Η κύρια εικόνα με άδεια χρήσης έχει τοποθετηθεί σε επαληθευμένο δίσκο RAM";
