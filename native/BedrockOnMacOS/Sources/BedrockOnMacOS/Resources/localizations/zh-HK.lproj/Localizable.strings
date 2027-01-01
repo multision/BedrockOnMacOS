@@ -2434,6 +2434,8 @@
 "steam-status" = "Steam 狀態";
 "steam-uninstall" = "steam-uninstall";
 "stop-game" = "暫停遊戲";
+"store-proxy" = "商店代理伺服器";
+"store-revoked" = "商店已撤銷";
 "store-sign-in" = "商店登入";
 "such as skin mods." = "例如皮膚模組。";
 "the installed version" = "已安裝的版本";
