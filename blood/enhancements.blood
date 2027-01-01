@@ -64,6 +64,28 @@ pub fn folder(p: blockintosh.places.Places, r: blockintosh.arguments.Request, pr
     out.finish()
 }
 
+/// The mod loaders a build chooses between (launcher_enhancements.LOADERS): one is on at a time.
+priv fn loaders() -> Vec<(str, str)> { [("levilamina", "LeviLamina"), ("flarial", "Flarial")] }
+
+/// The other mod loader stays installed and is left out of launches; what Python says about it.
+priv fn leave_out_others(base: str, id: str) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let chosen = ""
+    for (loader, name) in loaders() { if loader == id { chosen = name.clone() } }
+    let said = ""
+    if chosen.is_empty() { return said }
+    for (loader, name) in loaders() {
+        let root = "$base/$loader"
+        if loader == id { continue }
+        if blockintosh.files.is_link(root) || blockintosh.files.is_link("$root/disabled") { fail no("a link in the enhancements") }
+        if !blockintosh.files.is_file("$root/receipt.json") || blockintosh.files.exists("$root/disabled") { continue }
+        blockintosh.files.replace_text("$root/disabled", "Left out of launches: $chosen is this build's mod loader.\n", "$root/.disabled.tmp") catch {
+            std.sys.IoError { .. } => fail no("the other mod loader can't be turned off")
+        }
+        said.push("$name is off now: this build uses $chosen. $name stays installed.\n")
+    }
+    said
+}
+
 priv fn enable(base: str, r: blockintosh.arguments.Request) -> str needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let id = r.option("id") ?? ""
     if id == "vanillartx-tuner" { fail no("the tuner changes packs") }
@@ -71,8 +93,9 @@ priv fn enable(base: str, r: blockintosh.arguments.Request) -> str needs { std.s
     let marker = "$root/disabled"
     if blockintosh.files.is_link(root) || !blockintosh.files.is_file("$root/receipt.json") || blockintosh.files.is_link(marker) { fail no("an enhancement that isn't installed") }
     if r.on("enabled") {
+        let said = leave_out_others(base, id)?
         if blockintosh.files.exists(marker) { std.sys.Fs.remove(marker) catch { std.sys.IoError { .. } => fail no("the enhancement can't be turned on") } }
-        return "Enabled $id for this build."
+        return "${said}Enabled $id for this build."
     }
     blockintosh.files.replace_text(marker, "Left out of launches until enabled in Add-ons → Enhancements.\n", "$root/.disabled.tmp") catch {
         std.sys.IoError { .. } => fail no("the enhancement can't be turned off")
@@ -333,8 +356,16 @@ priv fn installed_on(store: str, id: str) -> std.json.Value needs { std.sys.Fs }
     blockintosh.json.texts(versions)
 }
 
+/// The newest Flarial release the launcher has seen (launcher_flarial.check('never')); asking for a newer one is Python's.
+priv fn newest_flarial(p: blockintosh.places.Places) -> Option<i64> needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+    let saved = blockintosh.files.read_json("${p.data}/flarial-release.json")? ?? return .None
+    let release = blockintosh.json.get(saved, "release") ?? return .None
+    if blockintosh.json.get_text(release, "sha256") is .None { return .None }
+    blockintosh.json.get_int(release, "sequence")
+}
+
 /// What one enhancement's row says.
-priv fn item(id: str, store: str, folder: str, build: std.json.Value, known: Vec<blockintosh.levilamina.Release>) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
+priv fn item(p: blockintosh.places.Places, id: str, store: str, folder: str, build: std.json.Value, known: Vec<blockintosh.levilamina.Release>) -> std.json.Value needs { std.sys.Fs } fails { blockintosh.json.Handoff } {
     let root = if id == "vanillartx-tuner" { "$store/pack-tuner" } else { "$folder/$id" }
     let record = receipt(root)?
     let have = !blockintosh.content.is_falsy(record)
@@ -363,9 +394,9 @@ priv fn item(id: str, store: str, folder: str, build: std.json.Value, known: Vec
     out.push("version", field(record, "version")?)
     out.push("enabled", blockintosh.json.flag(!blockintosh.files.exists("$root/disabled")))
     out.push("preset", field(record, "preset")?)
-    // LeviLamina is for Release builds only
-    let only_release = levi && !(blockintosh.json.get_text(build, "edition") == .Some("release"))
-    out.push("detail", if only_release { blockintosh.json.text("LeviLamina requires a supported Release build.") } else { optional(reason) })
+    // the mod loaders are for Release builds only
+    let only_release = (levi || id == "flarial") && !(blockintosh.json.get_text(build, "edition") == .Some("release"))
+    out.push("detail", if only_release { blockintosh.json.text(if levi { "LeviLamina requires a supported Release build." } else { "Flarial supports Release builds only." }) } else { optional(reason) })
     out.push("canInstall", blockintosh.json.flag(reason is .None && !only_release))
     out.push("requiresGame", if levi && reason is .Some(_) && !have { optional(newest) } else { std.json.Value.Null })
     out.push("installedOn", if id != "vanillartx-tuner" && !have { installed_on(store, id)? } else { blockintosh.json.list([]) })
@@ -381,6 +412,11 @@ priv fn item(id: str, store: str, folder: str, build: std.json.Value, known: Vec
         out.push("loaderGameVersion", field(record, "loaderGameVersion")?)
         out.push("updateAvailable", blockintosh.json.flag(update))
     }
+    if id == "flarial" {
+        let newest = newest_flarial(p)?
+        out.push("madeFor", field(record, "madeFor")?)
+        out.push("updateAvailable", blockintosh.json.flag(have && (newest ?? 0) > (blockintosh.json.get_int(record, "sequence") ?? 0)))
+    }
     out.finish()
 }
 
@@ -393,7 +429,7 @@ pub fn status(p: blockintosh.places.Places, r: blockintosh.arguments.Request, pr
     let folder = folder_for(p, prefix, game)?
     let known = blockintosh.levilamina.releases(p)?
     let items: Vec<std.json.Value> = []
-    for id in ["levilamina", "betterrtx", "vanillartx-tuner"] { items.push(item(id, store, folder, build, known)?) }
+    for id in ["levilamina", "betterrtx", "vanillartx-tuner", "flarial"] { items.push(item(p, id, store, folder, build, known)?) }
     let out = std.json.object()
     out.push("items", blockintosh.json.list(move items))
     blockintosh.raytracing.describe(p, prefix, store, mut out)?

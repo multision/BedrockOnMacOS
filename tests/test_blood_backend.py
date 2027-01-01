@@ -531,6 +531,39 @@ class BloodBackendTests(unittest.TestCase):
         write(self.prefix / '.blockintosh-enhancements/older/x')
         self.assertIn('enhancements to move', self.blood('enhancement-enable', *here, '--id', 'levilamina', '--enabled', 'off').stderr.decode())
 
+    def test_one_mod_loader_at_a_time(self):
+        game, folder = self.installed_build()
+        here = ('--game-dir', str(game))
+        self.same_change('enhancement-enable', *here, '--id', 'flarial', '--enabled', 'on', refused=True)
+        write(folder / 'levilamina/receipt.json', '{"version": "1.0", "gameVersion": "1.21.0"}')
+        write(folder / 'flarial/receipt.json', json.dumps({'version': '3', 'sequence': 3, 'gameVersion': '1.21.0', 'madeFor': '1.21.0x'}))
+        for loader, state in (('flarial', 'on'), ('levilamina', 'on'), ('levilamina', 'on'), ('levilamina', 'off'), ('flarial', 'on'), ('flarial', 'off')):
+            with self.subTest(loader=loader, state=state):
+                self.same_change('enhancement-enable', *here, '--id', loader, '--enabled', state)
+                self.same('enhancements-status', *here)
+        self.same_change('enhancement-enable', *here, '--id', 'levilamina', '--enabled', 'on')
+        self.same_change('enhancement-enable', *here, '--id', 'flarial', '--enabled', 'on')
+        self.assertTrue((folder / 'levilamina/disabled').is_file())
+        self.assertFalse((folder / 'flarial/disabled').exists())
+        self.same_change('enhancement-remove', *here, '--id', 'flarial')
+        self.assertFalse((folder / 'flarial').exists())
+
+    def test_flarial_on_the_enhancements_page(self):
+        game, folder = self.installed_build()
+        here = ('--game-dir', str(game))
+        for release in (None, {'sequence': 4, 'sha256': 'a' * 64}, {'sequence': 3, 'sha256': 'a' * 64}, {'sequence': '4', 'sha256': 'a'}, {'sequence': 4}, 'x'):
+            for receipt in (None, {'version': '3', 'sequence': 3, 'gameVersion': '1.21.0', 'madeFor': '1.21.0x'}, {'version': '3', 'gameVersion': '1.20.0'}):
+                with self.subTest(release=release, receipt=receipt):
+                    if release is not None:
+                        write(self.data / 'flarial-release.json', json.dumps({'fetched': 1, 'release': release}))
+                    if receipt is None:
+                        (folder / 'flarial/receipt.json').unlink(missing_ok=True)
+                    else:
+                        write(folder / 'flarial/receipt.json', json.dumps(receipt))
+                    self.same('enhancements-status', *here)
+        write(self.data / 'flarial-release.json', json.dumps({'release': {'sequence': 9, 'sha256': 'a'}}))
+        self.assertTrue(self.same('enhancements-status', *here)['items'][3]['updateAvailable'])
+
     def test_dll_injection_settings(self):
         game, folder = self.installed_build()
         here = ('--game-dir', str(game))

@@ -43,7 +43,10 @@ RENDERERS = {
          'lib/wine/aarch64-windows/libarm64ecfex.dll']}
 
 # Wine, wineserver and Xodus: each notes how it was started, then does the little the launch needs of it.
-STAND_IN = r'''#!%(python)s -SE
+STAND_IN = r'''#!/bin/sh
+""":"
+exec "%(python)s" -SE "$0" "$@"  # not on the first line: a path there can't have spaces
+"""
 import json, os, re, sys
 top, prefix, name, args = %(top)r, os.environ.get('WINEPREFIX', ''), os.path.basename(sys.argv[0]), sys.argv[1:]
 with open(top + '/started.jsonl', 'a') as log:
