@@ -235,6 +235,8 @@ class DownloadTests(unittest.TestCase):
                               # Microsoft's device limit arrives as a refused licence, and is not one
                               ('Error: not entitled to this content: Device group is full, please remove a device',
                                'account.microsoft.com/devices/content'),
+                              # nor does a revoked entitlement mean that the account never had one
+                              ('Error: not entitled to this content: The entitlement has been revoked', 'separately'),
                               ('not enough free disk space on /Volumes/X', 'free space'),
                               ('not logged in: gone', 'Sign in again')):
             with patch.object(store, 'access', return_value=self.access), self.streamed([line], 1, files=False), \

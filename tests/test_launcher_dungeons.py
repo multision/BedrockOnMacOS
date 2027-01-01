@@ -328,6 +328,10 @@ class DungeonsTests(unittest.TestCase):
             for game in ('dungeons', 'dungeons2'):
                 self.assertEqual(dungeons.environment(game, 'd3dmetal', Path('/prefix'))[0][hint], '1')
             self.assertNotIn(hint, dungeons.environment('legends', 'd3dmetal', Path('/prefix'))[0])
+            # play() reads the games' fatal errors from the log: error boxes and debugger output have to reach it
+            for game in dungeons.GAMES:
+                channels = dungeons.environment(game, 'd3dmetal', Path('/prefix'))[0]['WINEDEBUG'].split(',')
+                self.assertLessEqual({'trace+msgbox', 'warn+seh'}, set(channels))
             os.environ[hint] = '0'
             self.assertEqual(dungeons.environment('dungeons2', 'd3dmetal', Path('/prefix'))[0][hint], '0')
 

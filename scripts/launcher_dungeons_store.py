@@ -317,6 +317,8 @@ def download(game, profile, method, folder=None, *, connections=8):
     def observe(line):
         if launcher_auth.DEVICE_GROUP_MARKER in line:
             failures.append('devices')
+        elif launcher_auth.REVOKED_MARKER in line:
+            failures.append('revoked')
         elif 'not entitled to this content' in line:
             failures.append('entitlement')
         elif 'not enough free disk space on ' in line:
@@ -331,6 +333,12 @@ def download(game, profile, method, folder=None, *, connections=8):
                            + format_size(found['size']) + '). Choose Download again and pick another folder, or free some space there to resume.')
     if 'devices' in failures:
         raise RuntimeError(launcher_auth.DEVICE_GROUP_FULL)
+    if 'revoked' in failures:
+        # not proof that the account doesn't own it (#84)
+        raise RuntimeError('Microsoft says the entitlement has been revoked for ' + name + '. Check that this is the '
+                           'account that has it. If you use unified sign-in, try turning off “One sign-in for Store + '
+                           'Xbox” in General settings. In Accounts, sign out and sign in again to the Microsoft Store '
+                           'separately, then choose Download again to resume.')
     if 'entitlement' in failures:
         raise RuntimeError('Microsoft didn\'t give this account a licence for ' + name + '. ' +
                            ('Check that your Game Pass membership is active.' if method == 'gamepass' else

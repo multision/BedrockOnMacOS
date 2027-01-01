@@ -504,8 +504,10 @@ def environment(game, backend, prefix):
     if backend in GPTK_BACKENDS:
         # GPTK keeps its own identity (AMD Compatibility Mode), as for Bedrock without GPTK DLSS
         env['D3DM_VENDOR_ID'] = '0x1002'
+    # Error boxes (msgbox) and what the game writes for a debugger (seh) go to the log: play() finds fatal errors there
     env.update(WINEPREFIX=str(prefix), BOM_CPU_RUNTIME=runtime_id(backend), BOM_GRAPHICS_BACKEND=backend,
-               WINEDLLOVERRIDES=';'.join(overrides), WINEDEBUG=os.environ.get('BOM_DUNGEONS_WINEDEBUG', '-all,err+module'))
+               WINEDLLOVERRIDES=';'.join(overrides),
+               WINEDEBUG=os.environ.get('BOM_DUNGEONS_WINEDEBUG', '-all,err+module,trace+msgbox,warn+seh'))
     return env, plan
 
 
