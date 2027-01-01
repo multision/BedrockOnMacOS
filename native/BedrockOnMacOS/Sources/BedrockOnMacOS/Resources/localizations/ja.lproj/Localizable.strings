@@ -1,4 +1,13 @@
 /* ja — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "BlockintoshがこのビルドをMarkClientに追加するので、MarkClientの「Import」は不要です。MarkClientがオンの間、DLLインジェクションはオフのままです。";
+"Some servers don’t allow client mods." = "一部のサーバーではクライアントモッドが許可されていません。";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "インストール時にMicrosoft WebView2（約280 MB）もダウンロードされ、約1.5 GBの空き容量が必要です。";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina、FlarialまたはMarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClientは独自のランチャーを備えた有料のMinecraftクライアントです。markclient.comからダウンロードされ、このプロファイルにインストールされます。ランチャーがサインイン、MarkClient Plusの確認、Minecraftの起動を行います。独自の規約を持つ別のプロジェクトです。一部のサーバーではクライアントモッドが許可されていません。";
+"MarkClient is off: this build launches without it." = "MarkClientがオフになっています：このビルドはそれなしで起動します。";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "「プレイ」を押すとMarkClientが開きます。そこでサインインし、「Launch」ボタンを押すとMinecraftが起動します。MarkClient Plusが必要です。";
+"MarkClient’s website" = "MarkClient のウェブサイト";
 "\n\nSee Activity for details." = "\n\n詳細はアクティビティをご覧ください。";
 "\n\nUsed by: " = "\n\n使用者： ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nあなたの世界、アドオン、スキン、サインインは保持されます。";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "さあ、いくつかの世界を作ってみましょう。";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLaminaは無効化されています：このビルドは、LeviLaminaやその他のMODを一切含まずに起動します。インストール済みのMODはそのまま残ります。";
-"LeviLamina or Flarial" = "LeviLaminaまたはFlarial";
 "LeviLamina version" = "LeviLamina バージョン";
 "Library/Application Support" = "ライブラリ／アプリケーション・サポート";
 "Licensed main image staged on verified RAM disk" = "検証済みのRAMディスク上に配置された、ライセンス認証済みのメイン画像";

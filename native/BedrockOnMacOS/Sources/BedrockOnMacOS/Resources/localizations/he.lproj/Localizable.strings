@@ -1,4 +1,13 @@
 /* he — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh מוסיף את הגרסה הזו ל-MarkClient עבורכם, כך שאין צורך ב-\"Import\" שלו. הזרקת DLL נשארת כבויה כל עוד MarkClient פועל.";
+"Some servers don’t allow client mods." = "חלק מהשרתים אינם מאפשרים מודים של לקוחות.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "ההתקנה מורידה גם את Microsoft WebView2 (כ-280 MB) ודורשת כ-1.5 GB של שטח פנוי.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial או MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient הוא קליינט בתשלום ל-Minecraft עם משגר משלו, שמורד מ-markclient.com ומותקן בפרופיל הזה. המשגר שלו מטפל בהתחברות, בודק את MarkClient Plus ומפעיל את Minecraft. זהו פרויקט נפרד עם תנאים משלו. חלק מהשרתים אינם מאפשרים מודים של לקוחות.";
+"MarkClient is off: this build launches without it." = "MarkClient כבוי: הגרסה הזו מתחילה ללא זה.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient נפתח כשלוחצים על \"שחק\". התחברו שם ולחצו על הכפתור \"Launch\" כדי להפעיל את Minecraft. נדרש MarkClient Plus.";
+"MarkClient’s website" = "האתר של MarkClient";
 "\n\nSee Activity for details." = "\n\nראה פעילות לפרטים נוספים.";
 "\n\nUsed by: " = "\n\nמשמש על ידי: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nהעולמות שלך, התוספות, החוצמנים וההתחברויות שלך נשמרים.";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "בואו ניצור כמה עולמות.";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina כבוי: גרסה זו מופעלת ללא התוסף הזה או כל תוספים אחרים. התוספים שלכם נשארים מותקנים.";
-"LeviLamina or Flarial" = "LeviLamina או Flarial";
 "LeviLamina version" = "גרסת LeviLamina";
 "Library/Application Support" = "ספרייה/תמיכה ביישומים";
 "Licensed main image staged on verified RAM disk" = "תמונת ראשית מורשית שהוצגה בדיסק RAM מאומת";

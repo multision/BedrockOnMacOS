@@ -43,7 +43,10 @@ RENDERERS = {
          'lib/wine/aarch64-windows/libarm64ecfex.dll']}
 
 # Wine, wineserver and Xodus: each notes how it was started, then does the little the launch needs of it.
-STAND_IN = r'''#!%(python)s -SE
+STAND_IN = r'''#!/bin/sh
+""":"
+exec "%(python)s" -SE "$0" "$@"  # not on the first line: a path there can't have spaces
+"""
 import json, os, re, sys
 top, prefix, name, args = %(top)r, os.environ.get('WINEPREFIX', ''), os.path.basename(sys.argv[0]), sys.argv[1:]
 with open(top + '/started.jsonl', 'a') as log:
@@ -286,6 +289,10 @@ class BloodLaunchTests(unittest.TestCase):
         self.same('dxmt', env={'BOM_FULLSCREEN_AT_LAUNCH': '0', 'SDL_GAMECONTROLLERCONFIG_FILE': '/my/db.txt', 'SDL_GAMECONTROLLER_USE_BUTTON_LABELS': '1'})
         write(self.data / 'controllers/gamecontrollerdb.txt', b'\xff\r\n030000004c050000e60c000000000000,Mine,a:b1,\r\n')
         self.same('dxmt')
+
+    def test_markclient_in_the_games_place(self):
+        # the service's choice goes on to wine-handoff.py with the rest of the environment
+        self.same('fex-mullion', env={'BOM_MARKCLIENT': '1', 'BOM_MARKCLIENT_WINE': '/x/bin/wine'})
 
     def test_preview_and_its_settings(self):
         self.same('dxmt')

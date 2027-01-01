@@ -67,4 +67,4 @@ are in the Git history.
 |---|---|
 | [beta-release.md](beta-release.md) | Packaging, signing, notarizing and delta updates |
 | [open-source-release-checklist.md](open-source-release-checklist.md), [public-release-audit.md](public-release-audit.md) | What was checked before the source went public |
-| `build<N>-release-notes.md` | Release notes, build 54 to [build 85](build85-release-notes.md) |
+| `build<N>-release-notes.md` | Release notes, build 54 to [build 86](build86-release-notes.md) |

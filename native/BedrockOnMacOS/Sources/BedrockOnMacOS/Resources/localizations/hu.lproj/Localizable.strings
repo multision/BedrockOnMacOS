@@ -1,4 +1,13 @@
 /* hu — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "A Blockintosh hozzáadja ezt a buildet a MarkClienthez, így nincs szükséged az „Import” funkciójára. A DLL-beillesztés ki van kapcsolva, amíg a MarkClient be van kapcsolva.";
+"Some servers don’t allow client mods." = "Egyes szerverek nem engedélyezik a kliensmodokat.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "A telepítés a Microsoft WebView2-t is letölti (kb. 280 MB), és kb. 1,5 GB szabad helyet igényel.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial vagy MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "A MarkClient egy fizetős Minecraft-kliens saját indítóval, amely a markclient.com oldalról töltődik le, és ebbe a profilba települ. Az indítója kezeli a bejelentkezést, ellenőrzi a MarkClient Plust, és elindítja a Minecraftot. Önálló projekt, saját feltételekkel. Egyes szerverek nem engedélyezik a kliensmodokat.";
+"MarkClient is off: this build launches without it." = "A MarkClient ki van kapcsolva: ez a build nélküle indul.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "A MarkClient a(z) „Játék” gomb megnyomásakor nyílik meg. Jelentkezz be ott, majd nyomd meg a „Launch” gombot a Minecraft indításához. MarkClient Plus szükséges hozzá.";
+"MarkClient’s website" = "A MarkClient webhelye";
 "\n\nSee Activity for details." = "A részletekért lásd a Tevékenységet.";
 "\n\nUsed by: " = "Használata:";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "A világod, a kiegészítőid, a bőröd és a jeleid megtartva.";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "Készítsünk néhány világot!";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "A LeviLamina ki van kapcsolva: ez a verzió anélkül indul el, hogy ez vagy bármely más mod benne lenne. A modjaid továbbra is telepítve maradnak.";
-"LeviLamina or Flarial" = "LeviLamina vagy Flarial";
 "LeviLamina version" = "LeviLamina verzió";
 "Library/Application Support" = "Könyvtár/Alkalmazástámogatás";
 "Licensed main image staged on verified RAM disk" = "Engedélyezett fő kép, ellenőrzött RAM-lemezen tárolva";

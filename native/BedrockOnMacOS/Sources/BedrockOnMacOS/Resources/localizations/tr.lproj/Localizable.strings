@@ -1,4 +1,13 @@
 /* tr — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh bu sürümü MarkClient’a sizin için ekler, bu yüzden “Import” özelliğine ihtiyacınız yoktur. MarkClient açıkken DLL enjeksiyonu kapalı kalır.";
+"Some servers don’t allow client mods." = "Bazı sunucular istemci modlarına izin vermez.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Yükleme sırasında Microsoft WebView2 de indirilir (yaklaşık 280 MB) ve yaklaşık 1,5 GB boş alan gerekir.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial veya MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient, kendi başlatıcısı olan ücretli bir Minecraft istemcisidir. markclient.com adresinden indirilir ve bu profile yüklenir. Başlatıcısı oturum açmayı yönetir, MarkClient Plus’ı denetler ve Minecraft’ı başlatır. Kendi koşulları olan ayrı bir projedir. Bazı sunucular istemci modlarına izin vermez.";
+"MarkClient is off: this build launches without it." = "MarkClient kapalı: bu sürüm olmadan çalışır.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "“Oyna” düğmesine bastığınızda MarkClient açılır. Orada oturum açın, ardından Minecraft’ı başlatmak için “Launch” düğmesine basın. MarkClient Plus gerektirir.";
+"MarkClient’s website" = "MarkClient'ın web sitesi";
 "\n\nSee Activity for details." = "\n\nAyrıntılar için Etkinliği görüntüleyin.";
 "\n\nUsed by: " = "\n\nKullanıcı tarafından: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nDünyalarınız, eklemeleriniz, temalarınız ve oturum açma bilgileriniz saklanır.";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "Hadi birkaç dünya yaratalım.";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina devre dışıdır: Bu sürüm, LeviLamina veya başka herhangi bir mod olmadan başlatılır. Modlarınız yüklü kalır.";
-"LeviLamina or Flarial" = "LeviLamina veya Flarial";
 "LeviLamina version" = "LeviLamina sürümü";
 "Library/Application Support" = "Kütüphane/Uygulama Desteği";
 "Licensed main image staged on verified RAM disk" = "Doğrulanmış RAM diskinde hazırlanan lisanslı ana görsel";

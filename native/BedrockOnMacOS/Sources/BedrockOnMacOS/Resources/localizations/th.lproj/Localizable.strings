@@ -1,4 +1,13 @@
 /* th — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh เพิ่มบิลด์นี้ลงใน MarkClient ให้คุณ จึงไม่ต้องใช้ “Import” ของโปรแกรม การฉีด DLL จะปิดอยู่ขณะที่ MarkClient เปิดใช้งาน";
+"Some servers don’t allow client mods." = "เซิร์ฟเวอร์บางตัวไม่อนุญาตให้ผู้ใช้ทำการแก้ไขโมดสำหรับลูกค้า";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "การติดตั้งจะดาวน์โหลด Microsoft WebView2 ด้วย (ประมาณ 280 MB) และต้องมีพื้นที่ว่างประมาณ 1.5 GB";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial หรือ MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient เป็นไคลเอนต์ Minecraft แบบเสียเงินที่มีตัวเปิดเกมของตัวเอง ดาวน์โหลดจาก markclient.com และติดตั้งในโปรไฟล์นี้ ตัวเปิดเกมจะจัดการการลงชื่อเข้าใช้ ตรวจสอบ MarkClient Plus และเริ่ม Minecraft เป็นโครงการแยกต่างหากที่มีข้อกำหนดของตัวเอง เซิร์ฟเวอร์บางตัวไม่อนุญาตให้ผู้ใช้ทำการแก้ไขโมดสำหรับลูกค้า";
+"MarkClient is off: this build launches without it." = "MarkClient ปิดใช้งาน: การอัปเดตนี้จะเปิดใช้งานโดยไม่มีมัน";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient จะเปิดขึ้นเมื่อคุณกด “เล่น” ลงชื่อเข้าใช้ที่นั่น แล้วกดปุ่ม “Launch” เพื่อเริ่ม Minecraft ต้องมี MarkClient Plus";
+"MarkClient’s website" = "เว็บไซต์ของ MarkClient";
 "\n\nSee Activity for details." = "\n\nดูกิจกรรมสำหรับรายละเอียดเพิ่มเติม";
 "\n\nUsed by: " = "\n\nใช้โดย: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nโลกของคุณ เพิ่มเติม สกิน และการลงชื่อเข้าใช้ของคุณจะถูกเก็บรักษาไว้";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "ขอ ให้ เรา สร้าง โลก บาง อย่าง.";
 "LeviLamina" = "ลีไว ลา มี นา";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "Levilamina ถูกปิด : อาคารนี้เปิดตัวโดยไม่ต้องมันหรือ mod ใด ๆ โมดของคุณยังคงติดตั้ง";
-"LeviLamina or Flarial" = "LeviLamina หรือ Flarial";
 "LeviLamina version" = "Levilamina รุ่น";
 "Library/Application Support" = "รองรับไลบรารี/ โปรแกรมName";
 "Licensed main image staged on verified RAM disk" = "ทําการสร้างอิมเมจหลักบนแผ่น RAM";

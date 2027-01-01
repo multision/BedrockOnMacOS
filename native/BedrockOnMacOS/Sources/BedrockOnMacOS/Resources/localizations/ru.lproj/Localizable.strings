@@ -1,4 +1,13 @@
 /* ru — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh сам добавляет эту сборку в MarkClient, поэтому его функция «Import» не нужна. Пока MarkClient включён, внедрение DLL отключено.";
+"Some servers don’t allow client mods." = "Некоторые сервера не позволяют использовать клиентские модификации.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "При установке также загружается Microsoft WebView2 (около 280 МБ); требуется около 1,5 ГБ свободного места.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial или MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient — платный клиент Minecraft с собственным лаунчером, который загружается с markclient.com и устанавливается в этот профиль. Его лаунчер отвечает за вход, проверяет MarkClient Plus и запускает Minecraft. Это отдельный проект со своими условиями. Некоторые сервера не позволяют использовать клиентские модификации.";
+"MarkClient is off: this build launches without it." = "MarkClient отключен: этот релиз запускается без него.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient открывается, когда вы нажимаете «Играть». Войдите там в аккаунт и нажмите кнопку «Launch», чтобы запустить Minecraft. Требуется MarkClient Plus.";
+"MarkClient’s website" = "Сайт MarkClient";
 "\n\nSee Activity for details." = "\n\nСм. Активность для получения подробностей.";
 "\n\nUsed by: " = "\n\nИспользуется: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nВаши мира, дополнительные приложения, темы и учетные данные сохраняются.";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "Давайте создадим несколько миров.";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina отключена: эта сборка запускается без неё и без каких-либо модов. Ваши моды остаются установленными.";
-"LeviLamina or Flarial" = "LeviLamina или Flarial";
 "LeviLamina version" = "Версия LeviLamina";
 "Library/Application Support" = "Библиотека/Поддержка приложений";
 "Licensed main image staged on verified RAM disk" = "Лицензионное основное изображение, размещённое на проверенном RAM-диске";

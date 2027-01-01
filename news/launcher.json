@@ -1,182 +1,62 @@
 {
   "id": "blockintosh-0.7.1-beta-build86",
   "title": "Blockintosh 0.7.1 Beta · Build 86",
-  "summary": "0.7.1-beta build 86: Minecraft: Java Edition and Minecraft for iOS (experimental) run natively on your Mac, Blockintosh Intel brings Bedrock to Intel Macs, many more controllers work, games run cooler and start sooner, and a launch that fails says why and offers the fix. FEX now needs macOS 27.",
+  "summary": "0.7.1-beta build 86: choose LeviLamina, Flarial or MarkClient as your mod loader, join a server straight from the launcher, updates install by themselves, the launcher speaks more than 30 languages, Dungeons II signs in on Steam, and the iOS edition and Java Edition get a long list of fixes.",
   "publishedAt": "2026-12-13T18:00:00Z",
   "source": "Blockintosh",
   "sourceUrl": null,
   "blocks": [
     {
       "kind": "heading",
-      "text": "What's new since build 84?"
-    },
-    {
-      "kind": "paragraph",
-      "text": "Two new games, an app for Intel Macs, and a lot of work on heat, memory and launches that fail. If you play on FEX, read the requirements below first: FEX now needs macOS 27."
+      "text": "What's new since build 85?"
     },
     {
       "kind": "bullet",
-      "text": "Minecraft: Java Edition, natively on your Mac. It runs on Java (Azul Zulu, downloaded for you) without Wine, with OpenGL 4.6 on Metal through WineMetalGL. Make installations of any release, snapshot or old version, sign in with the Microsoft account that owns Java Edition, and keep playing your Prism Launcher, MultiMC, Modrinth App, CurseForge and Minecraft Launcher instances in their own folders."
+      "text": "Mod loaders. Add-ons → Enhancements has one Mod Loader choice now: LeviLamina, Flarial or MarkClient."
     },
     {
       "kind": "bullet",
-      "text": "Minecraft for iOS, running natively on Apple silicon with Metal, as an experiment. Blockintosh walks you through getting your own copy with your Apple Account. It isn't included."
+      "text": "Join a server from the launcher, in Bedrock Edition and Java Edition."
     },
     {
       "kind": "bullet",
-      "text": "Blockintosh Intel, a separate app for Intel Macs on macOS 15 or later (experimental). It plays Bedrock with DXVK on any Intel Mac GPU, or VKD3D-Proton on an AMD Radeon GPU, and Java Edition with Apple's OpenGL. FEX, GPTK, Mullion, MetalFX, ray tracing, DLSS, Windows 10 Edition and the iOS edition need Apple silicon."
+      "text": "Blockintosh updates itself when no game is running. You can turn that off."
     },
     {
       "kind": "bullet",
-      "text": "Controllers work in Dungeons, Dungeons II, Legends and Windows 10 Edition as well as Bedrock, with many more pads."
+      "text": "The launcher is available in more than 30 languages."
     },
     {
       "kind": "bullet",
-      "text": "Games start sooner, can be canceled while they start, and have a Stop button while they're open."
+      "text": "Blockintosh Wine 10.0 on both FEX and Rosetta, and new players start on Apple's GPTK."
     },
     {
       "kind": "bullet",
-      "text": "Blockintosh Wine 9.0 on both FEX and Rosetta, with Apple's GPTK 4 beta 4. GPTK 4 is also a renderer on FEX now (experimental)."
+      "text": "Microsoft sign-in and cross-save sync work in Dungeons II from Steam."
     },
     {
       "kind": "heading",
-      "text": "Java Edition"
+      "text": "Mod loaders"
     },
     {
       "kind": "bullet",
-      "text": "Vanilla, Fabric, Quilt, Forge and NeoForge. Blockintosh runs the Forge and NeoForge install steps itself and never runs their installers."
+      "text": "One mod loader runs at a time on each build. Turning one on turns the others off, and they stay installed, so you can switch back without downloading anything."
     },
     {
       "kind": "bullet",
-      "text": "Modpacks. New installation can start from a Modrinth or CurseForge modpack, searched in the launcher or opened from a .mrpack or CurseForge .zip. A file whose author only allows downloads on CurseForge's site is listed with its page, so you can add it by hand."
+      "text": "Flarial installs from flarial.xyz in one click. Each download is checked against Flarial's own signature, and it only installs on the Minecraft version it was made for. Blockintosh is not officially partnered with Flarial. Get Flarial under DLL Injection is gone, unless you already have that older client."
     },
     {
       "kind": "bullet",
-      "text": "Mods, resource packs and shader packs install from Modrinth or CurseForge, and Sodium and Iris are a switch away on Fabric, Quilt and NeoForge."
+      "text": "MarkClient installs from markclient.com and opens when you press Play. Sign in there and press its Launch button: your Blockintosh build is already in its list, so there is nothing to import. It needs MarkClient Plus and, for now, the FEX runtime on macOS 27."
     },
     {
       "kind": "bullet",
-      "text": "Shader packs get their full features with WineMetalGL. Packs that turn features off on a Mac, such as Complementary's colored lighting, now keep them on."
+      "text": "MarkClient and DLL injection don't mix, so your own DLLs are left out of a launch with MarkClient."
     },
     {
       "kind": "bullet",
-      "text": "A choice of renderer for each installation, in Java Edition's Settings tab: WineMetalGL, Minecraft's own Vulkan (26.2 and later; Mojang still calls it experimental) or Apple's OpenGL."
-    },
-    {
-      "kind": "bullet",
-      "text": "The Play page has the newest release's patch notes. In the classic look it also shows your playtime, installations with their own Play buttons, and recent servers: click one to start the game and join it."
-    },
-    {
-      "kind": "bullet",
-      "text": "Settings for memory, your own Java for each version, Java arguments, environment variables, the game window and commands to run before, around and after the game. An installation's own settings win."
-    },
-    {
-      "kind": "heading",
-      "text": "Minecraft for iOS (experimental)"
-    },
-    {
-      "kind": "bullet",
-      "text": "Turn on \"iOS edition (Blockintosh Native)\" under Experimental in Bedrock Edition's Settings tab, then choose iOS under Install a build. The launcher installs ipsw (blacktop's tool, from Homebrew), downloads the newest Minecraft for iOS your account owns, decrypts it on this Mac and adds it to your library. Your administrator password goes only to macOS, and your Apple Account sign-in only to ipsw. Already have a decrypted copy? Add it instead."
-    },
-    {
-      "kind": "bullet",
-      "text": "If Minecraft was bought by someone else in your Family Sharing group, the launcher says how they can sign in for the download."
-    },
-    {
-      "kind": "bullet",
-      "text": "It runs without Wine, through PearRuntime, at your Mac's real resolution, and follows window resizes and full screen. Keyboard and mouse work like a Mac game, and VSync and the frame limit in Settings apply to it. It's the mobile edition, so its worlds are kept apart from your Windows builds, and LeviLamina, BetterRTX and DLL injection don't apply."
-    },
-    {
-      "kind": "heading",
-      "text": "Performance and heat"
-    },
-    {
-      "kind": "bullet",
-      "text": "New players start on Mullion, with MetalFX upscaling at 1.5x and ray tracing and DLSS off, because those two can take hundreds of megabytes of memory even at the main menu. If you're updating, your profiles keep the graphics settings and defaults they had."
-    },
-    {
-      "kind": "bullet",
-      "text": "Games drop to 30 FPS while you use another app, then return to full speed when you switch back. Set the limit from 15 to 60 FPS in General settings, or turn it off."
-    },
-    {
-      "kind": "bullet",
-      "text": "Battery saver caps games at 30 or 60 FPS on battery, or always. Lower FPS when hot, on by default, eases games to 30 to 45 FPS while your Mac is hot or in Low Power Mode."
-    },
-    {
-      "kind": "bullet",
-      "text": "Minecraft starts in full screen, and fills a display with a camera housing. Turn off Start in full screen in General settings to start in a window."
-    },
-    {
-      "kind": "bullet",
-      "text": "On our test Mac, from the second launch on, Minecraft's Windows builds reach their window in about 8 seconds instead of 14, Dungeons in 13.5 instead of 19, Dungeons II in 11 and Legends in 10."
-    },
-    {
-      "kind": "bullet",
-      "text": "On FEX with ray tracing on, DLSS Performance no longer caps the game at 60 FPS, and a MetalFX upscaling factor you picked is kept instead of being replaced by DLSS."
-    },
-    {
-      "kind": "bullet",
-      "text": "The launcher uses less CPU and power: it no longer redraws on every frame, and it checks on things less often while a game runs."
-    },
-    {
-      "kind": "bullet",
-      "text": "Storage & caches in General settings shows what Minecraft's shader caches, unfinished downloads, old logs and other caches take up, and clears each one. Worlds, settings, sign-ins and builds are never touched."
-    },
-    {
-      "kind": "heading",
-      "text": "When something goes wrong"
-    },
-    {
-      "kind": "bullet",
-      "text": "A failed launch says why in plain words and offers the fix, such as Repair Windows Environment, Sign In Again or Install Rosetta, instead of \"exit 53\"."
-    },
-    {
-      "kind": "bullet",
-      "text": "A profile whose Windows setup stopped partway, or whose Windows files are damaged, repairs itself on the next launch. Worlds, add-ons, skins, settings and sign-ins are kept. You can also repair it yourself, under Game files in Bedrock Edition's Settings tab."
-    },
-    {
-      "kind": "bullet",
-      "text": "When Microsoft refuses a download because your account has too many devices, Blockintosh says so and opens the page where you can remove one."
-    },
-    {
-      "kind": "bullet",
-      "text": "Locked buttons and settings say why they're locked, and buttons respond to the first click."
-    },
-    {
-      "kind": "heading",
-      "text": "Launcher and settings"
-    },
-    {
-      "kind": "bullet",
-      "text": "Every game has its own Settings tab, and General settings keeps only what belongs to the launcher. Every option says what it does and what it needs, and many have a longer explanation under More about this."
-    },
-    {
-      "kind": "bullet",
-      "text": "While a game starts, Play is a red Cancel that stops the launch wherever it is. While it's open, it's a red Stop."
-    },
-    {
-      "kind": "bullet",
-      "text": "Notifications are a bell, which rings for a new version and has an Update button for it in its panel."
-    },
-    {
-      "kind": "bullet",
-      "text": "The launcher opens on the game and page you left it on. The new look has a matching theme button, a pointing-hand cursor and tabs that slide and no longer wrap."
-    },
-    {
-      "kind": "bullet",
-      "text": "Discord shows every game you play from Blockintosh, not only Bedrock."
-    },
-    {
-      "kind": "bullet",
-      "text": "One Microsoft sign-in for the Store and Xbox is still the default. If you use different accounts for them, you can turn that off and sign in to each separately, in General settings."
-    },
-    {
-      "kind": "bullet",
-      "text": "Blockintosh now comes on a disk image: open it and drag the app to Applications."
-    },
-    {
-      "kind": "bullet",
-      "text": "A link to Voltra.gg, our server hosting partner, for anyone who needs a Minecraft server."
+      "text": "LeviLamina 26.60.13 and 26.60.14 are in its version list."
     },
     {
       "kind": "heading",
@@ -184,39 +64,79 @@
     },
     {
       "kind": "bullet",
-      "text": "Installing a newer build offers to switch your profile to it, so Realms stop refusing the old one."
+      "text": "Join Server starts Minecraft and joins a server. It lists the servers you played lately, the ones you added in Minecraft and the featured ones."
     },
     {
       "kind": "bullet",
-      "text": "World and structure exports open a save window again in current Minecraft builds (#39)."
+      "text": "The Marketplace page opens Minecraft's official store inside Blockintosh. The official site handles sign-in and payment."
     },
     {
       "kind": "bullet",
-      "text": "Global skin packs. Import a custom skin pack once, under Add-ons → Installed, and Blockintosh puts it back into every profile at each launch, so the game no longer loses it."
+      "text": "If your account doesn't own Minecraft, installing a build says so and offers Sign In Again and Get Minecraft, instead of a list of missing files."
     },
     {
       "kind": "bullet",
-      "text": "DLL injection can get Latite and Flarial from their own release pages, checked against the hash each client publishes, and tells you when there's an update."
+      "text": "An expired device session is renewed instead of stopping a download or a launch."
     },
     {
       "kind": "bullet",
-      "text": "Client DLLs such as Vesper no longer hang Minecraft as it starts (#37), and their menus draw on GPTK with DirectX 12. Latite works on the Minecraft versions it supports, without its plugin market and scripting. If a client still doesn't show, try the new DirectX 11 setting; ray tracing, DLSS, MetalFX and shader packs are off while it's on."
+      "text": "On Rosetta, Minecraft stays in its Game Mode host, so Game Mode, the overlay and the quit shortcuts work."
+    },
+    {
+      "kind": "heading",
+      "text": "Java Edition"
     },
     {
       "kind": "bullet",
-      "text": "Windows 10 Edition: typing reaches the world name, seed and chat fields, and the HUD stays inside the window."
+      "text": "Jump in, beside the news, has your recent servers and singleplayer worlds. Play starts the game and goes straight in; worlds open directly on 1.20 and later."
     },
     {
       "kind": "bullet",
-      "text": "The camera is steadier when you play on a trackpad."
+      "text": "Direct Connect joins any server by its address with the installation you pick."
     },
     {
       "kind": "bullet",
-      "text": "Bedrock changelogs show the day Mojang posted them."
+      "text": "Create Shortcut saves an installation, or a server, as a file you double-click to start playing. There is also a blockintosh://launch link and a Terminal command."
     },
     {
       "kind": "bullet",
-      "text": "Minecraft starts again on a Mac whose home folder name ends in a period or a space."
+      "text": "Local profiles play singleplayer and LAN without signing in, with a username and skin of your own. Servers that check accounts turn them away."
+    },
+    {
+      "kind": "bullet",
+      "text": "Installed mods are recognized by their own information, project pages open inside the launcher with the releases that fit, and removing files is safer."
+    },
+    {
+      "kind": "bullet",
+      "text": "NeoForge 1.21.10 and 1.21.11 install, and mods with libraries made only for other systems no longer stop an install."
+    },
+    {
+      "kind": "bullet",
+      "text": "Distant Horizons renders on a Mac, without blocks of sky in the terrain. WineMetalGL is now 4.10.0."
+    },
+    {
+      "kind": "heading",
+      "text": "Minecraft for iOS (experimental)"
+    },
+    {
+      "kind": "bullet",
+      "text": "The scroll wheel works. Chat opens ready to type, remembers sent messages with Up and Down, and Left and Right move the caret."
+    },
+    {
+      "kind": "bullet",
+      "text": "Resizing the window works again in Minecraft 1.26.71, the pointer is no longer off after macOS restores a window, and tall windows aren't drawn sideways."
+    },
+    {
+      "kind": "bullet",
+      "text": "Quitting no longer takes 35 seconds, Cmd+Q works from inside a world, and the launcher notices right away when the game closes."
+    },
+    {
+      "kind": "bullet",
+      "text": "The cursor locks faster, and the camera turns on Macs where the mouse stayed silent."
+    },
+    {
+      "kind": "bullet",
+      "text": "A Crash logging switch in Settings → Runtime, with a button to open the game's logs."
     },
     {
       "kind": "heading",
@@ -224,35 +144,35 @@
     },
     {
       "kind": "bullet",
-      "text": "A Manage installation tab shows where the game is and lets you locate it, change its folder, download or uninstall it."
+      "text": "Dungeons II from Steam links your Microsoft account and syncs cross-saves, instead of error 0073."
     },
     {
       "kind": "bullet",
-      "text": "No Steam yet? Set Up Steam installs Steam for Windows for you. Sign in and install your game there, and it shows up as Play in Blockintosh by itself."
-    },
-    {
-      "kind": "bullet",
-      "text": "Uninstall mods from their page. The files are kept in Blockintosh's removed-mods folder in case you want them back, and your game folder isn't touched."
-    },
-    {
-      "kind": "bullet",
-      "text": "Dungeons II mods made for an earlier version of the game no longer crash it. Blockintosh checks each mod before you play, leaves out any that would, and marks them NEEDS UPDATE on the Installed tab with the reason."
+      "text": "The fix for Dungeons' looping Microsoft sign-in now covers FEX and Intel Macs too."
     },
     {
       "kind": "heading",
-      "text": "Controllers"
+      "text": "Launcher and settings"
     },
     {
       "kind": "bullet",
-      "text": "Minecraft Dungeons, Dungeons II, Legends (Steam copies included) and Windows 10 Edition builds get the same controller setup as Bedrock."
+      "text": "Updates download in the background and install when no game or task is running, or when you quit. A five-second countdown comes first, and Later puts it off. Turn off Install updates automatically in General settings to choose for yourself, or use Check for updates there."
     },
     {
       "kind": "bullet",
-      "text": "Pads macOS sees but games never did, such as some 8BitDo models, now show up. The community controller database adds about 200 more, OpenJoystickDriver's virtual pads are picked up, and you can add your own mappings."
+      "text": "Setup starts by asking for your language, and Translation in General settings changes it. The separate Game language setting is gone: Minecraft has its own."
     },
     {
       "kind": "bullet",
-      "text": "Nintendo Switch controllers work as an Xbox pad by button position, so the bottom face button is A, as the games' prompts show it."
+      "text": "New players start on Rosetta with GPTK 4 on macOS 27 and later, or GPTK 3 before that. If you already play, your profiles keep their runtime and renderer."
+    },
+    {
+      "kind": "bullet",
+      "text": "The Xbox Elite Series 2 controller works without extra steps, and the controller database is newer."
+    },
+    {
+      "kind": "bullet",
+      "text": "Blockintosh Intel's Wine no longer fails where macOS lacks a system call it used (pipe2)."
     },
     {
       "kind": "heading",
@@ -260,23 +180,7 @@
     },
     {
       "kind": "paragraph",
-      "text": "FEX now needs macOS 27 or later, like GPTK 4. Before macOS 27, Blockintosh plays on Rosetta instead, a profile set to GPTK 4 plays on GPTK 3, and your worlds and add-ons are the same on both. Rosetta gameplay needs Rosetta installed."
-    },
-    {
-      "kind": "paragraph",
-      "text": "The launcher needs macOS 15 or later on Apple silicon, or on an Intel Mac with Blockintosh Intel. On Rosetta, Mullion needs macOS 15 and GPTK 3 needs macOS 15.4."
-    },
-    {
-      "kind": "paragraph",
-      "text": "You need your own Minecraft: for Windows from the Microsoft Store for Bedrock, a Microsoft account that owns Java Edition, and your own copy of Dungeons, Dungeons II or Legends from the Microsoft Store, Xbox Game Pass or Steam. The iOS edition needs Homebrew and your own Minecraft for iOS on your Apple Account. Minecraft isn't included."
-    },
-    {
-      "kind": "heading",
-      "text": "How it plays"
-    },
-    {
-      "kind": "paragraph",
-      "text": "Minecraft Bedrock plays stably across supported Macs on both Rosetta and FEX: singleplayer, Vibrant Visuals, Xbox sign-in, servers, Realms and joining friends all work. The iOS edition is new. It has been played with Minecraft 1.26.62, in worlds and menus, windowed and in full screen, in Fancy and Vibrant Visuals."
+      "text": "The launcher needs macOS 15 or later. On Apple silicon, FEX and GPTK 4 need macOS 27 and GPTK 3 needs macOS 15.4. Intel Macs use Blockintosh Intel. You need your own copy of each game; Minecraft isn't included."
     },
     {
       "kind": "heading",
@@ -284,7 +188,15 @@
     },
     {
       "kind": "bullet",
-      "text": "Marketplace only lets you get free content. Purchases aren't available."
+      "text": "Things you buy in the Marketplace may not be usable in this build of Minecraft. Free content works."
+    },
+    {
+      "kind": "bullet",
+      "text": "MarkClient doesn't run on Rosetta yet. Over its window the pointer is always the arrow."
+    },
+    {
+      "kind": "bullet",
+      "text": "Some servers don't allow client mods. Check a server's rules before you join with a mod loader on."
     },
     {
       "kind": "bullet",
@@ -296,15 +208,7 @@
     },
     {
       "kind": "bullet",
-      "text": "Windows 10 Edition 0.16 through 1.0.0.16 have no mouse support. That's in the game itself, and there's no fix yet; use a controller or the keyboard."
-    },
-    {
-      "kind": "bullet",
       "text": "Java Edition 1.12.2 and older always play with Apple's OpenGL, and mods that draw with OpenGL can fail on Vulkan."
-    },
-    {
-      "kind": "bullet",
-      "text": "After a resize or a full screen change, the iOS edition rebuilds its graphics, so the picture can pause for a moment. With VSync off it runs at your display's rate for a few seconds after leaving full screen."
     },
     {
       "kind": "heading",
@@ -312,7 +216,7 @@
     },
     {
       "kind": "paragraph",
-      "text": "Still a beta. Java Edition, the iOS edition and Blockintosh Intel are new here, so expect rough edges and send us the launch log in Discord. Back up important worlds before changing builds, runtimes or client mods."
+      "text": "Still a beta. Back up important worlds before changing builds, runtimes or mod loaders, and send us the launch log in Discord if something goes wrong."
     }
   ]
 }

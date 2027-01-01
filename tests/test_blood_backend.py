@@ -531,6 +531,81 @@ class BloodBackendTests(unittest.TestCase):
         write(self.prefix / '.blockintosh-enhancements/older/x')
         self.assertIn('enhancements to move', self.blood('enhancement-enable', *here, '--id', 'levilamina', '--enabled', 'off').stderr.decode())
 
+    def test_one_mod_loader_at_a_time(self):
+        game, folder = self.installed_build()
+        here = ('--game-dir', str(game))
+        self.same_change('enhancement-enable', *here, '--id', 'flarial', '--enabled', 'on', refused=True)
+        write(folder / 'levilamina/receipt.json', '{"version": "1.0", "gameVersion": "1.21.0"}')
+        write(folder / 'flarial/receipt.json', json.dumps({'version': '3', 'sequence': 3, 'gameVersion': '1.21.0', 'madeFor': '1.21.0x'}))
+        for loader, state in (('flarial', 'on'), ('levilamina', 'on'), ('levilamina', 'on'), ('levilamina', 'off'), ('flarial', 'on'), ('flarial', 'off')):
+            with self.subTest(loader=loader, state=state):
+                self.same_change('enhancement-enable', *here, '--id', loader, '--enabled', state)
+                self.same('enhancements-status', *here)
+        self.same_change('enhancement-enable', *here, '--id', 'levilamina', '--enabled', 'on')
+        self.same_change('enhancement-enable', *here, '--id', 'flarial', '--enabled', 'on')
+        self.assertTrue((folder / 'levilamina/disabled').is_file())
+        self.assertFalse((folder / 'flarial/disabled').exists())
+        self.same_change('enhancement-remove', *here, '--id', 'flarial')
+        self.assertFalse((folder / 'flarial').exists())
+
+    def test_flarial_on_the_enhancements_page(self):
+        game, folder = self.installed_build()
+        here = ('--game-dir', str(game))
+        for release in (None, {'sequence': 4, 'sha256': 'a' * 64}, {'sequence': 3, 'sha256': 'a' * 64}, {'sequence': '4', 'sha256': 'a'}, {'sequence': 4}, 'x'):
+            for receipt in (None, {'version': '3', 'sequence': 3, 'gameVersion': '1.21.0', 'madeFor': '1.21.0x'}, {'version': '3', 'gameVersion': '1.20.0'}):
+                with self.subTest(release=release, receipt=receipt):
+                    if release is not None:
+                        write(self.data / 'flarial-release.json', json.dumps({'fetched': 1, 'release': release}))
+                    if receipt is None:
+                        (folder / 'flarial/receipt.json').unlink(missing_ok=True)
+                    else:
+                        write(folder / 'flarial/receipt.json', json.dumps(receipt))
+                    self.same('enhancements-status', *here)
+        write(self.data / 'flarial-release.json', json.dumps({'release': {'sequence': 9, 'sha256': 'a'}}))
+        self.assertTrue(self.same('enhancements-status', *here)['items'][3]['updateAvailable'])
+
+    def test_markclient_beside_the_other_loaders(self):
+        game, folder = self.installed_build()
+        here = ('--game-dir', str(game))
+        self.same_change('enhancement-enable', *here, '--id', 'markclient', '--enabled', 'on', refused=True)
+        for loader in ('levilamina', 'flarial', 'markclient'):
+            write(folder / loader / 'receipt.json', '{"version": "1.4.2", "gameVersion": "1.21.0", "packageVersion": "1.21.0.0"}')
+        self.same_change('enhancement-enable', *here, '--id', 'markclient', '--enabled', 'on')
+        self.assertFalse((folder / 'markclient/disabled').exists())
+        self.assertTrue((folder / 'levilamina/disabled').is_file() and (folder / 'flarial/disabled').is_file())
+        # Rosetta waits for a Wine patch
+        for runtime, can in (('metalsharp-fex', True), ('mcsoda-x64', False)):
+            row = self.same('--runtime', runtime, 'enhancements-status', *here)['items'][4]
+            self.assertEqual((row['id'], row['installed'], row['canInstall'], row['detail'] is None), ('markclient', True, can, can))
+        self.same_change('enhancement-enable', *here, '--id', 'flarial', '--enabled', 'on')
+        self.assertTrue((folder / 'markclient/disabled').is_file())
+        # its program goes from every Wine folder of the profile, once no other build uses it; its data stays
+        local = 'drive_c/users/crossover/AppData/Local'
+        programs = []
+        for runtime in ('metalsharp-fex', 'mcsoda-x64'):
+            wine = self.data / 'default/prefixes' / runtime / local
+            programs.append(write(wine / 'Programs/MarkClient/markclient-launcher.exe'))
+            write(wine / 'Programs/MarkClient/resources/a.dll')
+            write(wine / 'Programs/Other/other.exe')
+            write(wine / 'MarkClient/launcher.json', '{}')
+        other = folder.parent / ('0' * 24) / 'markclient/receipt.json'
+        write(other, '{"gameVersion": "1.20.0"}')
+        self.assertNotIn('from this profile', self.same_change('enhancement-remove', *here, '--id', 'markclient'))
+        self.assertTrue(all(path.is_file() for path in programs) and not (folder / 'markclient').exists())
+        other.unlink()
+        write(folder / 'markclient/receipt.json', '{"version": "1.4.2", "gameVersion": "1.21.0"}')
+        self.assertIn('from this profile', self.same_change('enhancement-remove', *here, '--id', 'markclient'))
+        self.assertFalse(any(path.parent.exists() for path in programs))
+        for runtime in ('metalsharp-fex', 'mcsoda-x64'):
+            wine = self.data / 'default/prefixes' / runtime / local
+            self.assertTrue((wine / 'MarkClient/launcher.json').is_file() and (wine / 'Programs/Other/other.exe').is_file())
+        # a linked folder is Python's to look into, and nothing is taken first
+        write(folder / 'markclient/receipt.json', '{"version": "1.4.2", "gameVersion": "1.21.0"}')
+        outside = write(self.top / 'outside/markclient-launcher.exe')
+        (wine / 'Programs/MarkClient').symlink_to(outside.parent)
+        self.assertEqual(self.blood('enhancement-remove', *here, '--id', 'markclient').returncode, 3)
+        self.assertTrue((folder / 'markclient/receipt.json').is_file() and outside.is_file())
+
     def test_dll_injection_settings(self):
         game, folder = self.installed_build()
         here = ('--game-dir', str(game))

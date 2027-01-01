@@ -1,4 +1,13 @@
 /* sv — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh lägger till den här versionen i MarkClient åt dig, så du behöver inte dess ”Import”. DLL-injektion är av medan MarkClient är på.";
+"Some servers don’t allow client mods." = "Vissa servrar tillåter inte klientmoddar.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Installationen hämtar även Microsoft WebView2 (cirka 280 MB) och kräver cirka 1,5 GB ledigt utrymme.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial eller MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient är en betald Minecraft-klient med en egen startare, som hämtas från markclient.com och installeras i den här profilen. Startaren sköter inloggningen, kontrollerar MarkClient Plus och startar Minecraft. Det är ett separat projekt med egna villkor. Vissa servrar tillåter inte klientmoddar.";
+"MarkClient is off: this build launches without it." = "MarkClient är avstängd: den här versionen startar utan den.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient öppnas när du trycker på ”Spela”. Logga in där och tryck sedan på knappen ”Launch” för att starta Minecraft. MarkClient Plus krävs.";
+"MarkClient’s website" = "MarkClients webbplats";
 "\n\nSee Activity for details." = "\n\nSe aktiviteten för detaljer.";
 "\n\nUsed by: " = "\n\nAnvänds av: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nDina världar, tillägg, skins och inloggningar sparas.";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "Låt oss skapa några världar.";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina är inaktiverat: den här versionen släpps utan det och utan några mods. Dina mods förblir installerade.";
-"LeviLamina or Flarial" = "LeviLamina eller Flarial";
 "LeviLamina version" = "LeviLamina-versionen";
 "Library/Application Support" = "Bibliotek/Programstöd";
 "Licensed main image staged on verified RAM disk" = "Licensierad huvudbild som körs på en verifierad RAM-disk";

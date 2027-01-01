@@ -1,4 +1,13 @@
 /* da — LauncherLanguage. Keys are the launcher's English literals. Complete table — every UI string, translated at build time. Human-maintained keys are kept verbatim; the rest were translated from the catalog. */
+"Blockintosh adds this build to MarkClient for you, so you don’t need its Import. DLL injection stays off while MarkClient is on." = "Blockintosh føjer denne build til MarkClient for dig, så du behøver ikke bruge dens »Import«. DLL-injektion er slået fra, mens MarkClient er slået til.";
+"Some servers don’t allow client mods." = "Nogle servere tillader ikke klientmodifikationer.";
+"Installing also downloads Microsoft WebView2 (about 280 MB) and needs about 1.5 GB of free space." = "Installationen henter også Microsoft WebView2 (ca. 280 MB) og kræver ca. 1,5 GB ledig plads.";
+"LeviLamina, Flarial or MarkClient" = "LeviLamina, Flarial eller MarkClient";
+"MarkClient" = "MarkClient";
+"MarkClient is a paid Minecraft client with its own launcher, downloaded from markclient.com and installed in this profile. Its launcher handles sign-in, checks MarkClient Plus and starts Minecraft. It’s a separate project with its own terms. Some servers don’t allow client mods." = "MarkClient er en betalt Minecraft-klient med sin egen launcher, som hentes fra markclient.com og installeres i denne profil. Launcheren står for login, kontrollerer MarkClient Plus og starter Minecraft. Det er et separat projekt med egne vilkår. Nogle servere tillader ikke klientmodifikationer.";
+"MarkClient is off: this build launches without it." = "MarkClient er slået fra: denne build starter uden den.";
+"MarkClient opens when you press Play. Sign in there, then press its Launch button to start Minecraft. It needs MarkClient Plus." = "MarkClient åbner, når du trykker på »Spil«. Log ind der, og tryk derefter på knappen »Launch« for at starte Minecraft. MarkClient Plus er påkrævet.";
+"MarkClient’s website" = "MarkClients hjemmeside";
 "\n\nSee Activity for details." = "\n\nSe aktiviteten for detaljer.";
 "\n\nUsed by: " = "\n\nBruges af: ";
 "\n\nYour worlds, add-ons, skins and sign-ins are kept." = "\n\nDine verdener, tilføjelser, skins og login-log ind gemmes.";
@@ -1118,7 +1127,6 @@
 "Let’s make some worlds." = "Lad os skabe nogle verdener.";
 "LeviLamina" = "LeviLamina";
 "LeviLamina is off: this build launches without it or any mods. Your mods stay installed." = "LeviLamina er deaktiveret: Denne version lanceres uden dette program eller andre mods. Dine mods forbliver installeret.";
-"LeviLamina or Flarial" = "LeviLamina eller Flarial";
 "LeviLamina version" = "LeviLamina-version";
 "Library/Application Support" = "Bibliotek/Applikationssupport";
 "Licensed main image staged on verified RAM disk" = "Licensieret hovedbillede gemt på en verificeret RAM-disk";

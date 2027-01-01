@@ -10,9 +10,9 @@ an enhancement does not change renderer, graphics preferences or pack activation
 
 ## Mod Loader
 
-The first tile is the build's mod loader: LeviLamina or Flarial. Both rewrite
-the running game, so one is on at a time. Installing or enabling one turns the
-other off; it stays installed, with its mods and settings
+The first tile is the build's mod loader: LeviLamina, Flarial or MarkClient. Each
+rewrites the running game, so one is on at a time. Installing or enabling one
+turns the others off; they stay installed, with their mods and settings
 (`launcher_enhancements.LOADERS`). A launch never loads both.
 
 ## Flarial
@@ -37,6 +37,23 @@ once Minecraft runs, ahead of the player's own DLLs and with DLL Injection's
 "Load after start" delay (10 seconds unless changed). The page asks for a newer
 release at most once an hour (`flarial-release.json`) and offers Update; nothing
 updates by itself. Release builds only.
+
+## MarkClient
+
+MarkClient is a paid client (MarkClient Plus). `scripts/launcher_markclient.py` runs the whole of it, its own launcher
+included; [markclient.md](markclient.md) says what that launcher asks for.
+
+- Install downloads MarkClient's setup from `downloads.markclient.com` and runs it
+  silently in the profile's Wine folder. The setup also brings Microsoft WebView2
+  (about 280 MB to download; about 1.5 GB installed in all). It isn't signed and
+  MarkClient publishes no checksum, so HTTPS from that host is the only check.
+- Play prepares Minecraft as always, then opens MarkClient in the game's place.
+  The player signs in there and presses Launch; MarkClient checks Plus and starts
+  the game. Blockintosh never sees that sign-in and skips no check.
+- FEX and Release builds only. Joining a server and opening the Editor start
+  Minecraft without it, and the player's own DLLs are left out while it is on.
+- Remove takes its program out of the profile's Wine folders once no build uses it.
+  Its sign-in, settings and WebView2 stay.
 
 ## LeviLamina
 
